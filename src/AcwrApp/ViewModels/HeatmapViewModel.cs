@@ -117,6 +117,36 @@ public sealed class HeatmapViewModel : ReactiveObject
     public int SizeIndex { get => _sizeIndex; set => Set(ref _sizeIndex, value); }
     public bool ShowCaption { get => _showCaption; set => Set(ref _showCaption, value); }
 
+    private string _titleText = "";
+    private int _captionColorIndex;
+    private Avalonia.Media.Color _customCaptionColor = Avalonia.Media.Color.Parse("#FF8A00");
+    private const int CustomColor = 4;
+
+    /// <summary>Your own line of text, drawn larger above the caption (e.g. "2026 on the bike").</summary>
+    public string TitleText { get => _titleText; set => Set(ref _titleText, value ?? ""); }
+
+    public IReadOnlyList<string> CaptionColorOptions { get; } =
+        new[] { "Automatic (to suit the map)", "White", "Black", "Heat colour", "Custom…" };
+
+    public int CaptionColorIndex
+    {
+        get => _captionColorIndex;
+        set { if (Set(ref _captionColorIndex, value)) this.RaisePropertyChanged(nameof(IsCustomCaptionColor)); }
+    }
+
+    public bool IsCustomCaptionColor => CaptionColorIndex == CustomColor;
+
+    public Avalonia.Media.Color CustomCaptionColor { get => _customCaptionColor; set => Set(ref _customCaptionColor, value); }
+
+    private SkiaSharp.SKColor? CaptionColor => _captionColorIndex switch
+    {
+        1 => SkiaSharp.SKColors.White,
+        2 => new SkiaSharp.SKColor(0x11, 0x14, 0x18),
+        3 => HeatPalette.All[_colorIndex].At(0.7),
+        CustomColor => new SkiaSharp.SKColor(_customCaptionColor.R, _customCaptionColor.G, _customCaptionColor.B),
+        _ => null,
+    };
+
     /// <summary>Sets an option and redraws the preview shortly after.</summary>
     private bool Set<T>(ref T field, T value, [System.Runtime.CompilerServices.CallerMemberName] string? name = null)
     {
@@ -318,7 +348,7 @@ public sealed class HeatmapViewModel : ReactiveObject
             var caption = HeatmapSelection.Caption(picked, _activityIndex == 0);
             // A panned/zoomed view is shown exactly, edge to edge; the others get a small border.
             var opts = new HeatmapOptions(w, h, Styles[_styleIndex], HeatPalette.All[_colorIndex], bounds, _showCaption ? caption : "",
-                Margin: custom ? 1.0 : 0.96);
+                Margin: custom ? 1.0 : 0.96, CaptionColor: CaptionColor, Title: _titleText);
             IProgress<string>? progress = preview ? null : new Progress<string>(s => Status = s);
             using var bmp = await HeatmapRenderer.RenderAsync(tracks, opts, _host.MapTiles, progress, CancellationToken.None);
             var png = await Task.Run(() => HeatmapRenderer.EncodePng(bmp));

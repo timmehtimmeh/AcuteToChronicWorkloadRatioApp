@@ -189,7 +189,9 @@ The **Power** tab in the right-hand panel shows your power curve: the best avera
 | Background | **Dark map**, light map, street map, plain black, or transparent (for putting over something else) |
 | Heat colours | **Fire**, Ice, Sunset, Neon green, Viridis, White, Ink (dark lines for light maps) |
 | Image size | **1920 × 1080**, 3840 × 2160 (4K), 2048 × 2048 (square), 1290 × 2796 (phone wallpaper) |
+| Text | Your own title (optional), drawn larger above the caption |
 | Caption | **On**: number of rides, the date span and the distance |
+| Text colour | **Automatic** (white on dark maps, dark grey on light ones), white, black, the heat colour, or any colour from a picker |
 
 The preview draws as soon as the window opens and redraws whenever you change an option. **Drag it to move the map, and scroll (or double-click) to zoom**; the arrow keys and + / − work too once you've clicked it. The picture moves straight away and sharpens a moment after you stop, and Export saves exactly what's in the frame. Picking another map area puts the view back. While tracks are downloading from Garmin it refreshes every few seconds, so you can watch the map fill in. **Export…** saves it at full size. **Export all rides…** is a shortcut that uses every ride with GPS and fits the map to all of them, with the colours and size you've picked.
 

@@ -26,6 +26,7 @@
   <ItemGroup>
     <!-- Kept on the 11.3.x line (the last MIT-licensed release line) -->
     <PackageReference Include="Avalonia" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Controls.ColorPicker" Version="11.3.23" />
     <PackageReference Include="Avalonia.Desktop" Version="11.3.23" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.23" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.23" />

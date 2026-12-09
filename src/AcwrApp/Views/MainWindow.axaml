@@ -9,7 +9,7 @@
         x:DataType="vm:MainWindowViewModel"
         Icon="/Assets/app.ico"
         Title="Acute:Chronic Workload Ratio"
-        Width="1480" Height="960" MinWidth="1100" MinHeight="760"
+        Width="1480" Height="960" MinWidth="1100" MinHeight="760" WindowState="Maximized"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource PageBrush}"
         DragDrop.AllowDrop="True">

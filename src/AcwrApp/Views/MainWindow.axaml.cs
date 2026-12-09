@@ -21,6 +21,33 @@ public partial class MainWindow : Window
     }
 
     private MainWindowViewModel? Vm => DataContext as MainWindowViewModel;
+
+    /// <summary>
+    /// The window starts maximized. When it's restored to a normal window, make sure that fits on the screen too
+    /// (the default size is too big for smaller or high-scaling displays).
+    /// </summary>
+    protected override void OnPropertyChanged(Avalonia.AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == WindowStateProperty && WindowState == WindowState.Normal) FitToScreen();
+    }
+
+    private void FitToScreen()
+    {
+        var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
+        if (screen == null) return;
+        var area = screen.WorkingArea.Size.ToSize(screen.Scaling);
+        double w = Math.Max(MinWidth, Math.Min(Width, area.Width * 0.92));
+        double h = Math.Max(MinHeight, Math.Min(Height, area.Height * 0.92));
+        if (w < Width || h < Height)
+        {
+            Width = w;
+            Height = h;
+            var wa = screen.WorkingArea;
+            Position = new Avalonia.PixelPoint(
+                wa.X + (int)((wa.Width - w * screen.Scaling) / 2), wa.Y + (int)((wa.Height - h * screen.Scaling) / 2));
+        }
+    }
     private RideMapWindow? _rideMap;
 
     /// <summary>One map window, reused: clicking another ride's "Show map" swaps the ride in it.</summary>

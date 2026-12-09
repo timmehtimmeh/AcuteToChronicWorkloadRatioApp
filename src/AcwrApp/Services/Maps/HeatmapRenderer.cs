@@ -38,8 +38,10 @@ public sealed record HeatPalette(string Name, (double At, string Color)[] Stops)
 /// <param name="Caption">Text for the bottom-left corner, or empty for none.</param>
 /// <param name="Margin">How much of the image <paramref name="Area"/> may fill: below 1 leaves a border; 1 shows
 /// exactly that area (used for a view you've panned and zoomed to).</param>
+/// <param name="CaptionColor">Colour for the title and caption; null picks white or dark grey to suit the background.</param>
+/// <param name="Title">Your own line of text, drawn larger above the caption; empty for none.</param>
 public sealed record HeatmapOptions(int Width, int Height, MapStyle Style, HeatPalette Palette, GeoBounds Area, string Caption,
-    double Margin = 0.96);
+    double Margin = 0.96, SKColor? CaptionColor = null, string Title = "");
 
 /// <summary>
 /// Draws a heatmap: the map (or a plain background) with every track on top, coloured by how many different rides
@@ -232,19 +234,33 @@ public static class HeatmapRenderer
 
     private static void DrawLabels(SKCanvas canvas, HeatmapOptions o, int w, int h, float scale, bool darkBase)
     {
-        var fg = darkBase ? SKColors.White : new SKColor(0x1F, 0x29, 0x37);
-        var shadow = darkBase ? SKColors.Black.WithAlpha(160) : SKColors.White.WithAlpha(200);
+        var fg = o.CaptionColor ?? (darkBase ? SKColors.White : new SKColor(0x1F, 0x29, 0x37));
+        // A soft halo in the opposite brightness keeps the text readable over busy bits of map.
+        bool lightText = 0.2126 * fg.Red + 0.7152 * fg.Green + 0.0722 * fg.Blue > 140;
+        var shadow = lightText ? SKColors.Black.WithAlpha(170) : SKColors.White.WithAlpha(210);
         using var typeface = SKTypeface.FromFamilyName("Inter", SKFontStyle.Bold) ?? SKTypeface.Default;
+        using var paint = new SKPaint { IsAntialias = true, Color = fg };
+        using var halo = new SKPaint { IsAntialias = true, Color = shadow, ImageFilter = SKImageFilter.CreateBlur(3 * scale, 3 * scale) };
+        float x = 24 * scale, y = h - 24 * scale, maxWidth = w - 48 * scale;
 
-        if (o.Caption.Length > 0)
+        float? above = null; // cap height of the line below, once one is drawn
+        void Line(string text, float size)
         {
-            using var font = new SKFont(typeface, 22 * scale);
-            using var paint = new SKPaint { IsAntialias = true, Color = fg };
-            using var sh = new SKPaint { IsAntialias = true, Color = shadow, ImageFilter = SKImageFilter.CreateBlur(3 * scale, 3 * scale) };
-            float x = 24 * scale, y = h - 24 * scale;
-            canvas.DrawText(o.Caption, x, y, font, sh);
-            canvas.DrawText(o.Caption, x, y, font, paint);
+            // Long lines shrink to fit the width rather than running off the edge.
+            using var measure = new SKPaint { Typeface = typeface, TextSize = size };
+            float width = measure.MeasureText(text);
+            if (width > maxWidth) size *= maxWidth / width;
+            // Stack above the previous line: its cap height, a gap, then room for this line's descenders.
+            if (above is { } cap) y -= cap + 9 * scale + size * 0.22f;
+            using var font = new SKFont(typeface, size);
+            canvas.DrawText(text, x, y, font, halo);
+            canvas.DrawText(text, x, y, font, paint);
+            above = size * 0.73f;
         }
+
+        // Bottom-up: the caption at the bottom, your title above it.
+        if (o.Caption.Length > 0) Line(o.Caption, 22 * scale);
+        if (o.Title.Trim().Length > 0) Line(o.Title.Trim(), 34 * scale);
 
         var credit = TileCache.Attribution(o.Style);
         if (credit.Length > 0)
@@ -253,10 +269,10 @@ public static class HeatmapRenderer
             using var measure = new SKPaint { Typeface = SKTypeface.Default, TextSize = 12 * scale };
             float tw = measure.MeasureText(credit);
             using var bg = new SKPaint { Color = (darkBase ? SKColors.Black : SKColors.White).WithAlpha(150) };
-            using var paint = new SKPaint { IsAntialias = true, Color = darkBase ? new SKColor(0xD0, 0xD4, 0xDA) : new SKColor(0x37, 0x41, 0x51) };
+            using var creditPaint = new SKPaint { IsAntialias = true, Color = darkBase ? new SKColor(0xD0, 0xD4, 0xDA) : new SKColor(0x37, 0x41, 0x51) };
             var rect = SKRect.Create(w - tw - 14 * scale, h - 22 * scale, tw + 10 * scale, 18 * scale);
             canvas.DrawRect(rect, bg);
-            canvas.DrawText(credit, rect.Left + 5 * scale, rect.Bottom - 5 * scale, font, paint);
+            canvas.DrawText(credit, rect.Left + 5 * scale, rect.Bottom - 5 * scale, font, creditPaint);
         }
     }
 }

@@ -66,7 +66,19 @@
               <ComboBox ItemsSource="{Binding SizeOptions}" SelectedIndex="{Binding SizeIndex}" HorizontalAlignment="Stretch" />
             </StackPanel>
 
-            <CheckBox Content="Caption (number of rides, dates, distance)" IsChecked="{Binding ShowCaption}" />
+            <StackPanel Spacing="3">
+              <TextBlock Text="Text" FontWeight="SemiBold" />
+              <TextBox Text="{Binding TitleText}" Watermark="Your own title (optional), e.g. 2026 on the bike"
+                       ToolTip.Tip="Drawn in larger letters above the caption" />
+              <CheckBox Content="Caption (number of rides, dates, distance)" IsChecked="{Binding ShowCaption}" />
+              <Grid ColumnDefinitions="*,Auto">
+                <ComboBox ItemsSource="{Binding CaptionColorOptions}" SelectedIndex="{Binding CaptionColorIndex}"
+                          HorizontalAlignment="Stretch" ToolTip.Tip="Colour of the title and caption" />
+                <ColorPicker Grid.Column="1" Color="{Binding CustomCaptionColor}" IsVisible="{Binding IsCustomCaptionColor}"
+                             IsAlphaEnabled="False" IsAlphaVisible="False" Margin="6,0,0,0"
+                             ToolTip.Tip="Pick the text colour" />
+              </Grid>
+            </StackPanel>
           </StackPanel>
         </ScrollViewer>
       </DockPanel>
