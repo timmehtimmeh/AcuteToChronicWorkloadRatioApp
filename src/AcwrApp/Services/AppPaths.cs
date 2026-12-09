@@ -20,15 +20,20 @@ public static class AppPaths
     public static string TilesDir => Path.Combine(DataDir, "map-tiles");
 
     /// <summary>The app's own files and folders (what's moved from the old Windows location).</summary>
-    internal static readonly string[] DataItems =
-        { "workouts.json", "settings.json", "garmin-api-key.dat", "tracks", "map-tiles", "backups", "shell" };
+    /// <remarks>A property, not a static field: <see cref="DataDir"/> is worked out (and the old data moved) while
+    /// this class is still being initialised, before any static field declared after it has been set.</remarks>
+    internal static string[] DataItems =>
+        new[] { "workouts.json", "settings.json", "garmin-api-key.dat", "tracks", "map-tiles", "backups", "shell" };
 
     private static string ResolveDataDir()
     {
         var overrideDir = Environment.GetEnvironmentVariable("ACWRAPP_DATA_DIR");
         if (!string.IsNullOrWhiteSpace(overrideDir)) return overrideDir;
-        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create);
-        if (!OperatingSystem.IsWindows()) return Path.Combine(local, "AcwrApp");
+        // ACWRAPP_TEST_LOCALAPPDATA (tests only): use this as %LOCALAPPDATA% with the Windows layout, on any system.
+        var testRoot = Environment.GetEnvironmentVariable("ACWRAPP_TEST_LOCALAPPDATA");
+        var local = !string.IsNullOrWhiteSpace(testRoot) ? testRoot
+            : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create);
+        if (!OperatingSystem.IsWindows() && string.IsNullOrWhiteSpace(testRoot)) return Path.Combine(local, "AcwrApp");
 
         var dir = Path.Combine(local, "WorkloadRatio");
         MoveOldData(Path.Combine(local, "AcwrApp"), dir);
@@ -58,9 +63,9 @@ public static class AppPaths
                 }
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch
         {
-            // Couldn't even look: carry on with the new (empty) folder rather than not starting.
+            // Whatever went wrong, start anyway; anything not moved is still in the old folder.
         }
     }
 }
