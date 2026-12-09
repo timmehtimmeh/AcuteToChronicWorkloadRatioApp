@@ -159,7 +159,10 @@ The workflow runs the tests, then builds the Windows and Linux packages on Linux
 The **Power** tab in the right-hand panel shows your power curve: the best average power you've held for every duration from 1 second to 4 hours, over the last 42 days, 90 days, 365 days or all time. It's often called a critical power curve.
 
 - **Estimated FTP** is 95% of your best 20-minute power, the usual field-test rule. Without a 20-minute effort, it uses critical power instead, then your best hour.
-- The tab also fits the two-parameter **critical power model** (work = CP × time + W′) to your 3–20 minute bests. It shows CP and W′ and draws the model as a dashed line. Your current FTP is a dashed green line.
+- **Smooth curve.** The main line is a power–duration model fitted to your bests: the omni-domain power–duration model (OmPD). It covers sprints to multi-hour rides with four numbers: sprint power, critical power (CP), W′ (the work you can do above CP) and how much power fades past 30 minutes. Your actual bests are drawn as small dots, and the tab says how closely the curve matches them.
+  - A best-of curve mixes all-out efforts with durations you never really pushed. So the fit leans towards your hardest efforts: points above the line count four times as much as points below it. Gaps are measured in percent, so sprints and long rides count equally.
+  - The fit needs a short effort (15 s or less), something between 2 and 20 minutes, and at least five durations. Without them, the raw best line is shown instead.
+  - Your current FTP is a dashed green line. Hovering shows your best, the curve and the selected ride at any duration.
 - **Use … W as my FTP** copies the estimate into the FTP box (Ctrl+Z undoes it), and every TSS estimate updates.
 - **Comparing a ride:** select a day in the calendar and the Power tab draws that day's ride (orange) over your best curve. The table shows 5 s, 1 min, 5 min, 20 min and 1 h: your best with its date, this ride, and the ride as a percentage of your best. Hover the chart to read any duration. A ride with power also has **Show on power curve** on its card in the day panel, which opens the tab on that ride.
 - **Where the data comes from:** the curve needs second-by-second power. FIT files you import include it. Garmin's activity list only has summaries, so after each sync the app downloads, in the background, the original file of each new ride with power from the last year. It does this once per ride, keeps only the curve, and discards the file. Rides synced before this feature show up as *N synced rides with power don't have their detailed power data yet* with a **Download** button.
@@ -236,7 +239,7 @@ The folder is `%LOCALAPPDATA%\AcwrApp` on Windows, `~/.local/share/AcwrApp` on L
 | Workout model, session RPE | `src/AcwrApp.Core/Workout.cs` |
 | ACWR (EWMA, rolling, zones) | `src/AcwrApp.Core/AcwrCalculator.cs` |
 | TSS estimate, normalized power | `src/AcwrApp.Core/TssEstimator.cs` |
-| Power curve, FTP / CP estimate, Garmin power download | `src/AcwrApp.Core/Power/` (`PowerCurve`, `FtpEstimator`, `PowerDataFetcher`) |
+| Power curve, fitted model (OmPD), FTP estimate, Garmin power download | `src/AcwrApp.Core/Power/` (`PowerCurve`, `PowerModel`, `FtpEstimator`, `PowerDataFetcher`) |
 | Power tab and chart | `src/AcwrApp/ViewModels/PowerViewModel.cs`, `src/AcwrApp/Controls/PowerCurveChart.cs` |
 | Storage and merging | `src/AcwrApp.Core/WorkoutStore.cs` |
 | Garmin Personal API | `src/AcwrApp.Core/Garmin/` (`GarminConnectService`, `GarminActivityParser`, `GarminFtpParser`, `GarminSync`) |

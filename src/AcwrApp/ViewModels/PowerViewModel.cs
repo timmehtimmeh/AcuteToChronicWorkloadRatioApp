@@ -26,6 +26,7 @@ public sealed class PowerViewModel : ReactiveObject
     private IReadOnlyList<CurvePoint> _best = Array.Empty<CurvePoint>();
     private IReadOnlyList<CurvePoint> _ride = Array.Empty<CurvePoint>();
     private FtpEstimate? _estimate;
+    private PowerModel? _model;
     private int _rideIndex = -1;
     private string _fetchStatus = "";
     private bool _isFetching;
@@ -57,10 +58,11 @@ public sealed class PowerViewModel : ReactiveObject
     public IReadOnlyList<CurvePoint> BestCurve { get => _best; private set => this.RaiseAndSetIfChanged(ref _best, value); }
     public IReadOnlyList<CurvePoint> RideCurve { get => _ride; private set => this.RaiseAndSetIfChanged(ref _ride, value); }
     public bool HasCurve => BestCurve.Count > 0;
+    public bool HasModel => _model != null;
     public bool HasNoCurve => !HasCurve;
 
-    public double? CriticalPower => _estimate?.CriticalPower;
-    public double? WPrime => _estimate?.WPrime;
+    /// <summary>The smooth curve fitted to your bests (null when there isn't enough data to fit it).</summary>
+    public PowerModel? Model => _model;
     public double? CurrentFtp => _host.Ftp is { } f ? (double)f : null;
 
     // ---- FTP estimate ----
@@ -75,7 +77,11 @@ public sealed class PowerViewModel : ReactiveObject
             var lines = new List<string>();
             if (_estimate.Ftp is not null) lines.Add($"From {_estimate.Method}.");
             if (_estimate.Best20Min is { } b20) lines.Add($"Best 20 minutes: {b20:0} W.");
-            if (_estimate.CriticalPower is { } cp && _estimate.WPrime is { } wp)
+            if (_model is { } m)
+                lines.Add($"Fitted curve: CP {m.Cp:0} W · W′ {m.WPrime / 1000:0.0} kJ" +
+                          (m.A > 0 ? $" · about {m.PowerAt(3600):0} W for an hour" : "") +
+                          $". It's typically within {m.TypicalErrorPercent:0.0}% of your bests.");
+            else if (_estimate.CriticalPower is { } cp && _estimate.WPrime is { } wp)
                 lines.Add($"Critical power model ({_estimate.ModelPoints} efforts of 3–20 min): CP {cp:0} W, W′ {wp / 1000:0.0} kJ.");
             else if (_estimate.Ftp is null)
                 lines.Add("Needs hard efforts of 3–20 minutes or longer in rides with power.");
@@ -167,6 +173,7 @@ public sealed class PowerViewModel : ReactiveObject
         var rides = _host.LiveWorkouts.Where(w => w.PowerCurve != null && (days == 0 || w.Date > today.AddDays(-days)));
         BestCurve = PowerCurve.Best(rides);
         _estimate = BestCurve.Count > 0 ? FtpEstimator.Estimate(BestCurve) : null;
+        _model = PowerModel.Fit(BestCurve);
         MissingCount = PowerDataFetcher.Candidates(_host.LiveWorkouts, today).Count;
         RefreshDay(keepRide: true);
         RaiseAll();
@@ -204,7 +211,7 @@ public sealed class PowerViewModel : ReactiveObject
 
     private void RaiseAll()
     {
-        foreach (var n in new[] { nameof(HasCurve), nameof(HasNoCurve), nameof(CriticalPower), nameof(WPrime), nameof(CurrentFtp),
+        foreach (var n in new[] { nameof(HasCurve), nameof(HasNoCurve), nameof(Model), nameof(HasModel), nameof(CurrentFtp),
                      nameof(EstimateTitle), nameof(EstimateDetails), nameof(CanUseEstimate), nameof(UseEstimateText), nameof(KeyRows) })
             this.RaisePropertyChanged(n);
     }

@@ -18,17 +18,15 @@ public sealed class PowerCurveChart : Control
         AvaloniaProperty.Register<PowerCurveChart, IReadOnlyList<CurvePoint>?>(nameof(Best));
     public static readonly StyledProperty<IReadOnlyList<CurvePoint>?> RideProperty =
         AvaloniaProperty.Register<PowerCurveChart, IReadOnlyList<CurvePoint>?>(nameof(Ride));
-    public static readonly StyledProperty<double?> CriticalPowerProperty =
-        AvaloniaProperty.Register<PowerCurveChart, double?>(nameof(CriticalPower));
-    public static readonly StyledProperty<double?> WPrimeProperty =
-        AvaloniaProperty.Register<PowerCurveChart, double?>(nameof(WPrime));
+    public static readonly StyledProperty<PowerModel?> ModelProperty =
+        AvaloniaProperty.Register<PowerCurveChart, PowerModel?>(nameof(Model));
     public static readonly StyledProperty<double?> FtpProperty =
         AvaloniaProperty.Register<PowerCurveChart, double?>(nameof(Ftp));
 
     public IReadOnlyList<CurvePoint>? Best { get => GetValue(BestProperty); set => SetValue(BestProperty, value); }
     public IReadOnlyList<CurvePoint>? Ride { get => GetValue(RideProperty); set => SetValue(RideProperty, value); }
-    public double? CriticalPower { get => GetValue(CriticalPowerProperty); set => SetValue(CriticalPowerProperty, value); }
-    public double? WPrime { get => GetValue(WPrimeProperty); set => SetValue(WPrimeProperty, value); }
+    /// <summary>The fitted curve. When set it's drawn as the main line and your bests become dots.</summary>
+    public PowerModel? Model { get => GetValue(ModelProperty); set => SetValue(ModelProperty, value); }
     public double? Ftp { get => GetValue(FtpProperty); set => SetValue(FtpProperty, value); }
 
     private const double LeftPad = 44, RightPad = 10, TopPad = 12, BottomPad = 22;
@@ -38,7 +36,7 @@ public sealed class PowerCurveChart : Control
 
     static PowerCurveChart()
     {
-        AffectsRender<PowerCurveChart>(BestProperty, RideProperty, CriticalPowerProperty, WPrimeProperty, FtpProperty);
+        AffectsRender<PowerCurveChart>(BestProperty, RideProperty, ModelProperty, FtpProperty);
     }
 
     public PowerCurveChart() => ClipToBounds = true;
@@ -49,7 +47,6 @@ public sealed class PowerCurveChart : Control
     private IPen GridPen => new Pen(new SolidColorBrush(Color.Parse(Dark ? "#363B43" : "#E5E7EB")), 1);
     private Color BestColor => Color.Parse(Dark ? "#4F86F7" : "#2563EB");
     private Color RideColor => Color.Parse(Dark ? "#F5A524" : "#E07A12");
-    private Color ModelColor => Color.Parse(Dark ? "#9CA3AF" : "#6B7280");
 
     private Rect Plot => new(LeftPad, TopPad, Math.Max(1, Bounds.Width - LeftPad - RightPad), Math.Max(1, Bounds.Height - TopPad - BottomPad));
 
@@ -121,26 +118,24 @@ public sealed class PowerCurveChart : Control
             ctx.DrawText(t, new Point(p.Right - t.Width - 4, Y(ftp) - t.Height - 1));
         }
 
-        // Critical power model, 2 to 60 minutes
-        if (CriticalPower is { } cp && WPrime is { } wp)
+        if (Model is { } model)
         {
-            var pen = new Pen(new SolidColorBrush(ModelColor), 1.2, new DashStyle(new double[] { 3, 3 }, 0));
-            Point? prev = null;
-            for (double s = 120; s <= Math.Min(3600, MaxSeconds); s *= 1.08)
-            {
-                var pt = new Point(X(s), Y(FtpEstimator.ModelPower(cp, wp, s)));
-                if (prev is { } pp) ctx.DrawLine(pen, pp, pt);
-                prev = pt;
-            }
+            // Smooth fitted curve as the main line; your actual bests as small dots on or under it.
+            DrawCurve(ctx, model.Sample(MaxSeconds), BestColor, 2.5, fill: true, dots: false);
+            var dotFill = new SolidColorBrush(Background is ISolidColorBrush bg ? bg.Color : Colors.White);
+            var dotPen = new Pen(new SolidColorBrush(BestColor, 0.85), 1.3);
+            foreach (var pt in best) ctx.DrawEllipse(dotFill, dotPen, new Point(X(pt.Seconds), Y(pt.Watts)), 2.6, 2.6);
         }
-
-        DrawCurve(ctx, best, BestColor, 2.5, fill: true);
+        else
+        {
+            DrawCurve(ctx, best, BestColor, 2.5, fill: true);
+        }
         if (Ride is { Count: > 0 } ride) DrawCurve(ctx, ride, RideColor, 2, fill: false);
 
         DrawHover(ctx);
     }
 
-    private void DrawCurve(DrawingContext ctx, IReadOnlyList<CurvePoint> pts, Color color, double width, bool fill)
+    private void DrawCurve(DrawingContext ctx, IReadOnlyList<CurvePoint> pts, Color color, double width, bool fill, bool? dots = null)
     {
         var p = Plot;
         var ordered = pts.OrderBy(x => x.Seconds).ToList();
@@ -159,7 +154,7 @@ public sealed class PowerCurveChart : Control
         var pen = new Pen(new SolidColorBrush(color), width, lineJoin: PenLineJoin.Round);
         for (int i = 1; i < ordered.Count; i++)
             ctx.DrawLine(pen, new Point(X(ordered[i - 1].Seconds), Y(ordered[i - 1].Watts)), new Point(X(ordered[i].Seconds), Y(ordered[i].Watts)));
-        if (!fill)
+        if (dots ?? !fill)
             foreach (var pt in ordered)
                 ctx.DrawEllipse(new SolidColorBrush(color), null, new Point(X(pt.Seconds), Y(pt.Watts)), 2.5, 2.5);
     }
@@ -173,7 +168,7 @@ public sealed class PowerCurveChart : Control
         var parts = new List<string> { PowerCurve.Label(s) };
         if (b != null) parts.Add($"best {b.Watts:0} W" + (b.Source != null ? $" ({b.Source.StartLocal.ToString("MMM d", CultureInfo.CurrentCulture)})" : ""));
         if (r != null) parts.Add($"this ride {r.Watts:0} W" + (b != null ? $" ({r.Watts / b.Watts * 100:0}%)" : ""));
-        if (CriticalPower is { } cp && WPrime is { } wp && s >= 120 && s <= 3600) parts.Add($"model {FtpEstimator.ModelPower(cp, wp, s):0} W");
+        if (Model is { } m) parts.Add($"curve {m.PowerAt(s):0} W");
 
         ctx.DrawLine(GridPen, new Point(X(s), p.Y), new Point(X(s), p.Bottom));
         var t = new FormattedText(string.Join("   ", parts), CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Typeface.Default, 12, Brushes.White);

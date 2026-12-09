@@ -735,19 +735,20 @@
                 </Border>
 
                 <c:PowerCurveChart Height="250" Best="{Binding BestCurve}" Ride="{Binding RideCurve}"
-                                   CriticalPower="{Binding CriticalPower}" WPrime="{Binding WPrime}" Ftp="{Binding CurrentFtp}" />
+                                   Model="{Binding Model}" Ftp="{Binding CurrentFtp}" />
                 <WrapPanel>
                   <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,0,12,0">
                     <Border Width="14" Height="3" Background="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
-                    <TextBlock Text="Best" FontSize="12" />
+                    <TextBlock Text="Fitted curve" FontSize="12" IsVisible="{Binding HasModel}" />
+                    <TextBlock Text="Best" FontSize="12" IsVisible="{Binding !HasModel}" />
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,0,12,0" IsVisible="{Binding HasModel}">
+                    <Ellipse Width="7" Height="7" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.3" VerticalAlignment="Center" />
+                    <TextBlock Text="Your bests" FontSize="12" />
                   </StackPanel>
                   <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,0,12,0" IsVisible="{Binding HasRidesOnDay}">
                     <Border Width="14" Height="3" Background="#E07A12" VerticalAlignment="Center" />
                     <TextBlock Text="Selected ride" FontSize="12" />
-                  </StackPanel>
-                  <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,0,12,0">
-                    <TextBlock Text="- - -" FontSize="12" Classes="muted" />
-                    <TextBlock Text="CP model" FontSize="12" />
                   </StackPanel>
                   <StackPanel Orientation="Horizontal" Spacing="5">
                     <TextBlock Text="- - -" FontSize="12" Foreground="{DynamicResource ZoneOptimalBrush}" />
@@ -789,7 +790,7 @@
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <TextBlock Classes="muted" FontSize="11.5" TextWrapping="Wrap"
-                           Text="Power curves come from each ride's second-by-second power: from FIT files you import, or downloaded from Garmin once per ride after a sync. The CP model is fitted to your 3–20 minute bests." />
+                           Text="Power curves come from each ride's second-by-second power: from FIT files you import, or downloaded from Garmin once per ride after a sync. The smooth line is a power–duration model (OmPD) fitted to your bests, leaning towards your hardest efforts so durations you never went all-out on don't drag it down." />
               </StackPanel>
             </ScrollViewer>
           </TabItem>
