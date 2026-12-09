@@ -3,6 +3,17 @@ using System.Text.Json;
 namespace AcwrApp.Core;
 
 /// <summary>Your choices, saved between runs.</summary>
+/// <summary>How far back the first Garmin sync (and Import now) goes.</summary>
+public enum GarminPeriod
+{
+    /// <summary>The last <see cref="AppSettings.FirstSyncDays"/> days.</summary>
+    LastDays,
+    /// <summary>From <see cref="AppSettings.ImportFrom"/> to <see cref="AppSettings.ImportTo"/>.</summary>
+    DateRange,
+    /// <summary>Everything Garmin has.</summary>
+    Everything,
+}
+
 /// <summary>Which ratio methods the app offers.</summary>
 public enum MethodChoice
 {
@@ -55,6 +66,30 @@ public sealed class AppSettings
 
     /// <summary>On the first Garmin sync, how far back to fetch. Needs to cover at least the chronic window.</summary>
     public int FirstSyncDays { get; set; } = 120;
+
+    /// <summary>How far back the first sync and Import now go.</summary>
+    public GarminPeriod GarminPeriod { get; set; } = GarminPeriod.LastDays;
+    public DateOnly? ImportFrom { get; set; }
+    public DateOnly? ImportTo { get; set; }
+
+    /// <summary>Leave virtual rides (Zwift, MyWhoosh…) out when getting activities from Garmin.</summary>
+    public bool GarminSkipVirtual { get; set; }
+
+    /// <summary>Only get rides from Garmin (no runs, gym sessions or other activities).</summary>
+    public bool GarminRidesOnly { get; set; }
+
+    /// <summary>Whether an activity from Garmin passes the two filters above.</summary>
+    public bool KeepFromGarmin(Workout w) => !(GarminSkipVirtual && w.IsVirtual) && !(GarminRidesOnly && !w.IsRide);
+
+    /// <summary>The span <see cref="GarminPeriod"/> stands for, as of <paramref name="now"/>.</summary>
+    public (DateTime From, DateTime To) GarminSpan(DateTime now) => GarminPeriod switch
+    {
+        GarminPeriod.Everything => (DateTime.MinValue, now),
+        GarminPeriod.DateRange => (
+            (ImportFrom ?? DateOnly.FromDateTime(now).AddYears(-1)).ToDateTime(TimeOnly.MinValue),
+            (ImportTo ?? DateOnly.FromDateTime(now)).ToDateTime(TimeOnly.MaxValue)),
+        _ => (now.Date.AddDays(-Math.Max(FirstSyncDays, ChronicDays + 7)), now),
+    };
 
     /// <summary>Share of the window's width the right-hand panel takes (you drag the border to change it).</summary>
     public double? SidePanelShare { get; set; }

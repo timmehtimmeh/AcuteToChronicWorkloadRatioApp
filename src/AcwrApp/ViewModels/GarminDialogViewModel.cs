@@ -30,7 +30,7 @@ public sealed class GarminDialogViewModel : ReactiveObject
         {
             _settings.LastSyncedActivityStart = null;
             _changed();
-            Status = $"The next sync will fetch the last {_settings.FirstSyncDays} days again.";
+            Status = "The next sync will fetch the whole period chosen under Import from Garmin again.";
         });
         Status = KeyStatus;
     }
@@ -42,6 +42,9 @@ public sealed class GarminDialogViewModel : ReactiveObject
     public bool IsBusy { get => _isBusy; private set => this.RaiseAndSetIfChanged(ref _isBusy, value); }
 
     public bool HasSavedKey => GarminKeyStore.HasSavedKey;
+
+    /// <summary>The Import from Garmin section (period, Import now, filters).</summary>
+    public GarminImportViewModel? Import { get; init; }
 
     public decimal? FirstSyncDays
     {

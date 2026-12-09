@@ -52,7 +52,12 @@ One-time setup:
 
 How syncing works:
 
-- The first sync fetches the last 120 days, which you can change in **Settings…** on the *Garmin* tab. The ratio needs at least 28 days of history.
+- The first sync fetches the last 120 days. The ratio needs at least 28 days of history. To change that, use **Import from Garmin** in **Settings…** on the *Garmin* tab:
+  - **How much:** *The last … days* (up to 7300, 20 years), *Between two dates*, or *Everything on Garmin*. **Import …now** fetches that period straight away. The first sync also starts at the beginning of the period and comes up to today. After that, syncs carry on from your newest activity.
+  - **Leave out virtual rides** skips Zwift, MyWhoosh and other virtual rides.
+  - **Only rides** skips runs, gym sessions and every other kind of activity.
+  - The filters apply to every sync, automatic sync, Import now and the heatmap's year download. Files you import yourself aren't filtered.
+  - Turning a filter on doesn't change what's already in the app. If there are matching activities from Garmin already here, the tab says how many and offers **Remove them**. They're removed like **Remove** on a card, so a sync won't bring them back, and **Ctrl+Z** puts them back.
 - Each later sync starts a week before the newest activity it has already seen. That way, changes made on Garmin after the fact (a TSS that appears once you set your FTP, say) still come through. **Fetch everything again on the next sync** re-reads the whole window.
 - **Sync automatically** (on the *Garmin* tab of **Settings…**) syncs every hour, every 6 hours, every 12 hours or once a day, the same as pressing **Sync Garmin**. It's **once a day** unless you change it (or turn it off). It also runs while the app is only in the tray. If the computer was off or asleep when a sync was due, it catches up shortly after the app is running again. If Garmin can't be reached, it tries again 15 minutes later (sooner on the hourly setting), and the status bar says what happened.
 - From each activity the app takes the start time, duration, distance, average HR, average power, NP, IF, **TSS**, Garmin's own training load, and the **perceived effort your watch asked for** after the workout, when there is one.
@@ -209,7 +214,7 @@ Notes:
 
 - **Tracks** come from FIT files you import, or from Garmin: after a sync the app fetches the file of each new activity with GPS, keeps a simplified track (points every few metres where the road bends) and discards the file. Activities synced before this feature are counted in the heatmap window with a **Download tracks** button. Opening a ride's map fetches that ride's track straight away if it's missing.
 - **A past year:** with **Select a year…**, **Download *year* from Garmin** fetches every activity from that year (and then their GPS tracks, in the background); the preview fills in as they arrive.
-- **Older rides:** a heatmap of *all* rides only includes what's been synced. To go back further, raise **First sync fetches the last … days** in Settings (up to 7300 days, 20 years), press **Fetch everything again on the next sync**, then sync. The tracks for those older activities download in the background afterwards; a few thousand activities take a while, and you can keep using the app.
+- **Older rides:** a heatmap of *all* rides only includes what's been synced. To go back further, pick a period under **Import from Garmin** in Settings (for example *Everything on Garmin*) and press **Import …now**, or use **Download <year> from Garmin** on the heatmap. The tracks for those older activities download in the background afterwards; a few thousand activities take a while, and you can keep using the app.
 - **Maps** are © OpenStreetMap contributors and every map and export says so; keep that credit if you share a heatmap. Tiles are downloaded from openstreetmap.org (identifying the app, as its [tile usage policy](https://operations.osmfoundation.org/policies/tiles/) asks), at most two at a time, and kept for 30 days so each is fetched once. The dark and light styles are made from the same tiles on your computer, so there are no other map services or API keys. Plain black and transparent backgrounds need no download at all.
 
 ## FTP and estimated TSS

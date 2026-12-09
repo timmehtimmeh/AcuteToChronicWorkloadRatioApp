@@ -484,6 +484,7 @@ public sealed partial class MainWindowViewModel : ReactiveObject
 
     public void Recompute()
     {
+        _garminImport?.RefreshHere(); // e.g. after an undo brings filtered activities back
         var opt = _settings.ToOptions();
         var through = _today();
         var live = _store.Live.ToList();
@@ -652,7 +653,10 @@ public sealed partial class MainWindowViewModel : ReactiveObject
         this.RaisePropertyChanged(nameof(HasGarminKey));
         if (_settingsPath != null) _settings.Save(_settingsPath);
         CheckAutoSync(); // e.g. just switched on, and the last sync was long enough ago
-    });
+    })
+    {
+        Import = GarminImport,
+    };
 
     private DateTime? _autoSyncFailedUtc;
 
@@ -687,14 +691,16 @@ public sealed partial class MainWindowViewModel : ReactiveObject
         {
             var since = GarminSync.SyncStart(_settings, DateTime.Now);
             var progress = new Progress<string>(s => { if (reporting) StatusText = s; });
-            var fetched = await GarminSync.FetchSinceAsync(_garmin.GetActivitiesAsync, since, progress, CancellationToken.None);
+            var everything = await GarminSync.FetchSinceAsync(_garmin.GetActivitiesAsync, since, progress, CancellationToken.None);
             reporting = false;
+            var fetched = everything.Where(_settings.KeepFromGarmin).ToList(); // Settings → Garmin filters
+            int leftOut = everything.Count - fetched.Count;
 
             var merge = _store.Merge(fetched);
             // Keep the FTP current unless you typed one in yourself.
             if (_settings.FtpSource != FtpSourceManual) await FetchFtpAsync(quiet: true);
             TssEstimator.Apply(_store.All, _settings.Ftp);
-            if (GarminSync.Newest(fetched) is { } newest &&
+            if (GarminSync.Newest(everything) is { } newest && // left-out activities count as seen too
                 (_settings.LastSyncedActivityStart is null || newest > _settings.LastSyncedActivityStart))
                 _settings.LastSyncedActivityStart = newest;
             if (_settingsPath != null) _settings.Save(_settingsPath);
@@ -716,7 +722,7 @@ public sealed partial class MainWindowViewModel : ReactiveObject
             int estimated = fetched.Count(w => w.TssIsEstimated);
             int noTss = fetched.Count(w => w.EffectiveTss is null);
             StatusText = (automatic ? $"Synced with Garmin automatically at {DateTime.Now:t}" : $"Garmin sync done (since {since:d})") +
-                         $": {merge.Added} new, {merge.Updated} updated" +
+                         $": {merge.Added} new, {merge.Updated} updated" + LeftOutText(leftOut) +
                          (merge.SkippedDeleted > 0 ? $", {merge.SkippedDeleted} you'd removed left out" : "") +
                          (estimated > 0 ? $". TSS estimated from power and FTP for {estimated}" : "") +
                          (noTss > 0 ? $". {noTss} without power or TSS: type a TSS in, or rely on RPE for those." : ".");

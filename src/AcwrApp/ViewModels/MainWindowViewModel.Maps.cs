@@ -50,51 +50,9 @@ public sealed partial class MainWindowViewModel
         RideMapRequested?.Invoke(new RideMapViewModel(ride, points, MapTiles, MapStyle.Street));
     }
 
-    /// <summary>
-    /// Fetches every activity from one calendar year from Garmin (for a heatmap of an older year), merges them like a
-    /// sync, then downloads their GPS tracks in the background. Returns how many activities that year has, or null
-    /// if it couldn't ask Garmin.
-    /// </summary>
-    public async Task<(int Found, int Added)?> DownloadYearAsync(int year)
-    {
-        if (!_garmin.HasKey)
-        {
-            StatusText = "Add your Garmin Personal API key in Settings first.";
-            return null;
-        }
-        if (IsBusy) return null;
-        IsBusy = true;
-        bool reporting = true;
-        try
-        {
-            var progress = new Progress<string>(s => { if (reporting) StatusText = s; });
-            var fetched = await Core.Garmin.GarminSync.FetchBetweenAsync(_garmin.GetActivitiesAsync,
-                new DateTime(year, 1, 1), new DateTime(year, 12, 31, 23, 59, 59), progress, CancellationToken.None);
-            reporting = false;
-            var merge = _store.Merge(fetched);
-            TssEstimator.Apply(_store.All, _settings.Ftp);
-            SaveNow();
-            RefreshAllDays();
-            Recompute();
-            Select(_selectedDate);
-            Checkpoint($"download {year} from Garmin");
-            StatusText = $"Garmin: {fetched.Count} activities from {year} ({merge.Added} new, {merge.Updated} already here).";
-            RaiseTracksChanged();
-            if (ActivityDetailFetcher.Candidates(_store.All, _today()).Count > 0)
-                Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = FetchDetailsAsync());
-            return (fetched.Count, merge.Added);
-        }
-        catch (Exception ex)
-        {
-            reporting = false;
-            StatusText = $"Couldn't download {year} from Garmin: " + ex.Message;
-            return null;
-        }
-        finally
-        {
-            IsBusy = false;
-        }
-    }
+    /// <summary>Fetches one calendar year from Garmin (for a heatmap of an older year); see <see cref="ImportFromGarminAsync"/>.</summary>
+    public Task<(int Found, int Added)?> DownloadYearAsync(int year) =>
+        ImportFromGarminAsync(new DateTime(year, 1, 1), new DateTime(year, 12, 31, 23, 59, 59), year.ToString());
 
     public bool HasGarminKeyForDownloads => _garmin.HasKey;
 }

@@ -42,11 +42,42 @@
             </StackPanel>
             <TextBlock Text="{Binding AutoSyncText}" TextWrapping="Wrap" FontSize="12" Classes="muted" />
             <Separator />
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock Text="First sync fetches the last" VerticalAlignment="Center" />
-              <NumericUpDown Value="{Binding FirstSyncDays}" Minimum="30" Maximum="7300" Increment="30" FormatString="0" Width="130"
-                             ToolTip.Tip="Up to 20 years. Go back further if you want old rides in the all-rides heatmap." />
-              <TextBlock Text="days" VerticalAlignment="Center" />
+            <StackPanel Spacing="8" DataContext="{Binding Import}" x:DataType="vm:GarminImportViewModel">
+              <TextBlock Text="Import from Garmin" FontWeight="SemiBold" FontSize="14" />
+              <WrapPanel>
+                <ComboBox ItemsSource="{Binding PeriodOptions}" SelectedIndex="{Binding PeriodIndex}" Width="210" Margin="0,0,8,6" />
+                <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsLastDays}" Margin="0,0,0,6">
+                  <NumericUpDown Value="{Binding Days}" Minimum="1" Maximum="7300" Increment="30" FormatString="0" Width="130"
+                                 ToolTip.Tip="Up to 7300 days (20 years)" />
+                  <TextBlock Text="days" VerticalAlignment="Center" />
+                </StackPanel>
+              </WrapPanel>
+              <WrapPanel IsVisible="{Binding IsDateRange}">
+                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,12,6">
+                  <TextBlock Text="From" VerticalAlignment="Center" />
+                  <CalendarDatePicker SelectedDate="{Binding FromDate}" Width="160" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,6">
+                  <TextBlock Text="to" VerticalAlignment="Center" />
+                  <CalendarDatePicker SelectedDate="{Binding ToDate}" Width="160" />
+                </StackPanel>
+              </WrapPanel>
+              <CheckBox Content="Leave out virtual rides (Zwift, MyWhoosh…)" IsChecked="{Binding SkipVirtual}" />
+              <CheckBox Content="Only rides: leave out runs, gym sessions and other activities" IsChecked="{Binding RidesOnly}" />
+              <Border Classes="subtle" IsVisible="{Binding HasHere}">
+                <StackPanel Spacing="6">
+                  <TextBlock Text="{Binding HereText}" FontSize="12" TextWrapping="Wrap" />
+                  <Button Content="Remove them" Command="{Binding RemoveHereCommand}"
+                          ToolTip.Tip="Removes them like Remove on a card (a sync won't bring them back); Ctrl+Z in the main window undoes it. Workouts you added yourself or imported from files stay." />
+                </StackPanel>
+              </Border>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Content="{Binding ImportNowText}" Classes="accent" Command="{Binding ImportNowCommand}" />
+                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Width="80" VerticalAlignment="Center" />
+              </StackPanel>
+              <TextBlock Text="{Binding Status}" FontSize="12" TextWrapping="Wrap" />
+              <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                         Text="The first sync starts at the beginning of this period and comes up to today. After that, Sync Garmin and automatic syncs carry on from your newest activity. The filters apply to every sync and import from Garmin; files you import yourself aren't filtered." />
             </StackPanel>
             <TextBlock Text="{Binding LastSyncText}" TextWrapping="Wrap" FontSize="12" Classes="muted" />
             <Button Content="Fetch everything again on the next sync" Command="{Binding ResyncAllCommand}"

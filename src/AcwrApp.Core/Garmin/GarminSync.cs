@@ -22,7 +22,9 @@ public static class GarminSync
         CancellationToken ct)
     {
         var fetched = new List<Workout>();
-        for (int page = 0; page < MaxPages; page++)
+        // Going back years (a first sync of everything) needs more pages than a routine sync.
+        int maxPages = since < DateTime.Now.AddYears(-2) ? MaxPagesForRange : MaxPages;
+        for (int page = 0; page < maxPages; page++)
         {
             ct.ThrowIfCancellationRequested();
             progress?.Report(fetched.Count == 0
@@ -91,6 +93,7 @@ public static class GarminSync
     public static DateTime SyncStart(AppSettings settings, DateTime now)
     {
         if (settings.LastSyncedActivityStart is { } last) return last.Date.AddDays(-7);
-        return now.Date.AddDays(-Math.Max(settings.FirstSyncDays, settings.ChronicDays + 7));
+        // First sync: the period chosen in Settings, from its start up to now (a date range's end doesn't stop a sync).
+        return settings.GarminSpan(now).From;
     }
 }

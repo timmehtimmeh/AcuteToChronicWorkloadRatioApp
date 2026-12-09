@@ -106,6 +106,46 @@ public class GarminParserTests
     }
 
     [Fact]
+    public void FirstSyncFollowsTheChosenPeriod()
+    {
+        var now = new DateTime(2026, 12, 8, 9, 0, 0);
+        var range = new AppSettings
+        {
+            GarminPeriod = GarminPeriod.DateRange,
+            ImportFrom = new DateOnly(2024, 3, 1),
+            ImportTo = new DateOnly(2024, 9, 30),
+        };
+        Assert.Equal(new DateTime(2024, 3, 1), GarminSync.SyncStart(range, now));
+        var (from, to) = range.GarminSpan(now);
+        Assert.Equal(new DateTime(2024, 3, 1), from);
+        Assert.Equal(new DateTime(2024, 9, 30, 23, 59, 59), to.AddTicks(-(to.Ticks % TimeSpan.TicksPerSecond)));
+
+        var all = new AppSettings { GarminPeriod = GarminPeriod.Everything };
+        Assert.Equal(DateTime.MinValue, GarminSync.SyncStart(all, now));
+
+        // Once something has been synced, every period carries on from the newest activity.
+        all.LastSyncedActivityStart = new DateTime(2026, 12, 1, 18, 0, 0);
+        Assert.Equal(new DateTime(2026, 11, 24), GarminSync.SyncStart(all, now));
+    }
+
+    [Theory]
+    [InlineData(false, false, "cycling", "Morning Ride", true)]
+    [InlineData(true, false, "virtual_ride", "Zwift - Watopia", false)]
+    [InlineData(true, false, "cycling", "Morning Ride", true)]
+    [InlineData(true, false, "running", "Lunch Run", true)]
+    [InlineData(false, true, "running", "Lunch Run", false)]
+    [InlineData(false, true, "strength_training", "Gym", false)]
+    [InlineData(false, true, "track_cycling", "Velodrome", true)]
+    [InlineData(false, true, "virtual_ride", "Zwift", true)]
+    [InlineData(true, true, "virtual_ride", "Zwift", false)]
+    [InlineData(true, true, "road_biking", "Coast ride", true)]
+    public void GarminFiltersKeepTheRightActivities(bool skipVirtual, bool ridesOnly, string type, string name, bool kept)
+    {
+        var s = new AppSettings { GarminSkipVirtual = skipVirtual, GarminRidesOnly = ridesOnly };
+        Assert.Equal(kept, s.KeepFromGarmin(new Workout { TypeKey = type, Name = name }));
+    }
+
+    [Fact]
     public void JwtExpiryIsRead()
     {
         // {"exp":1893456000} → 2030-01-01
