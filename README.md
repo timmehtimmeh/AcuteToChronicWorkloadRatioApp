@@ -188,7 +188,7 @@ The **Power** tab in the right-hand panel shows your power curve: the best avera
 
 | Option | Choices |
 |---|---|
-| Which rides | Last 30 days, last 90 days, **last 365 days**, last 50 rides, last 200 rides, all rides |
+| Which rides | Last 30 days, last 90 days, **last 365 days**, this year, a year you choose (type it in), last 50 rides, last 200 rides, all rides |
 | Activities | **Rides only**, or every activity with GPS (runs, hikes…) |
 | Map area | **Where I ride most** (the busiest area, ignoring one-off trips more than 40 km away), fit every ride, the same area you're looking at in the ride map, or **as shown in the preview** (picked for you when you pan or zoom it) |
 | Background | **Dark map**, light map, street map, plain black, or transparent (for putting over something else) |

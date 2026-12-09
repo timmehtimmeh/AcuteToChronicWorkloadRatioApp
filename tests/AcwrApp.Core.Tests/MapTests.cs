@@ -147,6 +147,17 @@ public class HeatmapSelectionTests
     }
 
     [Fact]
+    public void PicksByCalendarYear()
+    {
+        // Today is Dec 9, 2026: 400 daily rides go back into 2025.
+        var all = Enumerable.Range(0, 400).Select(i => W(i)).ToList();
+        Assert.Equal(343, HeatmapSelection.Pick(all, HeatmapRange.ThisYear, true, Today).Count); // Jan 1 – Dec 9
+        Assert.Equal(57, HeatmapSelection.Pick(all, HeatmapRange.Year, true, Today, 2025).Count); // Nov 5 – Dec 31, 2025
+        Assert.Empty(HeatmapSelection.Pick(all, HeatmapRange.Year, true, Today, 2019));
+        Assert.All(HeatmapSelection.Pick(all, HeatmapRange.Year, true, Today, 2025), w => Assert.Equal(2025, w.Date.Year));
+    }
+
+    [Fact]
     public void DensestAreaIgnoresAFarAwayTrip()
     {
         var home = Enumerable.Range(0, 30).Select(i => (IReadOnlyList<GeoPoint>)new List<GeoPoint>

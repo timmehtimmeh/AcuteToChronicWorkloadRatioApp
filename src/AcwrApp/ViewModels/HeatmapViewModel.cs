@@ -15,7 +15,10 @@ namespace AcwrApp.ViewModels;
 public sealed class HeatmapViewModel : ReactiveObject
 {
     private static readonly HeatmapRange[] Ranges =
-        { HeatmapRange.Last30Days, HeatmapRange.Last90Days, HeatmapRange.Last365Days, HeatmapRange.Last50Rides, HeatmapRange.Last200Rides, HeatmapRange.All };
+    {
+        HeatmapRange.Last30Days, HeatmapRange.Last90Days, HeatmapRange.Last365Days, HeatmapRange.ThisYear,
+        HeatmapRange.Year, HeatmapRange.Last50Rides, HeatmapRange.Last200Rides, HeatmapRange.All,
+    };
     private static readonly MapStyle[] Styles = { MapStyle.Dark, MapStyle.Light, MapStyle.Street, MapStyle.Black, MapStyle.Transparent };
     private static readonly (int W, int H)[] Sizes = { (1920, 1080), (3840, 2160), (2048, 2048), (1290, 2796) };
 
@@ -35,6 +38,7 @@ public sealed class HeatmapViewModel : ReactiveObject
     public HeatmapViewModel(MainWindowViewModel host)
     {
         _host = host;
+        _year = host.TodayDate.Year - 1;
         var canDownload = this.WhenAnyValue(x => x.IsBusy, x => x.IsDownloading, (busy, dl) => !busy && !dl);
         DownloadCommand = ReactiveCommand.CreateFromTask(() => _host.FetchDetailsAsync(), canDownload);
         _isDownloading = _host.Power.IsFetching;
@@ -79,7 +83,24 @@ public sealed class HeatmapViewModel : ReactiveObject
 
     // ---- Options (pull-downs) ----
 
-    public IReadOnlyList<string> RangeOptions { get; } = new[] { "Last 30 days", "Last 90 days", "Last 365 days", "Last 50 rides", "Last 200 rides", "All rides" };
+    public IReadOnlyList<string> RangeOptions { get; } =
+        new[] { "Last 30 days", "Last 90 days", "Last 365 days", "This year", "Select a year…", "Last 50 rides", "Last 200 rides", "All rides" };
+
+    private int _year;
+
+    /// <summary>The year for "Select a year…" (last year to start with).</summary>
+    public decimal? Year
+    {
+        get => _year;
+        set
+        {
+            if (value is not { } v || v < 1980 || v > _host.TodayDate.Year) return;
+            if (Set(ref _year, (int)v)) RefreshCounts();
+        }
+    }
+
+    public int MaxYear => _host.TodayDate.Year;
+    public bool IsYearRange => Ranges[_rangeIndex] == HeatmapRange.Year;
     public IReadOnlyList<string> ActivityOptions { get; } = new[] { "Rides only", "All activities with GPS" };
     public IReadOnlyList<string> AreaOptions { get; } = new[] { "Where I ride most", "Fit every ride", "Same area as the ride map", "As shown in the preview" };
 
@@ -109,7 +130,16 @@ public sealed class HeatmapViewModel : ReactiveObject
     public IReadOnlyList<string> ColorOptions { get; } = HeatPalette.All.Select(p => p.Name).ToList();
     public IReadOnlyList<string> SizeOptions { get; } = new[] { "1920 × 1080 (HD)", "3840 × 2160 (4K)", "2048 × 2048 (square)", "1290 × 2796 (phone)" };
 
-    public int RangeIndex { get => _rangeIndex; set { if (Set(ref _rangeIndex, value)) RefreshCounts(); } }
+    public int RangeIndex
+    {
+        get => _rangeIndex;
+        set
+        {
+            if (!Set(ref _rangeIndex, value)) return;
+            this.RaisePropertyChanged(nameof(IsYearRange));
+            RefreshCounts();
+        }
+    }
     public int ActivityIndex { get => _activityIndex; set { if (Set(ref _activityIndex, value)) RefreshCounts(); } }
     public int AreaIndex { get => _areaIndex; set { if (Set(ref _areaIndex, value)) this.RaisePropertyChanged(nameof(AreaNote)); } }
     public int StyleIndex { get => _styleIndex; set => Set(ref _styleIndex, value); }
@@ -194,7 +224,7 @@ public sealed class HeatmapViewModel : ReactiveObject
     }
 
     private List<Workout> Pick(HeatmapRange range) =>
-        HeatmapSelection.Pick(_host.LiveWorkouts, range, ridesOnly: _activityIndex == 0, _host.TodayDate);
+        HeatmapSelection.Pick(_host.LiveWorkouts, range, ridesOnly: _activityIndex == 0, _host.TodayDate, _year);
 
     // ---- Preview ----
 
@@ -286,7 +316,12 @@ public sealed class HeatmapViewModel : ReactiveObject
     public ReactiveCommand<Unit, Unit> DownloadCommand { get; }
 
     public string SuggestedFileName(bool all) =>
-        $"heatmap-{(all ? "all-rides" : RangeOptions[_rangeIndex].ToLowerInvariant().Replace(' ', '-'))}-{_host.TodayDate:yyyy-MM-dd}.png";
+        $"heatmap-{(all ? "all-rides" : Ranges[_rangeIndex] switch
+        {
+            HeatmapRange.ThisYear => _host.TodayDate.Year.ToString(),
+            HeatmapRange.Year => _year.ToString(),
+            _ => RangeOptions[_rangeIndex].ToLowerInvariant().Replace(' ', '-'),
+        })}-{_host.TodayDate:yyyy-MM-dd}.png";
 
     /// <summary>Renders full size and saves to <paramref name="path"/>. <paramref name="all"/>: every ride, fitted to all of them.</summary>
     public async Task ExportAsync(string path, bool all)
@@ -321,9 +356,18 @@ public sealed class HeatmapViewModel : ReactiveObject
         var picked = Pick(range);
         if (picked.Count == 0)
         {
-            return new(null, IsDownloading
-                ? "No tracks in this range yet. The preview will fill in as they download."
-                : "There are no activities with GPS tracks to draw. Sync with Garmin or import FIT files first.");
+            bool anyAtAll = Pick(HeatmapRange.All).Count > 0;
+            string when = range switch
+            {
+                HeatmapRange.Year => $"in {_year}",
+                HeatmapRange.ThisYear => $"in {_host.TodayDate.Year}",
+                _ => "in this range",
+            };
+            return new(null, IsDownloading ? "No tracks in this range yet. The preview will fill in as they download."
+                : !anyAtAll ? "There are no activities with GPS tracks to draw. Sync with Garmin or import FIT files first."
+                : range == HeatmapRange.Year
+                    ? $"No activities with GPS tracks {when}. If you rode then, raise \"First sync fetches the last … days\" in Settings → Garmin, press \"Fetch everything again on the next sync\" and sync."
+                    : $"No activities with GPS tracks {when}.");
         }
 
         try

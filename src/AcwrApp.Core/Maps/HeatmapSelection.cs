@@ -1,7 +1,7 @@
 namespace AcwrApp.Core;
 
 /// <summary>Which workouts go into a heatmap.</summary>
-public enum HeatmapRange { Last30Days, Last90Days, Last365Days, Last50Rides, Last200Rides, All }
+public enum HeatmapRange { Last30Days, Last90Days, Last365Days, Last50Rides, Last200Rides, All, ThisYear, Year }
 
 /// <summary>Which part of the map the heatmap shows.</summary>
 public enum HeatmapArea
@@ -17,7 +17,9 @@ public enum HeatmapArea
 public static class HeatmapSelection
 {
     /// <summary>The workouts in range that have a GPS track, newest first.</summary>
-    public static List<Workout> Pick(IEnumerable<Workout> workouts, HeatmapRange range, bool ridesOnly, DateOnly today)
+    /// <param name="year">For <see cref="HeatmapRange.Year"/>: the calendar year to show.</param>
+    public static List<Workout> Pick(IEnumerable<Workout> workouts, HeatmapRange range, bool ridesOnly, DateOnly today,
+        int? year = null)
     {
         var withTracks = workouts
             .Where(w => !w.IsDeleted && !w.IsPlanned && w.HasTrack && (!ridesOnly || w.IsRide))
@@ -30,6 +32,8 @@ public static class HeatmapSelection
             HeatmapRange.Last365Days => withTracks.Where(w => w.Date > today.AddDays(-365)).ToList(),
             HeatmapRange.Last50Rides => withTracks.Take(50).ToList(),
             HeatmapRange.Last200Rides => withTracks.Take(200).ToList(),
+            HeatmapRange.ThisYear => withTracks.Where(w => w.Date.Year == today.Year).ToList(),
+            HeatmapRange.Year => withTracks.Where(w => w.Date.Year == (year ?? today.Year)).ToList(),
             _ => withTracks,
         };
     }
