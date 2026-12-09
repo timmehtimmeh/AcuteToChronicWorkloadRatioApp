@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The Windows Explorer thumbnail handler for .acwrbackup files: draws the file icon with the number of rides in the
+    backup. Published as a self-contained native DLL with Native AOT (no .NET install needed, nothing loaded into
+    Explorer but this DLL), by the release workflow on a Windows runner:
+      dotnet publish src/AcwrApp.Thumbnails -c Release -r win-x64
+    and copied next to AcwrApp.exe, which registers it for the current user. A plain `dotnet build` just compiles it.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>AcwrThumbnails</AssemblyName>
+    <RootNamespace>AcwrApp.Thumbnails</RootNamespace>
+    <IsAotCompatible>true</IsAotCompatible>
+    <PublishAot>true</PublishAot>
+    <NativeLib>Shared</NativeLib>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <IlcOptimizationPreference>Size</IlcOptimizationPreference>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\*" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AcwrApp.Core.Tests" />
+  </ItemGroup>
+
+</Project>

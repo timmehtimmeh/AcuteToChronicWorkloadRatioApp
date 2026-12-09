@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- File icon for .acwrbackup backups: a page with the app's zone gauge and a dark "backup" band.
+       Editable source for backup-file.ico / backup-file.png. -->
+  <path d="M52 8 H170 L216 54 V236 Q216 248 204 248 H52 Q40 248 40 236 V20 Q40 8 52 8 Z" fill="#F8FAFC" stroke="#94A3B8" stroke-width="6"/>
+  <path d="M170 8 V42 Q170 54 182 54 H216 Z" fill="#CBD5E1" stroke="#94A3B8" stroke-width="6" stroke-linejoin="round"/>
+  <g fill="none" stroke-width="15">
+    <path d="M73.4 128.0 A54.6 54.6 0 0 1 111.1 76.1" stroke="#4C7FE0"/>
+    <path d="M111.1 76.1 A54.6 54.6 0 0 1 152.8 79.4" stroke="#2F9E55"/>
+    <path d="M152.8 79.4 A54.6 54.6 0 0 1 166.6 89.4" stroke="#E08A12"/>
+    <path d="M166.6 89.4 A54.6 54.6 0 0 1 182.6 128.0" stroke="#D93A3F"/>
+  </g>
+  <line x1="128.0" y1="128.0" x2="134.9" y2="83.9" stroke="#1E293B" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="128.0" cy="128.0" r="9" fill="#1E293B"/>
+  <path d="M43 176 H213 V234 Q213 245 202 245 H54 Q43 245 43 234 Z" fill="#1E293B"/>
+  <!-- a box with an arrow into it: "saved" -->
+  <g fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M100 206 V228 H156 V206"/>
+    <path d="M128 186 V216 M116 204 L128 216 L140 204"/>
+  </g>
+  <rect x="62" y="226" width="14" height="5" rx="2.5" fill="#7C3AED"/>
+  <rect x="180" y="226" width="14" height="5" rx="2.5" fill="#7C3AED"/>
+</svg>

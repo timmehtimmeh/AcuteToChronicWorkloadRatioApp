@@ -38,10 +38,18 @@ public partial class App : Application
             _vm.ShowWindowRequested += ShowWindow;
 
             SetUpTray();
-            SingleInstance.WatchForShowRequests(() => Dispatcher.UIThread.Post(ShowWindow));
+            SingleInstance.WatchForShowRequests(file => Dispatcher.UIThread.Post(() =>
+            {
+                ShowWindow();
+                if (file != null) OpenBackup(file);
+            }));
             desktop.Exit += (_, _) => { _vm.SaveNow(); _notifier.Dispose(); };
 
-            if (!Program.StartInBackground) ShowWindow();
+            if (!Program.StartInBackground || Program.OpenFile != null) ShowWindow();
+            if (Program.OpenFile is { } opened) Dispatcher.UIThread.Post(() => OpenBackup(opened), DispatcherPriority.Background);
+
+            // Installed copies own the .acwrbackup file type: icon, double-click to restore, ride-count thumbnails.
+            if (_vm.Update.IsInstalled) Task.Run(FileAssociation.Register);
 
             // Look for an update shortly after starting, then twice a day (the app may live in the tray for days).
             DispatcherTimer.RunOnce(() => _ = _vm.Update.CheckAsync(userAsked: false), TimeSpan.FromSeconds(10));
@@ -70,6 +78,12 @@ public partial class App : Application
         if (dark == Palette.IsDark) return;
         Palette.IsDark = dark;
         _vm?.OnThemeChanged();
+    }
+
+    /// <summary>A backup was double-clicked: ask how to restore it.</summary>
+    private void OpenBackup(string path)
+    {
+        if (_window is { } w && _vm is { } vm) _ = Views.RestoreDialog.RunAsync(w, vm, path);
     }
 
     private void ShowWindow()

@@ -14,6 +14,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- Icon for the .exe in Explorer / taskbar pins; the window icon is set in MainWindow.axaml -->
@@ -45,6 +46,9 @@
   <ItemGroup>
     <!-- Icon art; the .svg files are the editable sources (icon-small.svg is the simplified 16–32 px version) -->
     <AvaloniaResource Include="Assets\app.ico;Assets\logo.png" />
+    <!-- Next to the app, for the .acwrbackup file type (icon, Linux icon theme, .desktop entry) -->
+    <Content Include="Assets\backup-file.ico;Assets\backup-file.png;Assets\backup-file.svg;Assets\logo.png"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

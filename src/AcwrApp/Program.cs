@@ -10,6 +10,9 @@ internal static class Program
     /// <summary>True when started at sign-in with --background: start in the tray, no window.</summary>
     public static bool StartInBackground { get; private set; }
 
+    /// <summary>A backup file the app was asked to open (double-clicked in the file manager), or null.</summary>
+    public static string? OpenFile { get; private set; }
+
     [STAThread]
     public static void Main(string[] args)
     {
@@ -21,6 +24,7 @@ internal static class Program
             velopack = velopack.OnBeforeUninstallFastCallback(_ =>
             {
                 AutoStart.Set(false);
+                FileAssociation.Unregister();
 #if WINDOWS_TOAST
                 Services.Notifications.WindowsToastNotifier.Uninstall();
 #endif
@@ -28,10 +32,13 @@ internal static class Program
         }
         velopack.Run();
 
-        // A second copy just asks the running one to show its window, then quits.
+        OpenFile = args.FirstOrDefault(a => a.EndsWith(FileAssociation.Extension, StringComparison.OrdinalIgnoreCase) && File.Exists(a)) is { } f
+            ? Path.GetFullPath(f) : null;
+
+        // A second copy just asks the running one to show its window (and open the file), then quits.
         if (!SingleInstance.TryClaim())
         {
-            SingleInstance.SignalShow();
+            SingleInstance.SignalShow(OpenFile);
             return;
         }
 

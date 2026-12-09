@@ -36,9 +36,27 @@ jobs:
           if ! [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "Version '$V' isn't like 1.2.3"; exit 1; fi
           echo "version=$V" >> "$GITHUB_OUTPUT"
 
+  # The Explorer thumbnail handler (draws the ride count on .acwrbackup icons) is a Native AOT DLL, which can only be
+  # compiled on Windows. If this job fails, the Windows package is still built, just without ride counts on icons.
+  thumbnails:
+    runs-on: windows-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Build the thumbnail handler
+        run: dotnet publish src/AcwrApp.Thumbnails/AcwrApp.Thumbnails.csproj -c Release -r win-x64 -o thumbs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: thumbnail-handler
+          path: thumbs/AcwrThumbnails.dll
+
   # Windows and Linux packages are both built on Linux (vpk can build Windows installers cross-platform).
   windows-linux:
-    needs: version
+    needs: [version, thumbnails]
+    if: ${{ !cancelled() && needs.version.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -56,9 +74,17 @@ jobs:
         run: |
           dotnet publish src/AcwrApp/AcwrApp.csproj -c Release -r linux-x64 --self-contained true -p:Version=${{ needs.version.outputs.version }} -o publish-linux
           vpk pack -u "$APP_ID" -v ${{ needs.version.outputs.version }} -p publish-linux -e AcwrApp --packTitle "$APP_TITLE" --icon src/AcwrApp/Assets/icon-512.png -o Releases
+      - name: Windows build
+        run: dotnet publish src/AcwrApp/AcwrApp.csproj -c Release -r win-x64 --self-contained true -p:AcwrWindows=true -p:Version=${{ needs.version.outputs.version }} -o publish-win
+      - name: Add the thumbnail handler
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: thumbnail-handler
+          path: publish-win
       - name: Windows package
         run: |
-          dotnet publish src/AcwrApp/AcwrApp.csproj -c Release -r win-x64 --self-contained true -p:AcwrWindows=true -p:Version=${{ needs.version.outputs.version }} -o publish-win
+          ls publish-win/AcwrThumbnails.dll || echo "No thumbnail handler this time: backups will show the plain icon."
           vpk "[win]" pack -u "$APP_ID" -v ${{ needs.version.outputs.version }} -p publish-win -e AcwrApp.exe --packTitle "$APP_TITLE" --icon src/AcwrApp/Assets/app.ico -o Releases
       - uses: actions/upload-artifact@v4
         with:

@@ -268,6 +268,8 @@ Acute and chronic loads are shown per day, like ATL and CTL in TrainingPeaks. Ra
 - **Replace everything on this computer**: it ends up exactly like the backup, settings included. Use this when moving.
 - **Add it to what's here**: workouts only in the backup are added, and its RPE, notes and TSS overrides fill in any that are missing here. Nothing here is overwritten and settings stay as they are.
 
+**Backup files on your computer.** An installed copy of the app gives `.acwrbackup` files their own icon, and double-clicking one opens the app at the restore step. On Windows, each backup's icon also shows **how many rides it holds** (in the Medium, Large and Extra large icon views, and in Tiles). A small thumbnail handler draws it, which the app registers for your account only, with no admin rights needed. Backups made before this feature show the plain icon. On Linux, backups get the icon and open with the app, but no ride count: Ubuntu's Files app only runs thumbnail drawers installed system-wide. On macOS, backups don't get their own icon yet.
+
 Either way, the current data is first saved to `backups/` in the data folder, and Ctrl+Z undoes the restore. The Garmin key isn't in backups (it's encrypted for one computer), so add it again in Settings on the new computer. Map tiles aren't included; they download again when needed.
 
 ## Where your data lives
@@ -281,7 +283,7 @@ Either way, the current data is first saved to `backups/` in the data folder, an
 | `map-tiles/` | Cached map tiles; safe to delete |
 | `backups/` | Automatic copies of your data made before each restore |
 
-The folder is `%LOCALAPPDATA%\AcwrApp` on Windows, `~/.local/share/AcwrApp` on Linux and `~/Library/Application Support/AcwrApp` on macOS. Set `ACWRAPP_DATA_DIR` to use another folder. Files are written atomically, and if `workouts.json` can't be read the app won't save over it.
+The folder is `%LOCALAPPDATA%\WorkloadRatio` on Windows (earlier versions used `%LOCALAPPDATA%\AcwrApp`, which is also where the installer puts the app and which uninstalling deletes; data there is moved over automatically), `~/.local/share/AcwrApp` on Linux and `~/Library/Application Support/AcwrApp` on macOS. Set `ACWRAPP_DATA_DIR` to use another folder. Files are written atomically, and if `workouts.json` can't be read the app won't save over it.
 
 ## Project layout
 
@@ -307,6 +309,8 @@ The folder is `%LOCALAPPDATA%\AcwrApp` on Windows, `~/.local/share/AcwrApp` on L
 | Tray, single instance, start at sign-in | `src/AcwrApp/App.axaml.cs`, `src/AcwrApp/Services/SingleInstance.cs`, `src/AcwrApp/Services/AutoStart.cs` |
 | Updates | `src/AcwrApp/Services/UpdateService.cs`, `src/AcwrApp/ViewModels/UpdateViewModel.cs`, `.github/workflows/release.yml` |
 | Icon | `src/AcwrApp/Assets/`: `icon.svg` (48 px and up) and `icon-small.svg` (16–32 px) are the editable sources for `app.ico` and `logo.png` |
+| Backup file type: icon, double-click to restore | `src/AcwrApp/Services/FileAssociation.cs`, `src/AcwrApp/Assets/backup-file.svg` |
+| Explorer thumbnail handler (ride count on backup icons) | `src/AcwrApp.Thumbnails/`, a Native AOT DLL built on Windows by the release workflow (`dotnet publish src/AcwrApp.Thumbnails -c Release -r win-x64`) |
 | Tests | `tests/AcwrApp.Core.Tests/` |
 
 The Garmin Personal API is meant for personal use. Garmin states it isn't intended for commercial apps that serve many users.

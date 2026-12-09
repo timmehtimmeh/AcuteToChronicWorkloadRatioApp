@@ -34,6 +34,7 @@ public static class DataBackup
         public DateTime CreatedUtc { get; set; }
         public string Computer { get; set; } = "";
         public int Workouts { get; set; }
+        public int Rides { get; set; }
         public int Tracks { get; set; }
     }
 
@@ -48,7 +49,12 @@ public static class DataBackup
         TrackStore tracks, DateTime createdUtc, string computer)
     {
         var list = workouts.OrderBy(w => w.StartLocal).ToList();
+        int rides = list.Count(w => !w.IsDeleted && !w.IsPlanned && w.IsRide);
+        int done = list.Count(w => !w.IsDeleted && !w.IsPlanned);
         using var zip = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true);
+        // The counts also go in the zip's comment, at the very end of the file, where the Windows thumbnail handler
+        // reads them without unpacking anything (to draw the ride count on the file's icon).
+        zip.Comment = Summary(rides, done);
         int trackCount = 0;
         foreach (var w in list.Where(w => w.HasTrack))
         {
@@ -60,10 +66,13 @@ public static class DataBackup
         WriteText(zip, "settings.json", JsonSerializer.Serialize(settings, WorkoutStore.JsonOptions));
         WriteText(zip, ManifestName, JsonSerializer.Serialize(new Manifest
         {
-            CreatedUtc = createdUtc, Computer = computer, Workouts = list.Count, Tracks = trackCount,
+            CreatedUtc = createdUtc, Computer = computer, Workouts = list.Count, Rides = rides, Tracks = trackCount,
         }, WorkoutStore.JsonOptions));
         return (list.Count, trackCount);
     }
+
+    /// <summary>The zip comment: "acwr-backup;rides=412;workouts=455".</summary>
+    public static string Summary(int rides, int workouts) => $"acwr-backup;rides={rides};workouts={workouts}";
 
     private static void WriteText(ZipArchive zip, string name, string text)
     {

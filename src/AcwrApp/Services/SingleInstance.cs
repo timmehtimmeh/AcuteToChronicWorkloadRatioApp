@@ -24,18 +24,22 @@ public static class SingleInstance
         }
     }
 
-    public static void SignalShow()
+    /// <summary>Asks the running copy to show its window, and to open <paramref name="file"/> if given.</summary>
+    public static void SignalShow(string? file = null)
     {
         try
         {
             Directory.CreateDirectory(AppPaths.DataDir);
-            File.WriteAllText(SignalFile, DateTime.UtcNow.ToString("O"));
+            File.WriteAllText(SignalFile, DateTime.UtcNow.ToString("O") + "\n" + (file ?? ""));
         }
         catch { /* best effort */ }
     }
 
-    /// <summary>Calls <paramref name="show"/> (on a background thread) whenever another copy asks for the window.</summary>
-    public static void WatchForShowRequests(Action show)
+    /// <summary>
+    /// Calls <paramref name="show"/> (on a background thread) whenever another copy asks for the window, with the
+    /// file it was asked to open (or null).
+    /// </summary>
+    public static void WatchForShowRequests(Action<string?> show)
     {
         try
         {
@@ -45,9 +49,30 @@ public static class SingleInstance
                 NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.CreationTime,
                 EnableRaisingEvents = true,
             };
-            _watcher.Created += (_, _) => show();
-            _watcher.Changed += (_, _) => show();
+            // Created and Changed can both fire for one write: only act on each request once.
+            string? last = null;
+            void Handle()
+            {
+                var text = ReadSignal();
+                if (text == null || text == last) return;
+                last = text;
+                var lines = text.Split('\n', 2);
+                show(lines.Length > 1 && lines[1].Trim().Length > 0 ? lines[1].Trim() : null);
+            }
+            _watcher.Created += (_, _) => Handle();
+            _watcher.Changed += (_, _) => Handle();
         }
         catch { /* best effort */ }
+    }
+
+    private static string? ReadSignal()
+    {
+        for (int i = 0; i < 5; i++)
+        {
+            try { return File.ReadAllText(SignalFile); }
+            catch (IOException) { Thread.Sleep(50); } // still being written
+            catch { return null; }
+        }
+        return null;
     }
 }

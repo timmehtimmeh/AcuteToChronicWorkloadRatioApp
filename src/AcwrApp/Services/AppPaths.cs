@@ -1,9 +1,14 @@
 namespace AcwrApp.Services;
 
 /// <summary>
-/// Where the app keeps its files: <c>%LOCALAPPDATA%\AcwrApp</c> on Windows, <c>~/.local/share/AcwrApp</c> on Linux,
-/// <c>~/Library/Application Support/AcwrApp</c> on macOS. Set <c>ACWRAPP_DATA_DIR</c> to use another folder.
+/// Where the app keeps its files: <c>%LOCALAPPDATA%\WorkloadRatio</c> on Windows, <c>~/.local/share/AcwrApp</c> on
+/// Linux, <c>~/Library/Application Support/AcwrApp</c> on macOS. Set <c>ACWRAPP_DATA_DIR</c> to use another folder.
 /// </summary>
+/// <remarks>
+/// On Windows the installer puts the app itself in <c>%LOCALAPPDATA%\AcwrApp</c> and removes that whole folder when
+/// it's uninstalled, so the data can't live there. Data from earlier versions that did keep it there is moved over
+/// the first time this version starts.
+/// </remarks>
 public static class AppPaths
 {
     public static string DataDir { get; } = ResolveDataDir();
@@ -14,12 +19,48 @@ public static class AppPaths
     public static string TracksDir => Path.Combine(DataDir, "tracks");
     public static string TilesDir => Path.Combine(DataDir, "map-tiles");
 
+    /// <summary>The app's own files and folders (what's moved from the old Windows location).</summary>
+    internal static readonly string[] DataItems =
+        { "workouts.json", "settings.json", "garmin-api-key.dat", "tracks", "map-tiles", "backups", "shell" };
+
     private static string ResolveDataDir()
     {
         var overrideDir = Environment.GetEnvironmentVariable("ACWRAPP_DATA_DIR");
         if (!string.IsNullOrWhiteSpace(overrideDir)) return overrideDir;
-        return Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create),
-            "AcwrApp");
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create);
+        if (!OperatingSystem.IsWindows()) return Path.Combine(local, "AcwrApp");
+
+        var dir = Path.Combine(local, "WorkloadRatio");
+        MoveOldData(Path.Combine(local, "AcwrApp"), dir);
+        return dir;
+    }
+
+    /// <summary>Moves the app's files from <paramref name="from"/> to <paramref name="to"/>, unless the new place
+    /// already has data. Anything that can't be moved stays where it was (and nothing is overwritten).</summary>
+    internal static void MoveOldData(string from, string to)
+    {
+        try
+        {
+            if (!File.Exists(Path.Combine(from, "workouts.json")) || File.Exists(Path.Combine(to, "workouts.json"))) return;
+            Directory.CreateDirectory(to);
+            foreach (var name in DataItems)
+            {
+                var src = Path.Combine(from, name);
+                var dst = Path.Combine(to, name);
+                try
+                {
+                    if (File.Exists(src) && !File.Exists(dst)) File.Move(src, dst);
+                    else if (Directory.Exists(src) && !Directory.Exists(dst)) Directory.Move(src, dst);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // e.g. a file in use: leave it, the rest still moves
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Couldn't even look: carry on with the new (empty) folder rather than not starting.
+        }
     }
 }

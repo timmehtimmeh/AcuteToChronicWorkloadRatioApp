@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\AcwrApp.Core\AcwrApp.Core.csproj" />
+    <ProjectReference Include="..\..\src\AcwrApp.Thumbnails\AcwrApp.Thumbnails.csproj" />
   </ItemGroup>
 
 </Project>

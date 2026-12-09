@@ -15,7 +15,7 @@ public class BackupTests
         var ride = new Workout
         {
             Source = WorkoutSource.Garmin, GarminActivityId = 42, StartLocal = new DateTime(2026, 12, 1, 8, 0, 0),
-            Name = "Sunday HoP", DurationSeconds = 5400, Rpe = 8, Notes = "windy", HasTrack = true,
+            Name = "Sunday HoP", TypeKey = "track_cycling", DurationSeconds = 5400, Rpe = 8, Notes = "windy", HasTrack = true,
             PowerCurve = new() { [5] = 1100, [60] = 520 },
         };
         tracks.Save(ride.Id, new List<GeoPoint> { new(32.7393, -117.1376), new(32.74, -117.14) });
@@ -26,6 +26,9 @@ public class BackupTests
         var (n, t) = DataBackup.Write(ms, new[] { ride, plan }, settings, tracks, new DateTime(2026, 12, 9, 18, 0, 0, DateTimeKind.Utc), "LAPTOP");
         Assert.Equal((2, 1), (n, t));
 
+        ms.Position = 0;
+        using (var z = new ZipArchive(ms, ZipArchiveMode.Read, leaveOpen: true))
+            Assert.Equal("acwr-backup;rides=1;workouts=1", z.Comment);
         ms.Position = 0;
         var b = DataBackup.Read(ms);
         Assert.Equal("LAPTOP", b.Computer);
