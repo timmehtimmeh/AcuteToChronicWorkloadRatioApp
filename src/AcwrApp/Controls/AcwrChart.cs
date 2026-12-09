@@ -108,11 +108,15 @@ public sealed class AcwrChart : Control
         Band(ctx, AcwrCalculator.HighAbove, AcwrCalculator.VeryHighAbove, Palette.ZoneHigh, 0.14);
         Band(ctx, AcwrCalculator.VeryHighAbove, YMax, Palette.ZoneVeryHigh, 0.12);
 
-        // Y labels
-        foreach (var v in new[] { 0.0, 0.8, 1.3, 1.5, 2.0 })
+        // Y labels, most important first; on a short chart, any that would overlap one already drawn are skipped.
+        var drawn = new List<Rect>();
+        foreach (var v in new[] { 0.0, 0.8, 1.3, 2.0, 1.5 })
         {
             var t = Text(v.ToString("0.0", CultureInfo.CurrentCulture));
-            ctx.DrawText(t, new Point(LeftPad - t.Width - 6, Y(v) - t.Height / 2));
+            var r = new Rect(LeftPad - t.Width - 6, Y(v) - t.Height / 2, t.Width, t.Height);
+            if (drawn.Any(d => d.Inflate(new Thickness(0, 1)).Intersects(r))) continue;
+            drawn.Add(r);
+            ctx.DrawText(t, r.TopLeft);
         }
         ctx.DrawLine(OnePen, new Point(p.X, Y(1.0)), new Point(p.Right, Y(1.0)));
 

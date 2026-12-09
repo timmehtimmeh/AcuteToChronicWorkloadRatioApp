@@ -587,7 +587,7 @@
           <RowDefinition Height="Auto" />
           <RowDefinition Height="2*" MinHeight="240" />
           <RowDefinition Height="10" />
-          <RowDefinition Height="*" MinHeight="190" />
+          <RowDefinition Height="*" MinHeight="250" />
         </Grid.RowDefinitions>
         <ItemsControl ItemsSource="{Binding WeekdayHeaders}">
           <ItemsControl.ItemsPanel>
@@ -613,14 +613,14 @@
         <GridSplitter Grid.Row="2" Classes="panelSplitter" ResizeDirection="Rows" DragCompleted="OnSplitterDragged"
                       DoubleTapped="OnChartSplitterReset" ToolTip.Tip="Drag to resize the calendar and the chart (double-click to reset)" />
 
-        <Border Grid.Row="3" Classes="card" Margin="2,0,2,0" Padding="12,10">
+        <Border Grid.Row="3" Classes="card" Margin="2,0,2,0" Padding="12,10" ClipToBounds="True">
           <DockPanel>
-            <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,6">
-              <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                <TextBlock Text="Acute:chronic ratio" Classes="h2" />
-                <TextBlock Text="{Binding MethodDescription}" Classes="muted" FontSize="12" VerticalAlignment="Center" />
-              </StackPanel>
-              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="14">
+            <!-- Both rows wrap when the panel is narrow; each label stays with its control. -->
+            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,2">
+              <TextBlock Text="Acute:chronic ratio" Classes="h2" VerticalAlignment="Center" Margin="0,0,10,4" />
+              <TextBlock Text="{Binding MethodDescription}" Classes="muted" FontSize="12" VerticalAlignment="Center"
+                         Margin="0,0,20,4" />
+              <StackPanel Orientation="Horizontal" Spacing="14" Margin="0,0,0,4">
                 <CheckBox IsChecked="{Binding ShowRpeSeries}">
                   <StackPanel Orientation="Horizontal" Spacing="5">
                     <Border Width="14" Height="3" Background="{DynamicResource RpeSeriesBrush}" VerticalAlignment="Center" />
@@ -635,23 +635,27 @@
                 </CheckBox>
                 <TextBlock Text="dashed = with planned rides" Classes="muted" FontSize="11.5" VerticalAlignment="Center" />
               </StackPanel>
-            </Grid>
+            </WrapPanel>
 
-            <WrapPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
-              <TextBlock Text="Method" VerticalAlignment="Center" Margin="0,0,6,0" />
-              <ComboBox ItemsSource="{Binding MethodNames}" SelectedIndex="{Binding MethodIndex}" Width="190" Margin="0,0,16,0" />
-              <TextBlock Text="Acute days" VerticalAlignment="Center" Margin="0,0,6,0" />
-              <NumericUpDown Value="{Binding AcuteDays}" Minimum="3" Maximum="21" Increment="1" FormatString="0"
-                             Width="110" Margin="0,0,16,0" />
-              <TextBlock Text="Chronic days" VerticalAlignment="Center" Margin="0,0,6,0" />
-              <NumericUpDown Value="{Binding ChronicDays}" Minimum="14" Maximum="90" Increment="1" FormatString="0"
-                             Width="110" Margin="0,0,16,0" />
-              <CheckBox Content="Uncoupled" IsChecked="{Binding Uncoupled}" IsEnabled="{Binding IsRolling}"
+            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,2">
+              <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,18,6">
+                <TextBlock Text="Method" VerticalAlignment="Center" />
+                <ComboBox ItemsSource="{Binding MethodNames}" SelectedIndex="{Binding MethodIndex}" Width="190" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,18,6">
+                <TextBlock Text="Acute days" VerticalAlignment="Center" />
+                <NumericUpDown Value="{Binding AcuteDays}" Minimum="3" Maximum="21" Increment="1" FormatString="0" Width="110" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,18,6">
+                <TextBlock Text="Chronic days" VerticalAlignment="Center" />
+                <NumericUpDown Value="{Binding ChronicDays}" Minimum="14" Maximum="90" Increment="1" FormatString="0" Width="110" />
+              </StackPanel>
+              <CheckBox Content="Uncoupled" IsChecked="{Binding Uncoupled}" IsEnabled="{Binding IsRolling}" Margin="0,0,0,6"
                         ToolTip.Tip="Rolling averages only: leave the acute days out of the chronic average." />
             </WrapPanel>
 
             <!-- Fills whatever height the chart panel has -->
-            <c:AcwrChart MinHeight="90"
+            <c:AcwrChart MinHeight="70"
                          RpeSeries="{Binding RpeSeries}" TssSeries="{Binding TssSeries}"
                          ProjectedRpeSeries="{Binding ProjectedRpeSeries}" ProjectedTssSeries="{Binding ProjectedTssSeries}"
                          ShowRpe="{Binding ShowRpeSeries}" ShowTss="{Binding ShowTssSeries}"
