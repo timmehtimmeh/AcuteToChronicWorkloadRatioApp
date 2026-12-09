@@ -7,7 +7,11 @@ namespace AcwrApp.Views;
 
 public partial class HeatmapWindow : Window
 {
-    public HeatmapWindow() => InitializeComponent();
+    public HeatmapWindow()
+    {
+        InitializeComponent();
+        Closed += (_, _) => Vm?.Detach();
+    }
 
     private HeatmapViewModel? Vm => DataContext as HeatmapViewModel;
 

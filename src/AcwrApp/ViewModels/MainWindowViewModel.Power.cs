@@ -33,6 +33,11 @@ public sealed partial class MainWindowViewModel
     /// <summary>GPS tracks, one small file per activity.</summary>
     public TrackStore Tracks { get; }
 
+    /// <summary>Raised on the UI thread when GPS tracks have been added (e.g. while downloading from Garmin).</summary>
+    public event Action? TracksChanged;
+
+    private void RaiseTracksChanged() => Avalonia.Threading.Dispatcher.UIThread.Post(() => TracksChanged?.Invoke());
+
     /// <summary>
     /// Downloads, once per activity, the file of each synced activity that still needs its power curve or GPS track,
     /// then refreshes the power curve, the FTP estimate and the map data.
@@ -59,7 +64,7 @@ public sealed partial class MainWindowViewModel
                 DetailsStatus = Power.FetchStatus;
             });
             int got = await ActivityDetailFetcher.FetchAsync(_garmin, rides, progress, CancellationToken.None,
-                w => Tracks.SavePending(new[] { w }));
+                w => { if (Tracks.SavePending(new[] { w }) > 0) RaiseTracksChanged(); });
             StatusText = $"Power and GPS data downloaded for {got} of {rides.Count} activities.";
         }
         catch (Core.Garmin.GarminException ex)
@@ -76,6 +81,7 @@ public sealed partial class MainWindowViewModel
             Power.FetchStatus = "";
             DetailsStatus = "";
             Tracks.SavePending(_store.All);
+            RaiseTracksChanged();
             TssEstimator.Apply(_store.All, _settings.Ftp); // NP may have been filled in
             SaveNow();
             AcceptWithoutUndo(); // fetched data isn't an edit to undo

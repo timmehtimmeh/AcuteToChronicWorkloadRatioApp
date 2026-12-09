@@ -663,7 +663,7 @@ public sealed partial class MainWindowViewModel : ReactiveObject
             var (workouts, problems) = await Task.Run(() => ReadFiles(paths));
 
             var merge = _store.Merge(workouts);
-            Tracks.SavePending(_store.All);
+            if (Tracks.SavePending(_store.All) > 0) RaiseTracksChanged();
             TssEstimator.Apply(_store.All, _settings.Ftp);
             SaveNow();
             Checkpoint(paths.Count == 1 ? $"import {Path.GetFileName(paths[0])}" : $"import {paths.Count} files");

@@ -26,7 +26,7 @@ public sealed partial class MainWindowViewModel
             try
             {
                 await ActivityDetailFetcher.FetchAsync(_garmin, new[] { ride }, null, CancellationToken.None,
-                    w => Tracks.SavePending(new[] { w }));
+                    w => { if (Tracks.SavePending(new[] { w }) > 0) RaiseTracksChanged(); });
                 SaveNow();
                 AcceptWithoutUndo();
                 Power.Refresh();

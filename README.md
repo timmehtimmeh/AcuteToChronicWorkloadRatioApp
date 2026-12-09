@@ -187,7 +187,7 @@ The **Power** tab in the right-hand panel shows your power curve: the best avera
 | Image size | **1920 × 1080**, 3840 × 2160 (4K), 2048 × 2048 (square), 1290 × 2796 (phone wallpaper) |
 | Caption | **On**: number of rides, the date span and the distance |
 
-**Preview** draws a small version in the window; **Export…** saves the full size. **Export all rides…** is a shortcut that uses every ride with GPS and fits the map to all of them, with the colours and size you've picked.
+The preview draws as soon as the window opens and redraws whenever you change an option. While tracks are downloading from Garmin it refreshes every few seconds, so you can watch the map fill in. **Export…** saves it at full size. **Export all rides…** is a shortcut that uses every ride with GPS and fits the map to all of them, with the colours and size you've picked.
 
 Notes:
 

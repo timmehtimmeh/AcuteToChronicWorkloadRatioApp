@@ -1,4 +1,6 @@
+using System.ComponentModel;
 using System.Reactive;
+using System.Reactive.Linq;
 using AcwrApp.Core;
 using AcwrApp.Services.Maps;
 using Avalonia.Media.Imaging;
@@ -6,7 +8,10 @@ using ReactiveUI;
 
 namespace AcwrApp.ViewModels;
 
-/// <summary>The heatmap export window: what to include, how it looks, preview and export.</summary>
+/// <summary>
+/// The heatmap export window: what to include, how it looks, and export. The preview draws as soon as the window
+/// opens, redraws when an option changes, and refreshes every few seconds while tracks are downloading.
+/// </summary>
 public sealed class HeatmapViewModel : ReactiveObject
 {
     private static readonly HeatmapRange[] Ranges =
@@ -14,24 +19,62 @@ public sealed class HeatmapViewModel : ReactiveObject
     private static readonly MapStyle[] Styles = { MapStyle.Dark, MapStyle.Light, MapStyle.Street, MapStyle.Black, MapStyle.Transparent };
     private static readonly (int W, int H)[] Sizes = { (1920, 1080), (3840, 2160), (2048, 2048), (1290, 2796) };
 
+    /// <summary>Wait after an option changes before redrawing, so flicking through a list draws once.</summary>
+    private static readonly TimeSpan OptionDelay = TimeSpan.FromMilliseconds(300);
+    /// <summary>At most one redraw this often while tracks are arriving.</summary>
+    private static readonly TimeSpan DownloadRefresh = TimeSpan.FromSeconds(3);
+
     private readonly MainWindowViewModel _host;
+    private readonly Dictionary<string, IReadOnlyList<GeoPoint>?> _trackCache = new();
     private int _rangeIndex = 2, _activityIndex, _areaIndex, _styleIndex, _colorIndex, _sizeIndex;
     private bool _showCaption = true;
     private Bitmap? _preview;
-    private string _status = "";
-    private bool _isBusy;
+    private string _status = "", _previewNote = "";
+    private bool _isBusy, _isUpdating, _isDownloading;
 
     public HeatmapViewModel(MainWindowViewModel host)
     {
         _host = host;
-        var idle = this.WhenAnyValue(x => x.IsBusy, b => !b);
-        PreviewCommand = ReactiveCommand.CreateFromTask(PreviewAsync, idle);
-        DownloadCommand = ReactiveCommand.CreateFromTask(async () => { await _host.FetchDetailsAsync(); RefreshCounts(); }, idle);
-        _host.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(MainWindowViewModel.DetailsStatus)) this.RaisePropertyChanged(nameof(MissingText));
-        };
+        var canDownload = this.WhenAnyValue(x => x.IsBusy, x => x.IsDownloading, (busy, dl) => !busy && !dl);
+        DownloadCommand = ReactiveCommand.CreateFromTask(() => _host.FetchDetailsAsync(), canDownload);
+        _isDownloading = _host.Power.IsFetching;
+        _host.PropertyChanged += OnHostChanged;
+        _host.Power.PropertyChanged += OnPowerChanged;
+        _host.TracksChanged += OnTracksChanged;
         RefreshCounts();
+        SchedulePreview(TimeSpan.Zero);
+    }
+
+    /// <summary>Stops listening to the main window (call when the window closes).</summary>
+    public void Detach()
+    {
+        _host.PropertyChanged -= OnHostChanged;
+        _host.Power.PropertyChanged -= OnPowerChanged;
+        _host.TracksChanged -= OnTracksChanged;
+        _scheduled?.Cancel();
+    }
+
+    private void OnHostChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MainWindowViewModel.DetailsStatus))
+        {
+            this.RaisePropertyChanged(nameof(MissingText));
+            this.RaisePropertyChanged(nameof(HasMissing));
+        }
+    }
+
+    private void OnPowerChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(PowerViewModel.IsFetching)) IsDownloading = _host.Power.IsFetching;
+    }
+
+    private void OnTracksChanged()
+    {
+        RefreshCounts();
+        // Throttled, not debounced: tracks keep arriving, and the preview should keep up rather than wait for the end.
+        // With thousands of rides a redraw takes longer, so leave at least twice that between redraws.
+        var gap = _lastDrawTime * 2 > DownloadRefresh ? _lastDrawTime * 2 : DownloadRefresh;
+        SchedulePreview(gap, restart: false);
     }
 
     // ---- Options (pull-downs) ----
@@ -43,13 +86,23 @@ public sealed class HeatmapViewModel : ReactiveObject
     public IReadOnlyList<string> ColorOptions { get; } = HeatPalette.All.Select(p => p.Name).ToList();
     public IReadOnlyList<string> SizeOptions { get; } = new[] { "1920 × 1080 (HD)", "3840 × 2160 (4K)", "2048 × 2048 (square)", "1290 × 2796 (phone)" };
 
-    public int RangeIndex { get => _rangeIndex; set { this.RaiseAndSetIfChanged(ref _rangeIndex, value); RefreshCounts(); } }
-    public int ActivityIndex { get => _activityIndex; set { this.RaiseAndSetIfChanged(ref _activityIndex, value); RefreshCounts(); } }
-    public int AreaIndex { get => _areaIndex; set { this.RaiseAndSetIfChanged(ref _areaIndex, value); this.RaisePropertyChanged(nameof(AreaNote)); } }
-    public int StyleIndex { get => _styleIndex; set => this.RaiseAndSetIfChanged(ref _styleIndex, value); }
-    public int ColorIndex { get => _colorIndex; set => this.RaiseAndSetIfChanged(ref _colorIndex, value); }
-    public int SizeIndex { get => _sizeIndex; set => this.RaiseAndSetIfChanged(ref _sizeIndex, value); }
-    public bool ShowCaption { get => _showCaption; set => this.RaiseAndSetIfChanged(ref _showCaption, value); }
+    public int RangeIndex { get => _rangeIndex; set { if (Set(ref _rangeIndex, value)) RefreshCounts(); } }
+    public int ActivityIndex { get => _activityIndex; set { if (Set(ref _activityIndex, value)) RefreshCounts(); } }
+    public int AreaIndex { get => _areaIndex; set { if (Set(ref _areaIndex, value)) this.RaisePropertyChanged(nameof(AreaNote)); } }
+    public int StyleIndex { get => _styleIndex; set => Set(ref _styleIndex, value); }
+    public int ColorIndex { get => _colorIndex; set => Set(ref _colorIndex, value); }
+    public int SizeIndex { get => _sizeIndex; set => Set(ref _sizeIndex, value); }
+    public bool ShowCaption { get => _showCaption; set => Set(ref _showCaption, value); }
+
+    /// <summary>Sets an option and redraws the preview shortly after.</summary>
+    private bool Set<T>(ref T field, T value, [System.Runtime.CompilerServices.CallerMemberName] string? name = null)
+    {
+        if (EqualityComparer<T>.Default.Equals(field, value)) return false;
+        field = value;
+        this.RaisePropertyChanged(name);
+        SchedulePreview(OptionDelay);
+        return true;
+    }
 
     public string AreaNote => AreaIndex == 2 && _host.LastMapView is null
         ? "Open a ride on the map first (Show map on a ride); until then this uses where you ride most."
@@ -73,6 +126,8 @@ public sealed class HeatmapViewModel : ReactiveObject
 
     public bool HasMissing => _missing > 0 || _host.DetailsStatus.Length > 0;
 
+    public bool IsDownloading { get => _isDownloading; private set => this.RaiseAndSetIfChanged(ref _isDownloading, value); }
+
     public void RefreshCounts()
     {
         _count = Pick(Ranges[_rangeIndex]).Count;
@@ -85,88 +140,174 @@ public sealed class HeatmapViewModel : ReactiveObject
     private List<Workout> Pick(HeatmapRange range) =>
         HeatmapSelection.Pick(_host.LiveWorkouts, range, ridesOnly: _activityIndex == 0, _host.TodayDate);
 
-    // ---- Preview and export ----
+    // ---- Preview ----
 
-    public Bitmap? Preview { get => _preview; private set { var old = _preview; this.RaiseAndSetIfChanged(ref _preview, value); old?.Dispose(); this.RaisePropertyChanged(nameof(HasPreview)); } }
+    public Bitmap? Preview
+    {
+        get => _preview;
+        private set
+        {
+            var old = _preview;
+            this.RaiseAndSetIfChanged(ref _preview, value);
+            if (!ReferenceEquals(old, value)) old?.Dispose();
+            this.RaisePropertyChanged(nameof(HasPreview));
+        }
+    }
+
     public bool HasPreview => Preview != null;
+
+    /// <summary>True while the preview is being redrawn (the old one stays up meanwhile).</summary>
+    public bool IsUpdating { get => _isUpdating; private set => this.RaiseAndSetIfChanged(ref _isUpdating, value); }
+
+    /// <summary>What the preview shows, or why there isn't one.</summary>
+    public string PreviewNote { get => _previewNote; private set => this.RaiseAndSetIfChanged(ref _previewNote, value); }
+
+    public string PreviewPlaceholder => IsUpdating ? "Drawing the preview…" : PreviewNote;
+
+    private CancellationTokenSource? _scheduled;
+    private bool _drawing, _drawAgain;
+    private TimeSpan _lastDrawTime;
+
+    /// <summary>
+    /// Redraws the preview after <paramref name="delay"/>. With <paramref name="restart"/> a newer request pushes an
+    /// older one back (debounce); without, a request that's already waiting stands (throttle).
+    /// </summary>
+    private void SchedulePreview(TimeSpan delay, bool restart = true)
+    {
+        if (_scheduled is { IsCancellationRequested: false } && !restart) return;
+        _scheduled?.Cancel();
+        var cts = _scheduled = new CancellationTokenSource();
+        _ = Later();
+
+        async Task Later()
+        {
+            try { if (delay > TimeSpan.Zero) await Task.Delay(delay, cts.Token); }
+            catch (OperationCanceledException) { return; }
+            if (cts.IsCancellationRequested) return;
+            cts.Cancel(); // done waiting: lets the next request schedule itself
+            await RedrawPreviewAsync();
+        }
+    }
+
+    /// <summary>One drawing at a time; a request that comes in meanwhile draws once more at the end.</summary>
+    private async Task RedrawPreviewAsync()
+    {
+        if (_drawing) { _drawAgain = true; return; }
+        _drawing = true;
+        IsUpdating = true;
+        this.RaisePropertyChanged(nameof(PreviewPlaceholder));
+        try
+        {
+            do
+            {
+                _drawAgain = false;
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                var result = await RenderAsync(all: false, preview: true);
+                _lastDrawTime = clock.Elapsed;
+                if (result.Png != null) Preview = new Bitmap(new MemoryStream(result.Png));
+                else Preview = null;
+                PreviewNote = result.Note;
+            }
+            while (_drawAgain);
+        }
+        finally
+        {
+            _drawing = false;
+            IsUpdating = false;
+            this.RaisePropertyChanged(nameof(PreviewPlaceholder));
+        }
+    }
+
+    // ---- Export ----
+
     public string Status { get => _status; private set => this.RaiseAndSetIfChanged(ref _status, value); }
     public bool IsBusy { get => _isBusy; private set => this.RaiseAndSetIfChanged(ref _isBusy, value); }
 
-    public ReactiveCommand<Unit, Unit> PreviewCommand { get; }
     public ReactiveCommand<Unit, Unit> DownloadCommand { get; }
 
     public string SuggestedFileName(bool all) =>
         $"heatmap-{(all ? "all-rides" : RangeOptions[_rangeIndex].ToLowerInvariant().Replace(' ', '-'))}-{_host.TodayDate:yyyy-MM-dd}.png";
 
-    private async Task PreviewAsync()
-    {
-        var png = await RenderAsync(all: false, previewScale: true);
-        if (png != null) Preview = new Bitmap(new MemoryStream(png));
-    }
-
-    /// <summary>Renders and saves to <paramref name="path"/>. <paramref name="all"/>: every ride, fitted to all of them.</summary>
+    /// <summary>Renders full size and saves to <paramref name="path"/>. <paramref name="all"/>: every ride, fitted to all of them.</summary>
     public async Task ExportAsync(string path, bool all)
     {
-        var png = await RenderAsync(all, previewScale: false);
-        if (png == null) return;
-        await File.WriteAllBytesAsync(path, png);
-        Status = $"Saved {Path.GetFileName(path)}.";
-        Preview = new Bitmap(new MemoryStream(png));
-    }
-
-    private async Task<byte[]?> RenderAsync(bool all, bool previewScale)
-    {
-        var range = all ? HeatmapRange.All : Ranges[_rangeIndex];
-        var picked = Pick(range);
-        if (picked.Count == 0)
-        {
-            Status = "There are no activities with GPS tracks to draw. Sync with Garmin or import FIT files first.";
-            return null;
-        }
-
         IsBusy = true;
         try
         {
-            Status = $"Loading {picked.Count:#,0} tracks…";
-            var tracks = await Task.Run(() => picked
-                .Select(w => (IReadOnlyList<GeoPoint>?)_host.Tracks.Load(w.Id))
-                .Where(t => t is { Count: > 1 })
-                .Select(t => t!)
-                .ToList());
-
-            GeoBounds? area = all || _areaIndex == 1 ? HeatmapSelection.AllBounds(tracks)
-                : _areaIndex == 2 && _host.LastMapView is { } view ? view
-                : HeatmapSelection.DensestArea(tracks);
-            if (area is not { } bounds)
+            var result = await RenderAsync(all, preview: false);
+            if (result.Png == null)
             {
-                Status = "Couldn't work out an area to show.";
-                return null;
+                Status = result.Note;
+                return;
             }
-
-            var (w, h) = Sizes[_sizeIndex];
-            if (previewScale)
-            {
-                double f = Math.Min(1, 960.0 / Math.Max(w, h));
-                (w, h) = ((int)(w * f), (int)(h * f));
-            }
-            var caption = _showCaption ? HeatmapSelection.Caption(picked, _activityIndex == 0) : "";
-            var opts = new HeatmapOptions(w, h, Styles[_styleIndex], HeatPalette.All[_colorIndex], bounds, caption);
-            var progress = new Progress<string>(s => Status = s);
-            using var bmp = await HeatmapRenderer.RenderAsync(tracks, opts, _host.MapTiles, progress, CancellationToken.None);
-            var png = await Task.Run(() => HeatmapRenderer.EncodePng(bmp));
-            Status = previewScale ? $"Preview of {HeatmapSelection.Caption(picked, _activityIndex == 0)}" : "";
-            if (TileCache.HasTiles(opts.Style) && _host.MapTiles.LastError is { } err)
-                Status += (Status.Length > 0 ? "\n" : "") + $"Some of the map couldn't be downloaded ({err}), so parts may be blank.";
-            return png;
+            await File.WriteAllBytesAsync(path, result.Png);
+            Status = $"Saved {Path.GetFileName(path)}." + (result.Warning is { } w ? "\n" + w : "");
         }
         catch (Exception ex)
         {
-            Status = "Couldn't draw the heatmap: " + ex.Message;
-            return null;
+            Status = "Couldn't save the heatmap: " + ex.Message;
         }
         finally
         {
             IsBusy = false;
         }
+    }
+
+    private sealed record RenderResult(byte[]? Png, string Note, string? Warning = null);
+
+    private async Task<RenderResult> RenderAsync(bool all, bool preview)
+    {
+        var range = all ? HeatmapRange.All : Ranges[_rangeIndex];
+        var picked = Pick(range);
+        if (picked.Count == 0)
+        {
+            return new(null, IsDownloading
+                ? "No tracks in this range yet. The preview will fill in as they download."
+                : "There are no activities with GPS tracks to draw. Sync with Garmin or import FIT files first.");
+        }
+
+        try
+        {
+            if (!preview) Status = $"Loading {picked.Count:#,0} tracks…";
+            var ids = picked.Select(w => w.Id).ToList();
+            var tracks = await Task.Run(() => ids.Select(LoadTrack).Where(t => t is { Count: > 1 }).Select(t => t!).ToList());
+
+            GeoBounds? area = all || _areaIndex == 1 ? HeatmapSelection.AllBounds(tracks)
+                : _areaIndex == 2 && _host.LastMapView is { } view ? view
+                : HeatmapSelection.DensestArea(tracks);
+            if (area is not { } bounds) return new(null, "Couldn't work out an area to show.");
+
+            var (w, h) = Sizes[_sizeIndex];
+            if (preview)
+            {
+                double f = Math.Min(1, 960.0 / Math.Max(w, h));
+                (w, h) = ((int)(w * f), (int)(h * f));
+            }
+            var caption = HeatmapSelection.Caption(picked, _activityIndex == 0);
+            var opts = new HeatmapOptions(w, h, Styles[_styleIndex], HeatPalette.All[_colorIndex], bounds, _showCaption ? caption : "");
+            IProgress<string>? progress = preview ? null : new Progress<string>(s => Status = s);
+            using var bmp = await HeatmapRenderer.RenderAsync(tracks, opts, _host.MapTiles, progress, CancellationToken.None);
+            var png = await Task.Run(() => HeatmapRenderer.EncodePng(bmp));
+
+            string? warning = TileCache.HasTiles(opts.Style) && _host.MapTiles.LastError is { } err
+                ? $"Some of the map couldn't be downloaded ({err}), so parts may be blank."
+                : null;
+            if (!preview) Status = "";
+            return new(png, warning ?? "", warning);
+        }
+        catch (Exception ex)
+        {
+            return new(null, "Couldn't draw the heatmap: " + ex.Message);
+        }
+    }
+
+    /// <summary>Tracks don't change once saved, so each is read from disk once per window.</summary>
+    private IReadOnlyList<GeoPoint>? LoadTrack(string id)
+    {
+        lock (_trackCache)
+            if (_trackCache.TryGetValue(id, out var cached) && cached != null) return cached;
+        var t = _host.Tracks.Load(id);
+        lock (_trackCache) _trackCache[id] = t;
+        return t;
     }
 }
