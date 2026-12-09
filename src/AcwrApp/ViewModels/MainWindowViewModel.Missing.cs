@@ -81,6 +81,17 @@ public partial class MainWindowViewModel
         List<Workout> missing = _highlightMetric is { } metric
             ? AcwrCalculator.MissingWorkouts(_store.Live, metric, _highlightAnchor, _settings.ChronicDays)
             : new();
+        if (_highlightMetric != null && missing.Count == 0)
+        {
+            // Everything's filled in: nothing left to highlight, so stop (closes the bar, clears the outlines and
+            // tags, and the ratio card's button goes back to "Show them").
+            var what = MissingWhat;
+            var from = _highlightAnchor.AddDays(-_settings.ChronicDays + 1).ToString("MMM d", CultureInfo.CurrentCulture);
+            var to = _highlightAnchor.ToString("MMM d", CultureInfo.CurrentCulture);
+            _highlightMetric = null;
+            StatusText = $"Every workout from {from} – {to} has its {what} now.";
+            missing = new();
+        }
         _highlightDays = missing.Select(w => w.Date).ToHashSet();
         _highlightIds = missing.Select(w => w.Id).ToHashSet();
 

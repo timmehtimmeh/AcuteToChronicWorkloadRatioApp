@@ -84,7 +84,7 @@ When an import overlaps something already in the app (same Garmin activity ID, o
 
 ### Finding workouts with no RPE or TSS
 
-A workout without an RPE (or without a TSS) counts as zero for that ratio, and the ratio card says how many there are in the chronic window. **Show them** under that note highlights those workouts: their days get an amber outline and a *No RPE* or *No TSS* tag on the calendar, their cards in the day panel are outlined and opened, and a bar above the calendar lists them. Click one in the bar to jump to its day and fill it in. Each drops off the list as you fill it in. **Stop highlighting** clears it.
+A workout without an RPE (or without a TSS) counts as zero for that ratio, and the ratio card says how many there are in the chronic window. **Show them** under that note highlights those workouts: their days get an amber outline and a *No RPE* or *No TSS* tag on the calendar, their cards in the day panel are outlined and opened, and a bar above the calendar lists them. Click one in the bar to jump to its day and fill it in. Each drops off the list as you fill it in, and once the last one is done the highlighting stops by itself (the status bar says so). **Stop highlighting** clears it any time.
 
 ### Arranging the window
 
