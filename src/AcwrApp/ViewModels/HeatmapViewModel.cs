@@ -81,7 +81,30 @@ public sealed class HeatmapViewModel : ReactiveObject
 
     public IReadOnlyList<string> RangeOptions { get; } = new[] { "Last 30 days", "Last 90 days", "Last 365 days", "Last 50 rides", "Last 200 rides", "All rides" };
     public IReadOnlyList<string> ActivityOptions { get; } = new[] { "Rides only", "All activities with GPS" };
-    public IReadOnlyList<string> AreaOptions { get; } = new[] { "Where I ride most", "Fit every ride", "Same area as the ride map" };
+    public IReadOnlyList<string> AreaOptions { get; } = new[] { "Where I ride most", "Fit every ride", "Same area as the ride map", "As shown in the preview" };
+
+    private const int CustomArea = 3;
+    private GeoBounds? _customArea;
+    private GeoBounds? _previewArea;
+
+    /// <summary>The part of the world the preview picture covers, edge to edge.</summary>
+    public GeoBounds? PreviewArea { get => _previewArea; private set => this.RaiseAndSetIfChanged(ref _previewArea, value); }
+
+    /// <summary>
+    /// You've panned or zoomed the preview: that view becomes the map area (for the preview and the export) and the
+    /// preview is redrawn sharp for it.
+    /// </summary>
+    public void OnPreviewMoved(GeoBounds view)
+    {
+        _customArea = view;
+        if (_areaIndex != CustomArea)
+        {
+            _areaIndex = CustomArea;
+            this.RaisePropertyChanged(nameof(AreaIndex));
+            this.RaisePropertyChanged(nameof(AreaNote));
+        }
+        SchedulePreview(TimeSpan.Zero);
+    }
     public IReadOnlyList<string> StyleOptions { get; } = new[] { "Dark map", "Light map", "Street map (OpenStreetMap)", "Black, no map", "Transparent, no map" };
     public IReadOnlyList<string> ColorOptions { get; } = HeatPalette.All.Select(p => p.Name).ToList();
     public IReadOnlyList<string> SizeOptions { get; } = new[] { "1920 × 1080 (HD)", "3840 × 2160 (4K)", "2048 × 2048 (square)", "1290 × 2796 (phone)" };
@@ -104,9 +127,12 @@ public sealed class HeatmapViewModel : ReactiveObject
         return true;
     }
 
-    public string AreaNote => AreaIndex == 2 && _host.LastMapView is null
-        ? "Open a ride on the map first (Show map on a ride); until then this uses where you ride most."
-        : "";
+    public string AreaNote => AreaIndex switch
+    {
+        2 when _host.LastMapView is null => "Open a ride on the map first (Show map on a ride); until then this uses where you ride most.",
+        CustomArea when _customArea is null => "Drag the preview to move the map and scroll to zoom; Export saves what's in the frame.",
+        _ => "",
+    };
 
     // ---- What's included ----
 
@@ -204,7 +230,11 @@ public sealed class HeatmapViewModel : ReactiveObject
                 var clock = System.Diagnostics.Stopwatch.StartNew();
                 var result = await RenderAsync(all: false, preview: true);
                 _lastDrawTime = clock.Elapsed;
-                if (result.Png != null) Preview = new Bitmap(new MemoryStream(result.Png));
+                if (result.Png != null)
+                {
+                    Preview = new Bitmap(new MemoryStream(result.Png));
+                    PreviewArea = result.Area;
+                }
                 else Preview = null;
                 PreviewNote = result.Note;
             }
@@ -253,7 +283,7 @@ public sealed class HeatmapViewModel : ReactiveObject
         }
     }
 
-    private sealed record RenderResult(byte[]? Png, string Note, string? Warning = null);
+    private sealed record RenderResult(byte[]? Png, string Note, string? Warning = null, GeoBounds? Area = null);
 
     private async Task<RenderResult> RenderAsync(bool all, bool preview)
     {
@@ -272,7 +302,9 @@ public sealed class HeatmapViewModel : ReactiveObject
             var ids = picked.Select(w => w.Id).ToList();
             var tracks = await Task.Run(() => ids.Select(LoadTrack).Where(t => t is { Count: > 1 }).Select(t => t!).ToList());
 
+            bool custom = !all && _areaIndex == CustomArea && _customArea is not null;
             GeoBounds? area = all || _areaIndex == 1 ? HeatmapSelection.AllBounds(tracks)
+                : custom ? _customArea
                 : _areaIndex == 2 && _host.LastMapView is { } view ? view
                 : HeatmapSelection.DensestArea(tracks);
             if (area is not { } bounds) return new(null, "Couldn't work out an area to show.");
@@ -284,7 +316,9 @@ public sealed class HeatmapViewModel : ReactiveObject
                 (w, h) = ((int)(w * f), (int)(h * f));
             }
             var caption = HeatmapSelection.Caption(picked, _activityIndex == 0);
-            var opts = new HeatmapOptions(w, h, Styles[_styleIndex], HeatPalette.All[_colorIndex], bounds, _showCaption ? caption : "");
+            // A panned/zoomed view is shown exactly, edge to edge; the others get a small border.
+            var opts = new HeatmapOptions(w, h, Styles[_styleIndex], HeatPalette.All[_colorIndex], bounds, _showCaption ? caption : "",
+                Margin: custom ? 1.0 : 0.96);
             IProgress<string>? progress = preview ? null : new Progress<string>(s => Status = s);
             using var bmp = await HeatmapRenderer.RenderAsync(tracks, opts, _host.MapTiles, progress, CancellationToken.None);
             var png = await Task.Run(() => HeatmapRenderer.EncodePng(bmp));
@@ -293,7 +327,7 @@ public sealed class HeatmapViewModel : ReactiveObject
                 ? $"Some of the map couldn't be downloaded ({err}), so parts may be blank."
                 : null;
             if (!preview) Status = "";
-            return new(png, warning ?? "", warning);
+            return new(png, warning ?? "", warning, HeatmapRenderer.ImageBounds(opts));
         }
         catch (Exception ex)
         {

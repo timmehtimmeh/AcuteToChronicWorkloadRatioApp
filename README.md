@@ -185,13 +185,13 @@ The **Power** tab in the right-hand panel shows your power curve: the best avera
 |---|---|
 | Which rides | Last 30 days, last 90 days, **last 365 days**, last 50 rides, last 200 rides, all rides |
 | Activities | **Rides only**, or every activity with GPS (runs, hikes…) |
-| Map area | **Where I ride most** (the busiest area, ignoring one-off trips more than 40 km away), fit every ride, or the same area you're looking at in the ride map |
+| Map area | **Where I ride most** (the busiest area, ignoring one-off trips more than 40 km away), fit every ride, the same area you're looking at in the ride map, or **as shown in the preview** (picked for you when you pan or zoom it) |
 | Background | **Dark map**, light map, street map, plain black, or transparent (for putting over something else) |
 | Heat colours | **Fire**, Ice, Sunset, Neon green, Viridis, White, Ink (dark lines for light maps) |
 | Image size | **1920 × 1080**, 3840 × 2160 (4K), 2048 × 2048 (square), 1290 × 2796 (phone wallpaper) |
 | Caption | **On**: number of rides, the date span and the distance |
 
-The preview draws as soon as the window opens and redraws whenever you change an option. While tracks are downloading from Garmin it refreshes every few seconds, so you can watch the map fill in. **Export…** saves it at full size. **Export all rides…** is a shortcut that uses every ride with GPS and fits the map to all of them, with the colours and size you've picked.
+The preview draws as soon as the window opens and redraws whenever you change an option. **Drag it to move the map, and scroll (or double-click) to zoom**; the arrow keys and + / − work too once you've clicked it. The picture moves straight away and sharpens a moment after you stop, and Export saves exactly what's in the frame. Picking another map area puts the view back. While tracks are downloading from Garmin it refreshes every few seconds, so you can watch the map fill in. **Export…** saves it at full size. **Export all rides…** is a shortcut that uses every ride with GPS and fits the map to all of them, with the colours and size you've picked.
 
 Notes:
 

@@ -11,6 +11,7 @@ public partial class HeatmapWindow : Window
     {
         InitializeComponent();
         Closed += (_, _) => Vm?.Detach();
+        PreviewMap.ViewChanged += b => Vm?.OnPreviewMoved(b);
     }
 
     private HeatmapViewModel? Vm => DataContext as HeatmapViewModel;

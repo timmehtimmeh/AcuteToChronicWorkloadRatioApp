@@ -36,7 +36,10 @@ public sealed record HeatPalette(string Name, (double At, string Color)[] Stops)
 
 /// <param name="Area">The part of the world to show; it's fitted inside the image (keeping the aspect ratio).</param>
 /// <param name="Caption">Text for the bottom-left corner, or empty for none.</param>
-public sealed record HeatmapOptions(int Width, int Height, MapStyle Style, HeatPalette Palette, GeoBounds Area, string Caption);
+/// <param name="Margin">How much of the image <paramref name="Area"/> may fill: below 1 leaves a border; 1 shows
+/// exactly that area (used for a view you've panned and zoomed to).</param>
+public sealed record HeatmapOptions(int Width, int Height, MapStyle Style, HeatPalette Palette, GeoBounds Area, string Caption,
+    double Margin = 0.96);
 
 /// <summary>
 /// Draws a heatmap: the map (or a plain background) with every track on top, coloured by how many different rides
@@ -49,10 +52,7 @@ public static class HeatmapRenderer
         TileCache tiles, IProgress<string>? progress, CancellationToken ct)
     {
         int w = o.Width, h = o.Height;
-        double zoom = WebMercator.ZoomToFit(o.Area, w * 0.96, h * 0.96, 17);
-        double cx = (WebMercator.X(o.Area.West, zoom) + WebMercator.X(o.Area.East, zoom)) / 2;
-        double cy = (WebMercator.Y(o.Area.North, zoom) + WebMercator.Y(o.Area.South, zoom)) / 2;
-        double left = cx - w / 2.0, top = cy - h / 2.0;
+        var (zoom, left, top) = Frame(o);
 
         var bmp = new SKBitmap(new SKImageInfo(w, h, SKColorType.Rgba8888, SKAlphaType.Premul));
         using var canvas = new SKCanvas(bmp);
@@ -87,6 +87,26 @@ public static class HeatmapRenderer
         DrawLabels(canvas, o, w, h, scale, darkBase);
         canvas.Flush();
         return bmp;
+    }
+
+    public const double MaxZoom = 17;
+
+    /// <summary>The zoom level and the image's top-left corner in world pixels at that zoom.</summary>
+    private static (double Zoom, double Left, double Top) Frame(HeatmapOptions o)
+    {
+        double zoom = WebMercator.ZoomToFit(o.Area, o.Width * o.Margin, o.Height * o.Margin, MaxZoom);
+        double cx = (WebMercator.X(o.Area.West, zoom) + WebMercator.X(o.Area.East, zoom)) / 2;
+        double cy = (WebMercator.Y(o.Area.North, zoom) + WebMercator.Y(o.Area.South, zoom)) / 2;
+        return (zoom, cx - o.Width / 2.0, cy - o.Height / 2.0);
+    }
+
+    /// <summary>The part of the world the whole image covers (more than <see cref="HeatmapOptions.Area"/> on the
+    /// sides where the aspect ratios differ).</summary>
+    public static GeoBounds ImageBounds(HeatmapOptions o)
+    {
+        var (zoom, left, top) = Frame(o);
+        return new GeoBounds(WebMercator.Lat(top + o.Height, zoom), WebMercator.Lon(left, zoom),
+            WebMercator.Lat(top, zoom), WebMercator.Lon(left + o.Width, zoom));
     }
 
     public static byte[] EncodePng(SKBitmap bmp)
