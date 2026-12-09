@@ -6,6 +6,8 @@ An Avalonia desktop app that works out your **acute:chronic workload ratio (ACWR
 
 ![Plan ahead tab, dark theme](docs/screenshot-dark-plan.png)
 
+![Power tab: power curve, FTP estimate and a ride compared](docs/screenshot-power.png)
+
 ## Requirements
 
 - The .NET 8 SDK, with Visual Studio 2022 (17.8 or newer), Rider or VS Code
@@ -116,7 +118,8 @@ Thinking about a particular ride? Pick the day and enter an expected TSS, or an 
 
 - Planned rides appear in the calendar in *italics* with a thin outline and a "Plan:" prefix. Once a workout is recorded that day they get a ✓; days that pass with nothing recorded get a ✗.
 - **Planned rides never count towards your ratio.** Future days with planned rides show *projected* ratios as outlined pills (e.g. *RPE ≈1.08*). The chart draws the projection as dashed lines.
-- On a future day, **+ Plan a ride** adds a planned ride you can rename and set the duration, RPE and TSS for.
+- On a future day, **+ Plan a ride** adds a planned ride you can rename and set the duration, RPE and TSS for. The ratio cards for a future day show the projected ratio (≈) if your planned rides happen.
+- **Rides to reconsider.** Every upcoming planned ride is checked against the projection, which assumes all your planned rides happen. If a ride would take a ratio above 1.3 on its day, it gets a red outline and a **!** in the calendar, and **⚠ Too much** on its card. The card explains which ratio goes too high, the most you can do that day, and a ride that keeps you green, with a **Swap for …** button (Ctrl+Z undoes it). This updates as you change the ride's duration, RPE or TSS, or add other plans around it.
 - **Clear planned rides** (top of the *Plan ahead* tab) removes every planned ride and rest day from today on that hasn't happened yet, after you confirm. Past plans (with their ✓/✗) and recorded workouts stay. To remove a single planned ride, use **Remove** on it in the day panel.
 
 ## Reminders and notifications
@@ -150,6 +153,16 @@ Releases are built by GitHub Actions (`.github/workflows/release.yml`) with [Vel
 - on GitHub, go to *Actions → Release → Run workflow* and enter the version (e.g. `1.1.0`).
 
 The workflow runs the tests, then builds the Windows and Linux packages on Linux and the macOS package on a Mac, and publishes them all as release `v1.1.0` with notes generated from the commits. If the macOS build fails, the release still goes out for Windows and Linux. The version number in `AcwrApp.csproj` is only used for local builds; releases take theirs from the tag.
+
+## Power curve and FTP estimate
+
+The **Power** tab in the right-hand panel shows your power curve: the best average power you've held for every duration from 1 second to 4 hours, over the last 42 days, 90 days, 365 days or all time. It's often called a critical power curve.
+
+- **Estimated FTP** is 95% of your best 20-minute power, the usual field-test rule. Without a 20-minute effort, it uses critical power instead, then your best hour.
+- The tab also fits the two-parameter **critical power model** (work = CP × time + W′) to your 3–20 minute bests. It shows CP and W′ and draws the model as a dashed line. Your current FTP is a dashed green line.
+- **Use … W as my FTP** copies the estimate into the FTP box (Ctrl+Z undoes it), and every TSS estimate updates.
+- **Comparing a ride:** select a day in the calendar and the Power tab draws that day's ride (orange) over your best curve. The table shows 5 s, 1 min, 5 min, 20 min and 1 h: your best with its date, this ride, and the ride as a percentage of your best. Hover the chart to read any duration. A ride with power also has **Show on power curve** on its card in the day panel, which opens the tab on that ride.
+- **Where the data comes from:** the curve needs second-by-second power. FIT files you import include it. Garmin's activity list only has summaries, so after each sync the app downloads, in the background, the original file of each new ride with power from the last year. It does this once per ride, keeps only the curve, and discards the file. Rides synced before this feature show up as *N synced rides with power don't have their detailed power data yet* with a **Download** button.
 
 ## FTP and estimated TSS
 
@@ -223,6 +236,8 @@ The folder is `%LOCALAPPDATA%\AcwrApp` on Windows, `~/.local/share/AcwrApp` on L
 | Workout model, session RPE | `src/AcwrApp.Core/Workout.cs` |
 | ACWR (EWMA, rolling, zones) | `src/AcwrApp.Core/AcwrCalculator.cs` |
 | TSS estimate, normalized power | `src/AcwrApp.Core/TssEstimator.cs` |
+| Power curve, FTP / CP estimate, Garmin power download | `src/AcwrApp.Core/Power/` (`PowerCurve`, `FtpEstimator`, `PowerDataFetcher`) |
+| Power tab and chart | `src/AcwrApp/ViewModels/PowerViewModel.cs`, `src/AcwrApp/Controls/PowerCurveChart.cs` |
 | Storage and merging | `src/AcwrApp.Core/WorkoutStore.cs` |
 | Garmin Personal API | `src/AcwrApp.Core/Garmin/` (`GarminConnectService`, `GarminActivityParser`, `GarminFtpParser`, `GarminSync`) |
 | FIT / CSV import | `src/AcwrApp.Core/Import/` |

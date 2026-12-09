@@ -76,6 +76,9 @@ public sealed class WorkoutStore
 
     public void Add(Workout w) => _workouts.Add(w);
 
+    /// <summary>Deletes a workout outright (used for planned rides, which have nothing to re-sync).</summary>
+    public bool Remove(Workout w) => _workouts.Remove(w);
+
     /// <summary>Replaces every workout (used by undo/redo).</summary>
     public void ReplaceAll(IEnumerable<Workout> workouts)
     {

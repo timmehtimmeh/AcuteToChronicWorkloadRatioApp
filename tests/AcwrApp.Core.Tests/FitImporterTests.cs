@@ -103,6 +103,8 @@ public class FitImporterTests
         var w = Assert.Single(FitImporter.Read(ms.ToArray(), "trainer.fit"));
         Assert.Equal(250, w.NormalizedPower!.Value, 3);
         Assert.Equal(250, w.AveragePower!.Value, 3);
+        Assert.Equal(250, w.PowerCurve![60], 1);
+        Assert.Equal(250, w.PowerCurve![600], 1);
         Assert.Null(w.Tss);
         TssEstimator.Apply(new[] { w }, 250);
         Assert.Equal(100.0 / 6, w.EffectiveTss!.Value, 3); // 10 minutes at FTP

@@ -77,17 +77,17 @@ public static partial class FitImporter
 
             var typeKey = TypeKey(s.GetSport()?.ToString(), s.GetSubSport()?.ToString());
 
-            // Some head units don't write NP into the session; work it out from the power records instead.
+            // The power records give the ride's power curve, and NP / average power when the head unit didn't
+            // write them into the session.
             double? np = Positive(s.GetNormalizedPower());
             double? avgPower = Positive(s.GetAvgPower());
-            if (np is null || avgPower is null)
+            var samples = PowerSamples(msgs, startUtc.Value, s.GetTotalElapsedTime() ?? s.GetTotalTimerTime() ?? 0);
+            Dictionary<int, double>? curve = null;
+            if (samples.Count > 0 && samples.Any(x => x.Watts > 0))
             {
-                var samples = PowerSamples(msgs, startUtc.Value, s.GetTotalElapsedTime() ?? s.GetTotalTimerTime() ?? 0);
-                if (samples.Count > 0)
-                {
-                    np ??= TssEstimator.NormalizedPower(samples);
-                    avgPower ??= Positive(samples.Average(x => x.Watts));
-                }
+                np ??= TssEstimator.NormalizedPower(samples);
+                avgPower ??= Positive(samples.Average(x => x.Watts));
+                curve = PowerCurve.FromSamples(samples);
             }
 
             result.Add(new Workout
@@ -106,6 +106,8 @@ public static partial class FitImporter
                 IntensityFactor = Positive(s.GetIntensityFactor()),
                 Tss = Positive(s.GetTrainingStressScore()),
                 GarminRpe = GarminActivityParser.ToRpe(s.GetWorkoutRpe()),
+                PowerCurve = curve,
+                PowerDataFetched = true,
             });
         }
         return result;

@@ -51,6 +51,18 @@ public sealed class Workout
     /// <summary>Garmin's own EPOC-based "training load" for the activity. Shown for reference only.</summary>
     public double? GarminTrainingLoad { get; set; }
 
+    /// <summary>
+    /// Mean-maximal power: seconds → best average watts held that long in this ride (see <see cref="PowerCurve"/>).
+    /// Null until worked out from the ride's second-by-second power.
+    /// </summary>
+    public Dictionary<int, double>? PowerCurve { get; set; }
+
+    /// <summary>The ride's detailed file was already fetched from Garmin (so a ride without power isn't fetched again).</summary>
+    public bool PowerDataFetched { get; set; }
+
+    /// <summary>Has power data, so a power curve can be worked out for it.</summary>
+    [JsonIgnore] public bool HasPower => AveragePower is not null || NormalizedPower is not null || PowerCurve is not null;
+
     /// <summary>Perceived effort (1–10) recorded on the watch after the activity, when Garmin has it.</summary>
     public int? GarminRpe { get; set; }
 
@@ -140,6 +152,8 @@ public sealed class Workout
         Tss = other.Tss ?? Tss;
         GarminTrainingLoad = other.GarminTrainingLoad ?? GarminTrainingLoad;
         GarminRpe = other.GarminRpe ?? GarminRpe;
+        PowerCurve = other.PowerCurve ?? PowerCurve;
+        PowerDataFetched |= other.PowerDataFetched;
         // A Garmin sync is the most complete source, so it wins over a file import.
         if (other.Source == WorkoutSource.Garmin) Source = WorkoutSource.Garmin;
     }

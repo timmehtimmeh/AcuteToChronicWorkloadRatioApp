@@ -11,7 +11,7 @@ public sealed class WorkoutChipViewModel
 {
     private static readonly IBrush NoBorder = Brushes.Transparent;
 
-    public WorkoutChipViewModel(Workout w, PlanStatus? planStatus = null)
+    public WorkoutChipViewModel(Workout w, PlanStatus? planStatus = null, PlanRisk? risk = null)
     {
         Title = w.Name.Length > 0 ? w.Name : w.TypeLabel;
         var parts = new List<string> { Format.Duration(w.DurationSeconds) };
@@ -40,17 +40,25 @@ public sealed class WorkoutChipViewModel
             };
             Text = w.IsRestDay ? $"{mark}Plan: rest" : $"{mark}Plan: {Format.Duration(w.DurationSeconds)} {Title}";
             Opacity = status == PlanStatus.Upcoming ? 1.0 : 0.5;
+            if (risk != null && status == PlanStatus.Upcoming)
+            {
+                // This ride would take the ratio above the green zone: red outline and a "!" badge.
+                IsRisky = true;
+                ShowRpe = false; // the "!" badge takes its place
+                BorderBrush = Palette.ZoneVeryHigh;
+            }
             ToolTip = $"Planned: {Title}\n" + (w.IsRestDay ? "Rest day" : $"{Line} · RPE {w.EffectiveRpe}") + "\n" + status switch
             {
                 PlanStatus.Done => "Done: a workout was recorded that day.",
                 PlanStatus.Missed => "Nothing was recorded that day.",
                 PlanStatus.Skipped => "You skipped this one.",
                 _ => "Not done yet. Planned rides don't count towards the ratio.",
-            };
+            } + (IsRisky ? $"\n⚠ Reconsider: this ride would push your {risk!.Describe()} above 1.3." : "");
         }
     }
 
     public bool IsPlanned { get; }
+    public bool IsRisky { get; }
     public bool ShowRpe { get; } = true;
     public double Opacity { get; } = 1.0;
     public IBrush BorderBrush { get; }
@@ -117,12 +125,14 @@ public sealed class DayCellViewModel : ReactiveObject
 
     public bool HasMore => MoreText.Length > 0;
 
-    public void SetWorkouts(IReadOnlyList<Workout> workouts, IReadOnlyList<(Workout Plan, PlanStatus Status)>? planned = null)
+    public void SetWorkouts(IReadOnlyList<Workout> workouts, IReadOnlyList<(Workout Plan, PlanStatus Status)>? planned = null,
+        PlanRisk? risk = null)
     {
         planned ??= Array.Empty<(Workout, PlanStatus)>();
         // Recorded workouts first; plans that are done drop to the end.
         var chips = workouts.Select(w => new WorkoutChipViewModel(w))
-            .Concat(planned.OrderBy(p => p.Status == PlanStatus.Done).Select(p => new WorkoutChipViewModel(p.Plan, p.Status)))
+            .Concat(planned.OrderBy(p => p.Status == PlanStatus.Done)
+                .Select(p => new WorkoutChipViewModel(p.Plan, p.Status, p.Plan.IsRestDay ? null : risk)))
             .ToList();
         int total = chips.Count;
         Chips = chips.Take(MaxChips).ToList();
@@ -253,7 +263,8 @@ public sealed class AcwrSummaryViewModel : ReactiveObject
 
     public bool HasNote => Note.Length > 0;
 
-    public void Update(AcwrDay? day, AcwrOptions opt, int missing, string missingWhat)
+    /// <param name="projected">A future day: the ratio assumes the planned rides happen.</param>
+    public void Update(AcwrDay? day, AcwrOptions opt, int missing, string missingWhat, bool projected = false)
     {
         if (day is null)
         {
@@ -271,6 +282,13 @@ public sealed class AcwrSummaryViewModel : ReactiveObject
         Zone = day.Ratio is null ? "No load in the chronic window"
             : day.HasEnoughHistory ? Palette.Describe(zone)
             : "Still building history";
+        if (projected)
+        {
+            Ratio = "≈" + Ratio;
+            Zone = "Projected with your planned rides · " + Zone;
+            Note = "";
+            return;
+        }
         AcuteChronic = $"Acute {Format.Whole(day.Acute)} / day   ·   Chronic {Format.Whole(day.Chronic)} / day";
 
         var notes = new List<string>();

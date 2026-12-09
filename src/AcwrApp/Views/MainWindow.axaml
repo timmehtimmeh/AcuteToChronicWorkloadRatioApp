@@ -139,6 +139,10 @@
                     <Grid ColumnDefinitions="*,Auto">
                       <TextBlock Classes="chipText" Text="{Binding Text}" FontSize="11" TextTrimming="CharacterEllipsis"
                                  VerticalAlignment="Center" />
+                      <Border Grid.Column="1" Background="{DynamicResource ZoneVeryHighBrush}" CornerRadius="3" MinWidth="16" Padding="3,0"
+                              Margin="3,0,0,0" IsVisible="{Binding IsRisky}">
+                        <TextBlock Text="!" FontSize="10" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" />
+                      </Border>
                       <Border Grid.Column="1" Background="{Binding RpeBrush}" CornerRadius="3" MinWidth="16" Padding="3,0"
                               Margin="3,0,0,0" IsVisible="{Binding ShowRpe}">
                         <TextBlock Text="{Binding RpeText}" FontSize="10" FontWeight="Bold" Foreground="White"
@@ -187,7 +191,7 @@
               <Ellipse Width="9" Height="9" Fill="{Binding SeriesBrush}" VerticalAlignment="Center" />
               <TextBlock Text="{Binding Label}" FontWeight="SemiBold" />
             </StackPanel>
-            <TextBlock Text="{Binding Zone}" FontSize="12" />
+            <TextBlock Text="{Binding Zone}" FontSize="12" TextWrapping="Wrap" />
           </StackPanel>
           <TextBlock Grid.Column="1" Text="{Binding Ratio}" FontSize="26" FontWeight="Bold"
                      Foreground="{Binding RatioBrush}" VerticalAlignment="Center" Margin="10,0,0,0" />
@@ -269,6 +273,15 @@
             <TextBlock Text="{Binding Subtitle}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
             <TextBlock Text="{Binding Details}" Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding HasDetails}" />
 
+            <Border IsVisible="{Binding HasWarning}" BorderBrush="{DynamicResource ZoneVeryHighBrush}" BorderThickness="1"
+                    CornerRadius="6" Padding="10,8" Background="{DynamicResource SubtleBrush}">
+              <StackPanel Spacing="6">
+                <TextBlock Text="{Binding Warning}" TextWrapping="Wrap" FontSize="12.5" />
+                <Button Content="{Binding SwapText}" Command="{Binding SwapCommand}" IsVisible="{Binding CanSwap}"
+                        ToolTip.Tip="Replace this planned ride with the suggested one (Ctrl+Z undoes)" />
+              </StackPanel>
+            </Border>
+
             <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding CanConfirm}">
               <Button Content="I did it" Classes="accent" Command="{Binding ConfirmCommand}"
                       ToolTip.Tip="Sync with Garmin to find this workout" />
@@ -319,6 +332,9 @@
             </StackPanel>
 
             <TextBox Text="{Binding Notes}" Watermark="Notes" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="48" />
+            <Button Content="Show on power curve" Command="{Binding ShowPowerCommand}" Classes="link" HorizontalAlignment="Left"
+                    IsVisible="{Binding HasPowerCurve}" Margin="0,0,0,-30"
+                    ToolTip.Tip="Open the Power tab with this ride drawn over your best power curve" />
             <Button Content="Remove" Command="{Binding RemoveCommand}" Classes="link" HorizontalAlignment="Right"
                     ToolTip.Tip="Take this off the calendar. A Garmin re-sync won't bring it back." />
           </StackPanel>
@@ -533,7 +549,7 @@
 
       <!-- Right-hand panel: the selected day, or planning -->
       <Border Grid.Column="1" Classes="card" Margin="10,0,0,0" Padding="0">
-        <TabControl Padding="0" Margin="6,2,6,0">
+        <TabControl Padding="0" Margin="6,2,6,0" SelectedIndex="{Binding RightTabIndex}">
           <TabItem Header="Day" FontSize="15">
             <DockPanel>
               <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="8,4,8,8">
@@ -686,6 +702,94 @@
                     </StackPanel>
                   </StackPanel>
                 </Border>
+              </StackPanel>
+            </ScrollViewer>
+          </TabItem>
+
+          <TabItem Header="Power" FontSize="15">
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+              <StackPanel Spacing="10" Margin="8,4,8,12" DataContext="{Binding Power}" x:DataType="vm:PowerViewModel">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="Power curve" Classes="h2" FontSize="16" VerticalAlignment="Center" />
+                  <ComboBox Grid.Column="1" ItemsSource="{Binding WindowOptions}" SelectedIndex="{Binding WindowIndex}" Width="150" />
+                </Grid>
+
+                <Border Classes="subtle">
+                  <StackPanel Spacing="4">
+                    <TextBlock Text="{Binding EstimateTitle}" FontSize="16" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding EstimateDetails}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
+                    <Button Content="{Binding UseEstimateText}" Command="{Binding UseEstimateCommand}" IsVisible="{Binding CanUseEstimate}"
+                            Margin="0,4,0,0" ToolTip.Tip="Sets the FTP box at the top; TSS estimates update (Ctrl+Z undoes)" />
+                  </StackPanel>
+                </Border>
+
+                <Border Classes="subtle" IsVisible="{Binding HasMissing}">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{Binding MissingText}" TextWrapping="Wrap" FontSize="12" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="8,0,0,0">
+                      <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsFetching}" Width="50" VerticalAlignment="Center" />
+                      <Button Content="Download" Command="{Binding FetchCommand}"
+                              ToolTip.Tip="Download each ride's file from Garmin once to read its second-by-second power" />
+                    </StackPanel>
+                  </Grid>
+                </Border>
+
+                <c:PowerCurveChart Height="250" Best="{Binding BestCurve}" Ride="{Binding RideCurve}"
+                                   CriticalPower="{Binding CriticalPower}" WPrime="{Binding WPrime}" Ftp="{Binding CurrentFtp}" />
+                <WrapPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,0,12,0">
+                    <Border Width="14" Height="3" Background="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+                    <TextBlock Text="Best" FontSize="12" />
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,0,12,0" IsVisible="{Binding HasRidesOnDay}">
+                    <Border Width="14" Height="3" Background="#E07A12" VerticalAlignment="Center" />
+                    <TextBlock Text="Selected ride" FontSize="12" />
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,0,12,0">
+                    <TextBlock Text="- - -" FontSize="12" Classes="muted" />
+                    <TextBlock Text="CP model" FontSize="12" />
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="5">
+                    <TextBlock Text="- - -" FontSize="12" Foreground="{DynamicResource ZoneOptimalBrush}" />
+                    <TextBlock Text="Your FTP" FontSize="12" />
+                  </StackPanel>
+                </WrapPanel>
+
+                <Separator Margin="0,2" />
+
+                <TextBlock Text="Compare a ride" Classes="h2" />
+                <ComboBox ItemsSource="{Binding RidesOnDay}" SelectedIndex="{Binding RideIndex}" IsVisible="{Binding HasRidesOnDay}"
+                          HorizontalAlignment="Stretch">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PowerRideChoice">
+                      <TextBlock Text="{Binding Label}" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+                <TextBlock Text="{Binding DayNote}" Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding !HasRidesOnDay}" />
+
+                <Grid ColumnDefinitions="70,*,*,55" IsVisible="{Binding HasCurve}">
+                  <TextBlock Grid.Column="1" Text="Best" Classes="muted" FontSize="11.5" HorizontalAlignment="Right" />
+                  <TextBlock Grid.Column="2" Text="This ride" Classes="muted" FontSize="11.5" HorizontalAlignment="Right" />
+                  <TextBlock Grid.Column="3" Text="of best" Classes="muted" FontSize="11.5" HorizontalAlignment="Right" />
+                </Grid>
+                <ItemsControl ItemsSource="{Binding KeyRows}" Margin="0,-6,0,0">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PowerKeyRow">
+                      <Grid ColumnDefinitions="70,*,*,55" Margin="0,2">
+                        <TextBlock Text="{Binding Duration}" FontSize="12.5" />
+                        <StackPanel Grid.Column="1" HorizontalAlignment="Right">
+                          <TextBlock Text="{Binding Best}" FontSize="12.5" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                          <TextBlock Text="{Binding BestDate}" Classes="muted" FontSize="10.5" HorizontalAlignment="Right" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="2" Text="{Binding Ride}" FontSize="12.5" HorizontalAlignment="Right" Foreground="#E07A12" />
+                        <TextBlock Grid.Column="3" Text="{Binding Percent}" FontSize="12.5" HorizontalAlignment="Right" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="muted" FontSize="11.5" TextWrapping="Wrap"
+                           Text="Power curves come from each ride's second-by-second power: from FIT files you import, or downloaded from Garmin once per ride after a sync. The CP model is fitted to your 3–20 minute bests." />
               </StackPanel>
             </ScrollViewer>
           </TabItem>

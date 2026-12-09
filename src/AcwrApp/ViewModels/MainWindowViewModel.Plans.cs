@@ -35,7 +35,58 @@ public sealed partial class MainWindowViewModel
         StatusText = list.Count == 1
             ? $"Planned {list[0].Name} on {list[0].Date:ddd, MMM d}."
             : $"Added {list.Count} planned days to the calendar.";
+        var risky = list.Where(p => !p.IsRestDay && _risks.ContainsKey(p.Date)).ToList();
+        if (risky.Count > 0)
+            StatusText += $" ⚠ {string.Join(", ", risky.Select(p => $"{p.Name} on {p.Date:ddd MMM d}"))} would push your ratio above 1.3; " +
+                          "open the day to see a safer option.";
         Checkpoint(list.Count == 1 ? $"plan {list[0].Name} on {list[0].Date:ddd MMM d}" : $"add {list.Count} planned days");
+    }
+
+    // ---- Planned rides that would push the ratio red ----
+
+    private Dictionary<DateOnly, PlanRisk> _risks = new();
+
+    private void UpdateRisks(AcwrOptions opt)
+    {
+        var risks = PlanRules.Risks(_store.All, _today(), opt);
+        bool changed = risks.Count != _risks.Count || risks.Any(r => !_risks.TryGetValue(r.Key, out var old) || old != r.Value);
+        _risks = risks;
+        if (changed) foreach (var c in _cells) FillCell(c);
+        foreach (var vm in SelectedWorkouts.Where(v => v.IsPlanned)) ApplyRisk(vm);
+    }
+
+    /// <summary>Puts (or clears) the "reconsider this ride" warning on a planned ride's card.</summary>
+    private void ApplyRisk(WorkoutViewModel vm)
+    {
+        var plan = vm.Model;
+        if (plan.IsRestDay || _store.StatusOf(plan, _today()) != PlanStatus.Upcoming || !_risks.TryGetValue(plan.Date, out var risk))
+        {
+            vm.SetWarning("", null, null);
+            return;
+        }
+        var check = RideCheck.Check(_store.All, _today(), plan.Date, plan.EffectiveTss, plan.Rpe,
+            plan.DurationSeconds > 0 ? plan.DurationMinutes : null, Options);
+        var max = check.Metrics.Where(m => m.Evaluated)
+            .Select(m => m.Metric == LoadMetric.Tss ? $"{m.MaxLoad:0} TSS" : $"{m.MaxLoad:0} session-RPE load");
+        var text = $"⚠ Reconsider this ride: it would push your {risk.Describe()} above 1.3." +
+                   (max.Any() ? $" The most that day is about {string.Join(" / ", max)}." : "") +
+                   (check.Alternative is { IsRest: false } a ? $" Something like {a.Label} ({a.Targets}) keeps you green."
+                    : check.Alternative is { IsRest: true } ? " A rest day is the safest choice." : "");
+        vm.SetWarning(text, check.Alternative, SwapPlan);
+    }
+
+    /// <summary>Replaces a planned ride with the suggested one (undoable).</summary>
+    private void SwapPlan(Workout plan, RideOption replacement)
+    {
+        _store.Remove(plan);
+        var w = replacement.ToPlannedWorkout(plan.Date);
+        _store.Add(w);
+        SaveNow();
+        RefreshAllDays();
+        Recompute();
+        Select(_selectedDate);
+        StatusText = $"Swapped {plan.Name} for {w.Name} on {plan.Date:ddd, MMM d}.";
+        Checkpoint($"swap {plan.Name} for {w.Name}");
     }
 
     internal int UpcomingPlanCount => _store.UpcomingPlans(_today()).Count();

@@ -58,6 +58,24 @@ public sealed class GarminConnectService
         }
     }
 
+    /// <summary>The activity's original .fit file (Garmin sends it inside a ZIP).</summary>
+    public async Task<byte[]> DownloadFitAsync(long activityId, CancellationToken ct)
+    {
+        var data = await GetBytesAsync($"/download-service/files/activity/{activityId}",
+            "application/zip, application/x-zip-compressed, application/octet-stream", ct).ConfigureAwait(false);
+        if (data.Length >= 2 && data[0] == (byte)'P' && data[1] == (byte)'K')
+        {
+            using var zip = new System.IO.Compression.ZipArchive(new MemoryStream(data), System.IO.Compression.ZipArchiveMode.Read);
+            var entry = zip.Entries.FirstOrDefault(e => e.Name.EndsWith(".fit", StringComparison.OrdinalIgnoreCase))
+                        ?? throw new GarminException("Garmin's download didn't contain a .fit file.");
+            using var s = entry.Open();
+            using var ms = new MemoryStream();
+            await s.CopyToAsync(ms, ct).ConfigureAwait(false);
+            return ms.ToArray();
+        }
+        return data; // some activities come back as a bare .fit
+    }
+
     /// <summary>
     /// Where Garmin Connect keeps your cycling FTP, tried in order. Which of these the Personal API serves isn't
     /// documented, so each is tried and the first one with a <c>functionalThresholdPower</c> wins.

@@ -56,6 +56,8 @@ public sealed class WorkoutViewModel : ReactiveObject
         _isExpanded = expanded;
         ToggleCommand = ReactiveCommand.Create(() => { IsExpanded = !IsExpanded; });
         ConfirmCommand = ReactiveCommand.Create(() => confirm?.Invoke(Model));
+        ShowPowerCommand = ReactiveCommand.Create(() => ShowPower?.Invoke(Model));
+        SwapCommand = ReactiveCommand.Create(() => { if (_alternative != null) _swap?.Invoke(Model, _alternative); });
         SkipCommand = ReactiveCommand.Create(() => skip?.Invoke(Model));
         _tssText = model.TssOverride is { } t ? t.ToString("0.#", CultureInfo.CurrentCulture) : "";
         _notes = model.Notes;
@@ -113,8 +115,8 @@ public sealed class WorkoutViewModel : ReactiveObject
     }
 
     /// <summary>The badge on the collapsed header: the RPE, or a prompt when it's missing.</summary>
-    public string CollapsedRpeText => Model.EffectiveRpe is { } r ? $"RPE {r}" : Model.IsRestDay ? "" : "RPE needed";
-    public IBrush CollapsedRpeBrush => Model.EffectiveRpe is { } r ? Palette.ForRpe(r) : Palette.Warning;
+    public string CollapsedRpeText => HasWarning ? "⚠ Too much" : Model.EffectiveRpe is { } r ? $"RPE {r}" : Model.IsRestDay ? "" : "RPE needed";
+    public IBrush CollapsedRpeBrush => HasWarning ? Palette.ZoneVeryHigh : Model.EffectiveRpe is { } r ? Palette.ForRpe(r) : Palette.Warning;
     public bool ShowCollapsedRpe => CollapsedRpeText.Length > 0;
 
     // ---- Planned rides ----
@@ -141,7 +143,37 @@ public sealed class WorkoutViewModel : ReactiveObject
                               && Model.Date <= DateOnly.FromDateTime(DateTime.Now);
 
     public ReactiveCommand<Unit, Unit> ConfirmCommand { get; }
+
+    /// <summary>Opens the Power tab with this ride on the curve.</summary>
+    public Action<Workout>? ShowPower { get; init; }
+    public bool HasPowerCurve => Model.PowerCurve != null && ShowPower != null;
+    public ReactiveCommand<Unit, Unit> ShowPowerCommand { get; }
     public ReactiveCommand<Unit, Unit> SkipCommand { get; }
+
+    // ---- "Reconsider this ride" ----
+
+    private string _warning = "";
+    private RideOption? _alternative;
+    private Action<Workout, RideOption>? _swap;
+
+    /// <summary>Set when this planned ride would push the ratio above the green zone.</summary>
+    public string Warning { get => _warning; private set { this.RaiseAndSetIfChanged(ref _warning, value); this.RaisePropertyChanged(nameof(HasWarning)); } }
+    public bool HasWarning => Warning.Length > 0;
+    public string SwapText => _alternative is { } a ? (a.IsRest ? "Make it a rest day" : $"Swap for {a.Label}") : "";
+    public bool CanSwap => _alternative != null;
+    public ReactiveCommand<Unit, Unit> SwapCommand { get; }
+
+    public void SetWarning(string warning, RideOption? alternative, Action<Workout, RideOption>? swap)
+    {
+        _alternative = alternative;
+        _swap = swap;
+        Warning = warning;
+        this.RaisePropertyChanged(nameof(SwapText));
+        this.RaisePropertyChanged(nameof(CanSwap));
+        this.RaisePropertyChanged(nameof(CollapsedRpeText));
+        this.RaisePropertyChanged(nameof(CollapsedRpeBrush));
+        this.RaisePropertyChanged(nameof(ShowCollapsedRpe));
+    }
 
     public string RpeHeading => IsPlanned ? "Planned effort (RPE)" : "Perceived effort (RPE)";
     public string TssHeading => IsPlanned ? "Planned TSS" : "TSS";

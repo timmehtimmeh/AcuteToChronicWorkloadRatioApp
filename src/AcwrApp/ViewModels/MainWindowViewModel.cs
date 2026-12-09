@@ -89,6 +89,8 @@ public sealed partial class MainWindowViewModel : ReactiveObject
         Recompute();
         Select(_selectedDate);
         Plan = new PlanViewModel(this);
+        Power = new PowerViewModel(this);
+        Power.Refresh();
         InitReminders();
         InitUndo();
         if (_store.Live.Any() == false)
@@ -239,7 +241,8 @@ public sealed partial class MainWindowViewModel : ReactiveObject
     {
         var today = _today();
         cell.SetWorkouts(_store.On(cell.Date).ToList(),
-            _store.PlannedOn(cell.Date).Select(p => (p, _store.StatusOf(p, today))).ToList());
+            _store.PlannedOn(cell.Date).Select(p => (p, _store.StatusOf(p, today))).ToList(),
+            _risks.GetValueOrDefault(cell.Date));
     }
 
     private void UpdateWeek(WeekSummaryViewModel week)
@@ -282,11 +285,17 @@ public sealed partial class MainWindowViewModel : ReactiveObject
         var done = _store.On(date).ToList();
         var plans = _store.PlannedOn(date).ToList();
         bool expand = done.Count + plans.Count <= 1; // several on a day start collapsed
-        foreach (var w in done) SelectedWorkouts.Add(new WorkoutViewModel(w, OnWorkoutChanged, expanded: expand));
+        foreach (var w in done)
+            SelectedWorkouts.Add(new WorkoutViewModel(w, OnWorkoutChanged, expanded: expand) { ShowPower = ShowOnPowerCurve });
         foreach (var p in plans)
-            SelectedWorkouts.Add(new WorkoutViewModel(p, OnWorkoutChanged, _store.StatusOf(p, today),
-                plan => _ = ConfirmPlanAsync(plan), SkipPlan, expanded: expand));
+        {
+            var vm = new WorkoutViewModel(p, OnWorkoutChanged, _store.StatusOf(p, today),
+                plan => _ = ConfirmPlanAsync(plan), SkipPlan, expanded: expand);
+            ApplyRisk(vm);
+            SelectedWorkouts.Add(vm);
+        }
         this.RaisePropertyChanged(nameof(AddButtonText));
+        Power?.RefreshDay();
         this.RaisePropertyChanged(nameof(HasNoSelectedWorkouts));
         UpdateSummaries();
     }
@@ -437,6 +446,7 @@ public sealed partial class MainWindowViewModel : ReactiveObject
         // since they'd only show the ratio decaying towards zero.
         var today = _today();
         ComputeProjection(opt, live);
+        UpdateRisks(opt);
         foreach (var c in _cells)
         {
             if (c.Date <= today) c.SetRatios(_rpeByDate.GetValueOrDefault(c.Date), _tssByDate.GetValueOrDefault(c.Date));
@@ -450,6 +460,7 @@ public sealed partial class MainWindowViewModel : ReactiveObject
         this.RaisePropertyChanged(nameof(FtpStatus));
         UpdateTrayToolTip();
         Plan?.RefreshUpcoming();
+        Power?.Refresh();
         UpdateSummaries();
     }
 
@@ -457,10 +468,19 @@ public sealed partial class MainWindowViewModel : ReactiveObject
     {
         var opt = _settings.ToOptions();
         var live = _store.Live.ToList();
-        RpeSummary.Update(_rpeByDate.GetValueOrDefault(_selectedDate), opt,
-            AcwrCalculator.MissingInWindow(live, LoadMetric.SessionRpe, _selectedDate, opt.ChronicDays), "RPE");
-        TssSummary.Update(_tssByDate.GetValueOrDefault(_selectedDate), opt,
-            AcwrCalculator.MissingInWindow(live, LoadMetric.Tss, _selectedDate, opt.ChronicDays), "TSS");
+        if (_selectedDate > _today() && (_projRpe.ContainsKey(_selectedDate) || _projTss.ContainsKey(_selectedDate)))
+        {
+            // A future day with planned rides: show the projection.
+            RpeSummary.Update(_projRpe.GetValueOrDefault(_selectedDate), opt, 0, "RPE", projected: true);
+            TssSummary.Update(_projTss.GetValueOrDefault(_selectedDate), opt, 0, "TSS", projected: true);
+        }
+        else
+        {
+            RpeSummary.Update(_rpeByDate.GetValueOrDefault(_selectedDate), opt,
+                AcwrCalculator.MissingInWindow(live, LoadMetric.SessionRpe, _selectedDate, opt.ChronicDays), "RPE");
+            TssSummary.Update(_tssByDate.GetValueOrDefault(_selectedDate), opt,
+                AcwrCalculator.MissingInWindow(live, LoadMetric.Tss, _selectedDate, opt.ChronicDays), "TSS");
+        }
         LoadNumbers.Update(_selectedDate, opt,
             _ewmaRpe.GetValueOrDefault(_selectedDate), _ewmaTss.GetValueOrDefault(_selectedDate),
             _rollingRpe.GetValueOrDefault(_selectedDate), _rollingTss.GetValueOrDefault(_selectedDate));
@@ -600,6 +620,9 @@ public sealed partial class MainWindowViewModel : ReactiveObject
             Select(_selectedDate);
             _holdCheckpoints = false;
             Checkpoint("Garmin sync");
+            // Fetch detailed power for new rides with a power meter, in the background.
+            if (PowerDataFetcher.Candidates(_store.All, _today()).Count > 0)
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = FetchPowerDataAsync());
 
             int estimated = fetched.Count(w => w.TssIsEstimated);
             int noTss = fetched.Count(w => w.EffectiveTss is null);
