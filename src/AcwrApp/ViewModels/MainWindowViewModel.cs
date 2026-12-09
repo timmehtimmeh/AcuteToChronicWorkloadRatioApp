@@ -595,23 +595,44 @@ public sealed partial class MainWindowViewModel : ReactiveObject
     {
         this.RaisePropertyChanged(nameof(HasGarminKey));
         if (_settingsPath != null) _settings.Save(_settingsPath);
+        CheckAutoSync(); // e.g. just switched on, and the last sync was long enough ago
     });
 
-    public async Task SyncGarminAsync()
+    private DateTime? _autoSyncFailedUtc;
+
+    /// <summary>
+    /// Runs an automatic sync if one is due (called every minute, also while the app is in the tray). Skipped while
+    /// something else is busy (a sync, an import); the next check picks it up.
+    /// </summary>
+    public void CheckAutoSync()
+    {
+        if (!_garmin.HasKey || IsBusy) return;
+        if (AutoSync.IsDue(_settings.AutoSyncHours, _settings.LastSyncUtc, _autoSyncFailedUtc, DateTime.UtcNow))
+            _ = SyncCoreAsync(automatic: true);
+    }
+
+    public Task SyncGarminAsync() => SyncCoreAsync(automatic: false);
+
+    private async Task SyncCoreAsync(bool automatic)
     {
         if (!_garmin.HasKey)
         {
             StatusText = "Add your Garmin Personal API key first (Garmin settings…).";
             return;
         }
+        if (IsBusy && automatic) return;
 
         IsBusy = true;
         _holdCheckpoints = true;
+        // Progress messages arrive asynchronously; once the sync has finished (or failed) a late one mustn't
+        // overwrite the result.
+        bool reporting = true;
         try
         {
             var since = GarminSync.SyncStart(_settings, DateTime.Now);
-            var progress = new Progress<string>(s => StatusText = s);
+            var progress = new Progress<string>(s => { if (reporting) StatusText = s; });
             var fetched = await GarminSync.FetchSinceAsync(_garmin.GetActivitiesAsync, since, progress, CancellationToken.None);
+            reporting = false;
 
             var merge = _store.Merge(fetched);
             // Keep the FTP current unless you typed one in yourself.
@@ -632,20 +653,29 @@ public sealed partial class MainWindowViewModel : ReactiveObject
             if (ActivityDetailFetcher.Candidates(_store.All, _today()).Count > 0)
                 Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = FetchDetailsAsync());
 
+            _settings.LastSyncUtc = DateTime.UtcNow;
+            _autoSyncFailedUtc = null;
+            if (_settingsPath != null) _settings.Save(_settingsPath);
+
             int estimated = fetched.Count(w => w.TssIsEstimated);
             int noTss = fetched.Count(w => w.EffectiveTss is null);
-            StatusText = $"Garmin sync done (since {since:d}): {merge.Added} new, {merge.Updated} updated" +
+            StatusText = (automatic ? $"Synced with Garmin automatically at {DateTime.Now:t}" : $"Garmin sync done (since {since:d})") +
+                         $": {merge.Added} new, {merge.Updated} updated" +
                          (merge.SkippedDeleted > 0 ? $", {merge.SkippedDeleted} you'd removed left out" : "") +
                          (estimated > 0 ? $". TSS estimated from power and FTP for {estimated}" : "") +
                          (noTss > 0 ? $". {noTss} without power or TSS: type a TSS in, or rely on RPE for those." : ".");
         }
         catch (GarminException ex)
         {
-            StatusText = ex.Message;
+            reporting = false;
+            if (automatic) _autoSyncFailedUtc = DateTime.UtcNow;
+            StatusText = (automatic ? "Automatic Garmin sync didn't work (it'll try again shortly): " : "") + ex.Message;
         }
         catch (Exception ex)
         {
-            StatusText = "Garmin sync failed: " + ex.Message;
+            reporting = false;
+            if (automatic) _autoSyncFailedUtc = DateTime.UtcNow;
+            StatusText = (automatic ? "Automatic Garmin sync didn't work (it'll try again shortly): " : "Garmin sync failed: ") + ex.Message;
         }
         finally
         {

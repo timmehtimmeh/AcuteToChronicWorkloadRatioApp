@@ -47,8 +47,14 @@ public partial class App : Application
             DispatcherTimer.RunOnce(() => _ = _vm.Update.CheckAsync(userAsked: false), TimeSpan.FromSeconds(10));
             // Roll "today" over at midnight (the app can sit in the tray for days).
             var dayTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
-            dayTimer.Tick += (_, _) => _vm.CheckDayRollover();
+            dayTimer.Tick += (_, _) =>
+            {
+                _vm.CheckDayRollover();
+                _vm.CheckAutoSync();
+            };
             dayTimer.Start();
+            // Catch up on an automatic sync that came due while the computer was off.
+            DispatcherTimer.RunOnce(() => _vm.CheckAutoSync(), TimeSpan.FromSeconds(20));
 
             var updateTimer = new DispatcherTimer { Interval = TimeSpan.FromHours(12) };
             updateTimer.Tick += (_, _) => _ = _vm.Update.CheckAsync(userAsked: false);

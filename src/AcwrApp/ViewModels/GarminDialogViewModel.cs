@@ -55,6 +55,35 @@ public sealed class GarminDialogViewModel : ReactiveObject
         }
     }
 
+    // ---- Automatic sync ----
+
+    public IReadOnlyList<string> AutoSyncOptions { get; } = AutoSync.IntervalHours.Select(AutoSync.Describe).ToList();
+
+    public int AutoSyncIndex
+    {
+        get => Math.Max(0, Array.IndexOf(AutoSync.IntervalHours, _settings.AutoSyncHours));
+        set
+        {
+            if (value < 0 || value >= AutoSync.IntervalHours.Length) return;
+            _settings.AutoSyncHours = AutoSync.IntervalHours[value];
+            this.RaisePropertyChanged();
+            this.RaisePropertyChanged(nameof(AutoSyncText));
+            _changed();
+        }
+    }
+
+    public string AutoSyncText
+    {
+        get
+        {
+            var last = _settings.LastSyncUtc is { } l ? $"Last synced {l.ToLocalTime():g}." : "Not synced yet.";
+            if (AutoSync.NextUtc(_settings.AutoSyncHours, _settings.LastSyncUtc, DateTime.UtcNow) is not { } next)
+                return last;
+            var when = next <= DateTime.UtcNow ? "within a minute" : $"around {next.ToLocalTime():g}";
+            return $"{last} Next automatic sync {when}. It also runs while the app is in the tray, but not while the computer is off or asleep; then it catches up when it's back.";
+        }
+    }
+
     public string LastSyncText => _settings.LastSyncedActivityStart is { } t
         ? $"Newest activity synced so far: {t:g}. Each sync starts a week before it."
         : "Not synced yet.";

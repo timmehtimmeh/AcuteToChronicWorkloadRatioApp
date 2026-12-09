@@ -36,6 +36,13 @@
             <TextBlock Text="{Binding Status}" TextWrapping="Wrap" FontSize="13" />
             <Separator />
             <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="Sync automatically" VerticalAlignment="Center" FontWeight="SemiBold" />
+              <ComboBox ItemsSource="{Binding AutoSyncOptions}" SelectedIndex="{Binding AutoSyncIndex}" Width="170"
+                        ToolTip.Tip="Pull new activities from Garmin on a schedule, as Sync Garmin does" />
+            </StackPanel>
+            <TextBlock Text="{Binding AutoSyncText}" TextWrapping="Wrap" FontSize="12" Classes="muted" />
+            <Separator />
+            <StackPanel Orientation="Horizontal" Spacing="8">
               <TextBlock Text="First sync fetches the last" VerticalAlignment="Center" />
               <NumericUpDown Value="{Binding FirstSyncDays}" Minimum="30" Maximum="7300" Increment="30" FormatString="0" Width="130"
                              ToolTip.Tip="Up to 20 years. Go back further if you want old rides in the all-rides heatmap." />
