@@ -120,7 +120,7 @@ On the day of a planned ride, at your reminder time (7 pm unless you change it),
 - **Linux:** desktop notifications with the same buttons (GNOME, KDE and others). The buttons work while the app is running.
 - **macOS:** a Notification Center banner without buttons, because an unsigned app can't add them; use the bar in the app window.
 
-Reminders only go out while the app is running. By default, closing the window keeps the app running in the tray (menu bar on macOS); quit it from the tray icon's menu. In **Settings… → Reminders** you can turn reminders off, change the time, stop the app from running in the tray, and have it start when you sign in (in the tray, without opening the window). Starting the app while it's already running brings the existing window back. On Linux, the tray icon needs a desktop with AppIndicator support (Ubuntu has it).
+Reminders only go out while the app is running. By default, closing the window keeps the app running in the tray (menu bar on macOS); quit it from the tray icon's menu. Hovering over the tray icon shows today's ratios, e.g. *Today: RPE 1.09 (green) · TSS 1.33 (high)*, using the method selected in the app. They update as soon as anything changes, and roll over to the new day at midnight. In **Settings… → Reminders** you can turn reminders off, change the time, stop the app from running in the tray, and have it start when you sign in (in the tray, without opening the window). Starting the app while it's already running brings the existing window back. On Linux, the tray icon needs a desktop with AppIndicator support (Ubuntu has it).
 
 ## Light and dark
 

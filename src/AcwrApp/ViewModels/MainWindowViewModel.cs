@@ -105,6 +105,44 @@ public sealed partial class MainWindowViewModel : ReactiveObject
         if (Plan.HasSuggestion) Plan.Suggest();
     }
 
+    // ---- Tray tooltip ----
+
+    private string _trayToolTip = "Workload Ratio";
+    private DateOnly _lastSeenToday;
+
+    /// <summary>"Workload Ratio" plus today's ratios, for the tray icon's hover text.</summary>
+    public string TrayToolTip { get => _trayToolTip; private set => this.RaiseAndSetIfChanged(ref _trayToolTip, value); }
+
+    private void UpdateTrayToolTip()
+    {
+        var today = _today();
+        _lastSeenToday = today;
+        static string Zone(AcwrDay d) => !d.HasEnoughHistory ? "building" : AcwrCalculator.Classify(d.Ratio) switch
+        {
+            AcwrZone.Low => "low",
+            AcwrZone.Optimal => "green",
+            AcwrZone.High => "high",
+            AcwrZone.VeryHigh => "spike",
+            _ => "",
+        };
+        var parts = new List<string>();
+        if (_rpeByDate.GetValueOrDefault(today) is { Ratio: { } r } rd) parts.Add($"RPE {r:0.00} ({Zone(rd)})");
+        if (_tssByDate.GetValueOrDefault(today) is { Ratio: { } t } td) parts.Add($"TSS {t:0.00} ({Zone(td)})");
+        // Windows cuts tray tooltips at 127 characters; this stays well under.
+        TrayToolTip = "Workload Ratio\n" + (parts.Count > 0 ? "Today: " + string.Join(" · ", parts) : "No ratio yet today");
+    }
+
+    /// <summary>Called every minute: after midnight, moves "today" on (calendar highlight, ratios, tooltip).</summary>
+    public void CheckDayRollover()
+    {
+        var today = _today();
+        if (today == _lastSeenToday) return;
+        var wasShowingToday = _displayMonth.Month == _lastSeenToday.Month && _displayMonth.Year == _lastSeenToday.Year;
+        ShowMonth(wasShowingToday ? new DateOnly(today.Year, today.Month, 1) : _displayMonth);
+        this.RaisePropertyChanged(nameof(Today));
+        RefreshReminderBar();
+    }
+
     // ---- Commands ----
 
     public ReactiveCommand<Unit, Unit> PreviousMonthCommand { get; }
@@ -402,6 +440,7 @@ public sealed partial class MainWindowViewModel : ReactiveObject
         this.RaisePropertyChanged(nameof(ChartTo));
         this.RaisePropertyChanged(nameof(MethodDescription));
         this.RaisePropertyChanged(nameof(FtpStatus));
+        UpdateTrayToolTip();
         UpdateSummaries();
     }
 

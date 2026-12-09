@@ -21,6 +21,7 @@ public partial class App : Application
     private IClassicDesktopStyleApplicationLifetime? _desktop;
     private INotifier? _notifier;
     private bool _quitting;
+    private TrayIcon? _tray;
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
@@ -44,6 +45,11 @@ public partial class App : Application
 
             // Look for an update shortly after starting, then twice a day (the app may live in the tray for days).
             DispatcherTimer.RunOnce(() => _ = _vm.Update.CheckAsync(userAsked: false), TimeSpan.FromSeconds(10));
+            // Roll "today" over at midnight (the app can sit in the tray for days).
+            var dayTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+            dayTimer.Tick += (_, _) => _vm.CheckDayRollover();
+            dayTimer.Start();
+
             var updateTimer = new DispatcherTimer { Interval = TimeSpan.FromHours(12) };
             updateTimer.Tick += (_, _) => _ = _vm.Update.CheckAsync(userAsked: false);
             updateTimer.Start();
@@ -111,11 +117,20 @@ public partial class App : Application
             var tray = new TrayIcon
             {
                 Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://AcwrApp/Assets/app.ico"))),
-                ToolTipText = "Workload Ratio",
+                ToolTipText = _vm?.TrayToolTip ?? "Workload Ratio",
                 Menu = new NativeMenu { Items = { open, sync, new NativeMenuItemSeparator(), quit } },
             };
             tray.Clicked += (_, _) => ShowWindow();
             TrayIcon.SetIcons(this, new TrayIcons { tray });
+            _tray = tray;
+
+            // Hover text shows today's ratios and follows every change.
+            if (_vm != null)
+                _vm.PropertyChanged += (_, e) =>
+                {
+                    if (e.PropertyName == nameof(MainWindowViewModel.TrayToolTip) && _tray != null)
+                        _tray.ToolTipText = _vm.TrayToolTip;
+                };
         }
         catch
         {
