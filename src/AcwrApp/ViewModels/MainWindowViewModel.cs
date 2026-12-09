@@ -441,6 +441,7 @@ public sealed partial class MainWindowViewModel : ReactiveObject
         this.RaisePropertyChanged(nameof(MethodDescription));
         this.RaisePropertyChanged(nameof(FtpStatus));
         UpdateTrayToolTip();
+        Plan?.RefreshUpcoming();
         UpdateSummaries();
     }
 

@@ -553,6 +553,24 @@
           <TabItem Header="Plan ahead" FontSize="15">
             <ScrollViewer HorizontalScrollBarVisibility="Disabled">
               <StackPanel Spacing="10" Margin="8,4,8,12" DataContext="{Binding Plan}" x:DataType="vm:PlanViewModel">
+                <Border Classes="subtle">
+                  <StackPanel Spacing="6">
+                    <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding NotConfirmingClear}">
+                      <TextBlock Text="{Binding UpcomingText}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                      <Button Grid.Column="1" Content="Clear planned rides" Command="{Binding ClearCommand}" Margin="8,0,0,0"
+                              ToolTip.Tip="Remove every planned ride and rest day from today on that hasn't been done yet" />
+                    </Grid>
+                    <StackPanel Spacing="6" IsVisible="{Binding ConfirmingClear}">
+                      <TextBlock Text="{Binding ConfirmClearText}" TextWrapping="Wrap" />
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="Remove them" Command="{Binding ConfirmClearCommand}"
+                                Background="{DynamicResource ZoneVeryHighBrush}" Foreground="White" />
+                        <Button Content="Cancel" Command="{Binding CancelClearCommand}" />
+                      </StackPanel>
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+
                 <Border Classes="card" Padding="0">
                   <StackPanel>
                     <Button Classes="cardHeader" Command="{Binding ToggleSuggestCommand}" ToolTip.Tip="Show or hide">

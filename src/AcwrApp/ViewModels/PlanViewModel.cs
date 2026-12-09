@@ -96,10 +96,65 @@ public sealed class PlanViewModel : ReactiveObject
         ToggleSuggestCommand = ReactiveCommand.Create(() => { IsSuggestExpanded = !IsSuggestExpanded; });
         ToggleCheckCommand = ReactiveCommand.Create(() => { IsCheckExpanded = !IsCheckExpanded; });
         SuggestCommand = ReactiveCommand.Create(Suggest);
+        var hasPlans = this.WhenAnyValue(x => x.UpcomingCount, n => n > 0);
+        ClearCommand = ReactiveCommand.Create(() => { ConfirmingClear = true; }, hasPlans);
+        CancelClearCommand = ReactiveCommand.Create(() => { ConfirmingClear = false; });
+        ConfirmClearCommand = ReactiveCommand.Create(() =>
+        {
+            ConfirmingClear = false;
+            _host.ClearUpcomingPlans();
+            if (HasSuggestion) Suggest(); // the old suggestions said "On calendar"; refresh them
+        });
+        RefreshUpcoming();
         AddAllCommand = ReactiveCommand.Create(AddAll);
         CheckCommand = ReactiveCommand.Create(Check);
         AddCheckedCommand = ReactiveCommand.Create(AddChecked);
         AddAlternativeCommand = ReactiveCommand.Create(AddAlternative);
+    }
+
+    // ---- Clearing planned rides ----
+
+    private int _upcomingCount;
+    private bool _confirmingClear;
+
+    /// <summary>Planned days from today on that haven't happened yet.</summary>
+    public int UpcomingCount
+    {
+        get => _upcomingCount;
+        private set
+        {
+            this.RaiseAndSetIfChanged(ref _upcomingCount, value);
+            this.RaisePropertyChanged(nameof(UpcomingText));
+            this.RaisePropertyChanged(nameof(ConfirmClearText));
+        }
+    }
+
+    public string UpcomingText => UpcomingCount switch
+    {
+        0 => "No planned rides coming up.",
+        1 => "1 planned day coming up.",
+        _ => $"{UpcomingCount} planned days coming up.",
+    };
+
+    public bool ConfirmingClear
+    {
+        get => _confirmingClear;
+        private set { this.RaiseAndSetIfChanged(ref _confirmingClear, value); this.RaisePropertyChanged(nameof(NotConfirmingClear)); }
+    }
+
+    public bool NotConfirmingClear => !ConfirmingClear;
+
+    public string ConfirmClearText =>
+        $"Remove {(UpcomingCount == 1 ? "the planned day" : $"all {UpcomingCount} planned days")} from today on? Past plans and anything you've recorded stay.";
+
+    public ReactiveCommand<Unit, Unit> ClearCommand { get; }
+    public ReactiveCommand<Unit, Unit> ConfirmClearCommand { get; }
+    public ReactiveCommand<Unit, Unit> CancelClearCommand { get; }
+
+    internal void RefreshUpcoming()
+    {
+        UpcomingCount = _host.UpcomingPlanCount;
+        if (UpcomingCount == 0) ConfirmingClear = false;
     }
 
     // ---- Collapsing (both sections start collapsed) ----

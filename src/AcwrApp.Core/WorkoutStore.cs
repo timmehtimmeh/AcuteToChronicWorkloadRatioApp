@@ -78,6 +78,23 @@ public sealed class WorkoutStore
 
     public Workout? Find(string id) => _workouts.FirstOrDefault(w => w.Id == id);
 
+    /// <summary>
+    /// Deletes planned rides from <paramref name="today"/> on that haven't happened yet (nothing recorded that day).
+    /// Past plans stay as history. Returns how many were removed.
+    /// </summary>
+    public int ClearUpcomingPlans(DateOnly today)
+    {
+        var doomed = UpcomingPlans(today).ToHashSet();
+        return _workouts.RemoveAll(doomed.Contains);
+    }
+
+    /// <summary>Planned rides from <paramref name="today"/> on with nothing recorded on their day yet.</summary>
+    public IEnumerable<Workout> UpcomingPlans(DateOnly today)
+    {
+        var doneDays = Live.Select(w => w.Date).ToHashSet();
+        return Planned.Where(p => p.Date >= today && !doneDays.Contains(p.Date));
+    }
+
     /// <summary>Adds new workouts and refreshes the measured fields of ones already here.</summary>
     public MergeResult Merge(IEnumerable<Workout> incoming)
     {

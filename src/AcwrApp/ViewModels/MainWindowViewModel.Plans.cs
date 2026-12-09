@@ -37,6 +37,22 @@ public sealed partial class MainWindowViewModel
             : $"Added {list.Count} planned days to the calendar.";
     }
 
+    internal int UpcomingPlanCount => _store.UpcomingPlans(_today()).Count();
+
+    /// <summary>Removes every planned ride and rest day from today on that hasn't been done yet.</summary>
+    internal int ClearUpcomingPlans()
+    {
+        int removed = _store.ClearUpcomingPlans(_today());
+        if (removed == 0) return 0;
+        SaveNow();
+        RefreshAllDays();
+        Recompute();
+        Select(_selectedDate);
+        RefreshReminderBar();
+        StatusText = removed == 1 ? "Removed 1 planned day." : $"Removed {removed} planned days.";
+        return removed;
+    }
+
     // ---- Projection ----
 
     /// <summary>Projected session-RPE ratio from tomorrow on, assuming the planned rides happen (chart: dashed).</summary>

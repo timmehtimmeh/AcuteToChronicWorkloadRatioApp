@@ -343,3 +343,27 @@ public class RestDayTests
         Assert.Contains(plan.Notes, n => n.Contains("Not every day")); // three days off drops the ratio below 0.8
     }
 }
+
+public class ClearPlansTests
+{
+    [Fact]
+    public void ClearsOnlyUpcomingPlansThatHaventHappened()
+    {
+        var today = new DateOnly(2026, 12, 8);
+        var store = new WorkoutStore(Path.GetTempFileName());
+        var past = RideCatalog.Rest.ToPlannedWorkout(today.AddDays(-2));
+        var doneToday = RideCatalog.Rides.First().ToPlannedWorkout(today);
+        var tomorrow = RideCatalog.Rides.First().ToPlannedWorkout(today.AddDays(1));
+        var rest = RideCatalog.Rest.ToPlannedWorkout(today.AddDays(2));
+        var recorded = new Workout { Source = WorkoutSource.Garmin, StartLocal = today.ToDateTime(new TimeOnly(7, 0)), DurationSeconds = 3600 };
+        foreach (var w in new[] { past, doneToday, tomorrow, rest, recorded }) store.Add(w);
+
+        Assert.Equal(2, store.UpcomingPlans(today).Count());
+        Assert.Equal(2, store.ClearUpcomingPlans(today));
+        Assert.Contains(past, store.All);
+        Assert.Contains(doneToday, store.All);
+        Assert.Contains(recorded, store.All);
+        Assert.DoesNotContain(tomorrow, store.All);
+        Assert.DoesNotContain(rest, store.All);
+    }
+}

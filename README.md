@@ -108,6 +108,7 @@ Thinking about a particular ride? Pick the day and enter an expected TSS, or an 
 - Planned rides appear in the calendar in *italics* with a thin outline and a "Plan:" prefix. Once a workout is recorded that day they get a ✓; days that pass with nothing recorded get a ✗.
 - **Planned rides never count towards your ratio.** Future days with planned rides show *projected* ratios as outlined pills (e.g. *RPE ≈1.08*). The chart draws the projection as dashed lines.
 - On a future day, **+ Plan a ride** adds a planned ride you can rename and set the duration, RPE and TSS for.
+- **Clear planned rides** (top of the *Plan ahead* tab) removes every planned ride and rest day from today on that hasn't happened yet, after you confirm. Past plans (with their ✓/✗) and recorded workouts stay. To remove a single planned ride, use **Remove** on it in the day panel.
 
 ## Reminders and notifications
 
