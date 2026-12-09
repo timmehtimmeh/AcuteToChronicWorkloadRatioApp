@@ -83,7 +83,7 @@ public sealed partial class MainWindowViewModel : ReactiveObject
         });
 
         // Notes are saved a moment after you stop typing; everything else saves almost immediately too.
-        _saveRequests.Throttle(TimeSpan.FromMilliseconds(400)).ObserveOn(RxApp.MainThreadScheduler).Subscribe(_ => SaveNow());
+        _saveRequests.Throttle(TimeSpan.FromMilliseconds(400)).ObserveOn(RxSchedulers.MainThreadScheduler).Subscribe(_ => SaveNow());
 
         TssEstimator.Apply(_store.All, _settings.Ftp);
         BuildCalendar();

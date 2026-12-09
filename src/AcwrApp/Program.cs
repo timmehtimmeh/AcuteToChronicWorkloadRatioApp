@@ -1,6 +1,6 @@
 using AcwrApp.Services;
 using Avalonia;
-using Avalonia.ReactiveUI;
+using ReactiveUI.Avalonia;
 using Velopack;
 
 namespace AcwrApp;
@@ -56,5 +56,6 @@ internal static class Program
             .UsePlatformDetect()
             .WithInterFont()
             .LogToTrace()
-            .UseReactiveUI();
+            // Default ReactiveUI set-up for Avalonia (UI-thread scheduler, activation, bindings); nothing extra.
+            .UseReactiveUI(_ => { });
 }
