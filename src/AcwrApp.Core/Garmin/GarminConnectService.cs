@@ -1,0 +1,142 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text.Json;
+
+namespace AcwrApp.Core.Garmin;
+
+/// <summary>An error from Garmin worded so it can be shown to the user as-is. Never contains the API key.</summary>
+public sealed class GarminException : Exception
+{
+    public GarminException(string message, Exception? inner = null) : base(message, inner) { }
+}
+
+/// <summary>
+/// Reads your own activities through Garmin's Personal API (read-only, your data only, no partner approval).
+/// The Personal API key is exchanged for a bearer token that lasts 24 hours; the token is kept in memory only and
+/// replaced automatically when it's close to expiring or Garmin rejects it. Same approach as SpinToRide.
+/// </summary>
+public sealed class GarminConnectService
+{
+    public const string KeyPageUrl = "https://connect.garmin.com/app/settings/personalApiToken";
+
+    private const string BaseUrl = "https://personal.connectapi.garmin.com";
+    private const string TokenPath = "/personalapitoken-service/personal-api/personal-api-key/token";
+
+    private readonly HttpClient _http;
+    private readonly SemaphoreSlim _tokenLock = new(1, 1);
+    private string? _key;
+    private string? _token;
+    private DateTimeOffset _tokenExpiry;
+
+    public GarminConnectService(HttpClient http) => _http = http;
+
+    public bool HasKey => _key != null;
+
+    /// <summary>Sets (or clears, with null) the Personal API key. Any cached token is discarded.</summary>
+    public void SetKey(string? key)
+    {
+        _key = string.IsNullOrWhiteSpace(key) ? null : key;
+        _token = null;
+        _tokenExpiry = default;
+    }
+
+    /// <summary>Exchanges the key for a token, proving the key works.</summary>
+    public async Task VerifyKeyAsync(CancellationToken ct) => await GetTokenAsync(forceNew: true, ct).ConfigureAwait(false);
+
+    /// <summary>A page of your activities, newest first. <paramref name="start"/> is an offset into that list.</summary>
+    public async Task<GarminActivityPage> GetActivitiesAsync(int start, int limit, CancellationToken ct)
+    {
+        var path = $"/activitylist-service/activities/search/activities?start={start}&limit={limit}";
+        var body = await GetBytesAsync(path, "application/json", ct).ConfigureAwait(false);
+        try
+        {
+            return GarminActivityParser.Parse(System.Text.Encoding.UTF8.GetString(body));
+        }
+        catch (JsonException ex)
+        {
+            throw new GarminException("Garmin's activity list wasn't in the expected format.", ex);
+        }
+    }
+
+    // ------------------------------------------------------------------
+
+    private async Task<string> GetTokenAsync(bool forceNew, CancellationToken ct)
+    {
+        await _tokenLock.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (_key == null) throw new GarminException("No Garmin API key is saved yet.");
+            if (!forceNew && _token != null && _tokenExpiry - DateTimeOffset.UtcNow > TimeSpan.FromMinutes(5))
+                return _token;
+
+            using var req = new HttpRequestMessage(HttpMethod.Post, BaseUrl + TokenPath);
+            req.Headers.TryAddWithoutValidation("Authorization", "ApiKey " + _key);
+            req.Headers.TryAddWithoutValidation("Accept", "*/*");
+
+            using var resp = await SendAsync(req, ct).ConfigureAwait(false);
+            if (!resp.IsSuccessStatusCode) throw ErrorFor(resp.StatusCode, tokenRequest: true);
+
+            // The body is the bearer token itself (a JWT), as plain text.
+            var token = (await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false)).Trim();
+            if (token.Length == 0) throw new GarminException("Garmin didn't return an access token.");
+
+            _token = token;
+            _tokenExpiry = GarminKey.TryGetJwtExpiry(token, out var exp) ? exp : DateTimeOffset.UtcNow.AddHours(23);
+            return token;
+        }
+        finally
+        {
+            _tokenLock.Release();
+        }
+    }
+
+    /// <summary>GET with the bearer token; if Garmin says the token is bad, gets a fresh one and tries once more.</summary>
+    private async Task<byte[]> GetBytesAsync(string pathAndQuery, string accept, CancellationToken ct)
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            var token = await GetTokenAsync(forceNew: attempt > 0, ct).ConfigureAwait(false);
+            using var req = new HttpRequestMessage(HttpMethod.Get, BaseUrl + pathAndQuery);
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            req.Headers.TryAddWithoutValidation("Accept", accept);
+
+            using var resp = await SendAsync(req, ct).ConfigureAwait(false);
+            if (resp.StatusCode == HttpStatusCode.Unauthorized && attempt == 0) continue;
+            if (!resp.IsSuccessStatusCode) throw ErrorFor(resp.StatusCode, tokenRequest: false);
+            return await resp.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct)
+    {
+        try
+        {
+            return await _http.SendAsync(req, ct).ConfigureAwait(false);
+        }
+        catch (HttpRequestException ex)
+        {
+            throw new GarminException("Couldn't reach Garmin Connect. Check your internet connection.", ex);
+        }
+        catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
+        {
+            throw new GarminException("Garmin Connect took too long to respond.", ex);
+        }
+    }
+
+    private static GarminException ErrorFor(HttpStatusCode status, bool tokenRequest)
+    {
+        int code = (int)status;
+        if (tokenRequest && status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+            return new GarminException("Garmin didn't accept that API key. It may have expired or been deleted. " +
+                                       "Create a new key on Garmin Connect and save it here.");
+        return status switch
+        {
+            HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden =>
+                new GarminException($"Garmin refused the request (HTTP {code}). Your API key may have expired."),
+            HttpStatusCode.TooManyRequests => new GarminException("Garmin is limiting requests. Wait a minute and try again."),
+            >= HttpStatusCode.InternalServerError =>
+                new GarminException($"Garmin Connect isn't responding properly (HTTP {code}). Try again later."),
+            _ => new GarminException($"Garmin returned an unexpected response (HTTP {code})."),
+        };
+    }
+}

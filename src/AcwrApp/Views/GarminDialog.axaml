@@ -1,0 +1,47 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:AcwrApp.ViewModels"
+        x:Class="AcwrApp.Views.GarminDialog"
+        x:DataType="vm:GarminDialogViewModel"
+        Title="Garmin Connect"
+        Width="580" SizeToContent="Height"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        Background="White">
+  <StackPanel Margin="20" Spacing="12">
+    <TextBlock Text="Connect to Garmin Connect" FontSize="18" FontWeight="SemiBold" />
+    <TextBlock TextWrapping="Wrap" FontSize="13">
+      The app reads your activities (including TSS) through Garmin's official Personal API: free, read-only, and only
+      your own data. It needs a Personal API key:
+    </TextBlock>
+    <StackPanel Spacing="3" Margin="8,0,0,0">
+      <TextBlock TextWrapping="Wrap" FontSize="13" Text="1. Sign in to connect.garmin.com in a browser (not the phone app)." />
+      <TextBlock TextWrapping="Wrap" FontSize="13" Text="2. Settings → Personal API Key → Create Key. Pick how long it lasts." />
+      <TextBlock TextWrapping="Wrap" FontSize="13" Text="3. Copy the key straight away. Garmin only shows it once." />
+      <TextBlock TextWrapping="Wrap" FontSize="13" Text="4. Paste it below and press Save key. The app checks it with Garmin first." />
+    </StackPanel>
+    <Button Content="Open Garmin's key page" Click="OnOpenKeyPage" />
+
+    <TextBox Text="{Binding KeyText}" PasswordChar="•" Watermark="Paste your Personal API key" />
+    <StackPanel Orientation="Horizontal" Spacing="8">
+      <Button Content="Save key" Classes="accent" Command="{Binding SaveKeyCommand}" />
+      <Button Content="Forget saved key" Command="{Binding ForgetKeyCommand}" IsEnabled="{Binding HasSavedKey}" />
+      <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Width="80" VerticalAlignment="Center" />
+    </StackPanel>
+    <TextBlock Text="{Binding Status}" TextWrapping="Wrap" FontSize="13" Foreground="#374151" />
+
+    <Separator />
+
+    <StackPanel Orientation="Horizontal" Spacing="8">
+      <TextBlock Text="First sync fetches the last" VerticalAlignment="Center" />
+      <NumericUpDown Value="{Binding FirstSyncDays}" Minimum="30" Maximum="1095" Increment="30" FormatString="0" Width="130" />
+      <TextBlock Text="days" VerticalAlignment="Center" />
+    </StackPanel>
+    <TextBlock Text="{Binding LastSyncText}" TextWrapping="Wrap" FontSize="12" Foreground="#6B7280" />
+    <Button Content="Fetch everything again on the next sync" Command="{Binding ResyncAllCommand}"
+            ToolTip.Tip="Useful after you change FTP on Garmin and want TSS refreshed on older rides. Your RPE and notes are kept." />
+
+    <Button Content="Close" HorizontalAlignment="Right" Click="OnClose" Margin="0,6,0,0" MinWidth="90"
+            HorizontalContentAlignment="Center" />
+  </StackPanel>
+</Window>

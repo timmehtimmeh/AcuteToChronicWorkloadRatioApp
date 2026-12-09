@@ -1,0 +1,126 @@
+using System.Text.Json.Serialization;
+
+namespace AcwrApp.Core;
+
+/// <summary>Where a workout came from.</summary>
+public enum WorkoutSource
+{
+    Manual,
+    Garmin,
+    FitFile,
+    Csv,
+}
+
+/// <summary>
+/// One training session. Fields that come from Garmin or a file are kept apart from what you type in
+/// (<see cref="Rpe"/>, <see cref="TssOverride"/>, <see cref="Notes"/>), so a re-sync never overwrites your entries.
+/// </summary>
+public sealed class Workout
+{
+    /// <summary>Our own ID, stable across syncs.</summary>
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+
+    public WorkoutSource Source { get; set; }
+
+    /// <summary>Garmin Connect's activity ID, when known. Used to match re-syncs and file imports.</summary>
+    public long? GarminActivityId { get; set; }
+
+    /// <summary>Start time on the wall clock where the workout happened (no time zone).</summary>
+    public DateTime StartLocal { get; set; }
+
+    public string Name { get; set; } = "";
+
+    /// <summary>Garmin activity type key, e.g. "track_cycling", "road_biking", "running", "strength_training".</summary>
+    public string TypeKey { get; set; } = "";
+
+    /// <summary>Session duration in seconds (Garmin's timer time). Used for session RPE.</summary>
+    public double DurationSeconds { get; set; }
+
+    public double? DistanceMeters { get; set; }
+    public double? AverageHr { get; set; }
+    public double? AveragePower { get; set; }
+    public double? NormalizedPower { get; set; }
+    public double? IntensityFactor { get; set; }
+
+    /// <summary>Training Stress Score from Garmin or the file. Garmin only computes it with a power meter and an FTP set.</summary>
+    public double? Tss { get; set; }
+
+    /// <summary>Garmin's own EPOC-based "training load" for the activity. Shown for reference only.</summary>
+    public double? GarminTrainingLoad { get; set; }
+
+    /// <summary>Perceived effort (1–10) recorded on the watch after the activity, when Garmin has it.</summary>
+    public int? GarminRpe { get; set; }
+
+    // ---- What you enter ----
+
+    /// <summary>Your perceived effort, 1–10. Takes precedence over <see cref="GarminRpe"/>.</summary>
+    public int? Rpe { get; set; }
+
+    /// <summary>A TSS you typed in, e.g. for a session without a power meter. Takes precedence over <see cref="Tss"/>.</summary>
+    public double? TssOverride { get; set; }
+
+    public string Notes { get; set; } = "";
+
+    /// <summary>Removed by you. Kept as a marker so a Garmin re-sync doesn't bring it back.</summary>
+    public bool IsDeleted { get; set; }
+
+    // ---- Derived ----
+
+    [JsonIgnore] public int? EffectiveRpe => Rpe ?? GarminRpe;
+    [JsonIgnore] public bool RpeFromWatch => Rpe is null && GarminRpe is not null;
+    [JsonIgnore] public double? EffectiveTss => TssOverride ?? Tss;
+    [JsonIgnore] public DateOnly Date => DateOnly.FromDateTime(StartLocal);
+    [JsonIgnore] public double DurationMinutes => DurationSeconds / 60.0;
+
+    /// <summary>Foster's session RPE: effort (1–10) × duration in minutes. Null when no effort has been entered.</summary>
+    [JsonIgnore] public double? SessionRpeLoad => EffectiveRpe is { } r ? r * DurationMinutes : null;
+
+    public double? Load(LoadMetric metric) => metric switch
+    {
+        LoadMetric.SessionRpe => SessionRpeLoad,
+        LoadMetric.Tss => EffectiveTss,
+        _ => null,
+    };
+
+    /// <summary>"track_cycling" → "Track cycling".</summary>
+    [JsonIgnore]
+    public string TypeLabel
+    {
+        get
+        {
+            if (TypeKey.Length == 0) return "Workout";
+            var s = TypeKey.Replace('_', ' ');
+            return char.ToUpperInvariant(s[0]) + s[1..];
+        }
+    }
+
+    /// <summary>Copies the fields that come from Garmin or a file, leaving everything you entered alone.</summary>
+    public void UpdateMeasuredFieldsFrom(Workout other)
+    {
+        if (other.GarminActivityId is not null) GarminActivityId = other.GarminActivityId;
+        StartLocal = other.StartLocal;
+        if (other.Name.Length > 0) Name = other.Name;
+        if (other.TypeKey.Length > 0) TypeKey = other.TypeKey;
+        if (other.DurationSeconds > 0) DurationSeconds = other.DurationSeconds;
+        DistanceMeters = other.DistanceMeters ?? DistanceMeters;
+        AverageHr = other.AverageHr ?? AverageHr;
+        AveragePower = other.AveragePower ?? AveragePower;
+        NormalizedPower = other.NormalizedPower ?? NormalizedPower;
+        IntensityFactor = other.IntensityFactor ?? IntensityFactor;
+        Tss = other.Tss ?? Tss;
+        GarminTrainingLoad = other.GarminTrainingLoad ?? GarminTrainingLoad;
+        GarminRpe = other.GarminRpe ?? GarminRpe;
+        // A Garmin sync is the most complete source, so it wins over a file import.
+        if (other.Source == WorkoutSource.Garmin) Source = WorkoutSource.Garmin;
+    }
+}
+
+/// <summary>What a day's load is measured in.</summary>
+public enum LoadMetric
+{
+    /// <summary>Session RPE: perceived effort × minutes.</summary>
+    SessionRpe,
+
+    /// <summary>Training Stress Score.</summary>
+    Tss,
+}

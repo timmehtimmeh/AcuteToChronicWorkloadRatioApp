@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>AcwrApp.Core</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Garmin's official FIT SDK (namespace Garmin.Fit.Sdk / Dynastream.Fit) for reading .fit files -->
+    <PackageReference Include="Garmin.FIT.Sdk" Version="21.223.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AcwrApp.Core.Tests" />
+  </ItemGroup>
+
+</Project>

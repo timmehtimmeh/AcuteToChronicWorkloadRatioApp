@@ -1,0 +1,482 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.Reactive;
+using System.Reactive.Linq;
+using System.Reactive.Subjects;
+using AcwrApp.Core;
+using AcwrApp.Core.Garmin;
+using AcwrApp.Core.Import;
+using AcwrApp.Services;
+using ReactiveUI;
+
+namespace AcwrApp.ViewModels;
+
+public sealed class MainWindowViewModel : ReactiveObject
+{
+    /// <summary>How many days the chart shows, ending at the last day of the month on screen.</summary>
+    public const int ChartDays = 120;
+
+    private readonly WorkoutStore _store;
+    private readonly AppSettings _settings;
+    private readonly GarminConnectService _garmin;
+    private readonly bool _saveEnabled;
+    private readonly Func<DateOnly> _today;
+    private readonly string? _settingsPath;
+    private readonly Subject<Unit> _saveRequests = new();
+
+    private DateOnly _displayMonth;
+    private DateOnly _selectedDate;
+    private string _statusText = "";
+    private bool _isBusy;
+    private bool _showRpeSeries = true;
+    private bool _showTssSeries = true;
+    private IReadOnlyList<AcwrDay> _rpeSeries = Array.Empty<AcwrDay>();
+    private IReadOnlyList<AcwrDay> _tssSeries = Array.Empty<AcwrDay>();
+    private Dictionary<DateOnly, AcwrDay> _rpeByDate = new();
+    private Dictionary<DateOnly, AcwrDay> _tssByDate = new();
+    private readonly List<DayCellViewModel> _cells = new();
+    private readonly List<WeekSummaryViewModel> _weeks = new();
+
+    public MainWindowViewModel(
+        WorkoutStore store,
+        AppSettings settings,
+        GarminConnectService garmin,
+        bool saveEnabled = true,
+        Func<DateOnly>? today = null,
+        string? settingsPath = null)
+    {
+        _store = store;
+        _settings = settings;
+        _garmin = garmin;
+        _saveEnabled = saveEnabled;
+        _today = today ?? (() => DateOnly.FromDateTime(DateTime.Now));
+        _settingsPath = settingsPath ?? (saveEnabled ? AppPaths.SettingsFile : null);
+
+        RpeSummary = new AcwrSummaryViewModel("Session RPE", Palette.RpeSeries);
+        TssSummary = new AcwrSummaryViewModel("TSS", Palette.TssSeries);
+
+        var today0 = _today();
+        _displayMonth = new DateOnly(today0.Year, today0.Month, 1);
+        _selectedDate = today0;
+
+        PreviousMonthCommand = ReactiveCommand.Create(() => ShowMonth(_displayMonth.AddMonths(-1)));
+        NextMonthCommand = ReactiveCommand.Create(() => ShowMonth(_displayMonth.AddMonths(1)));
+        TodayCommand = ReactiveCommand.Create(() => { var t = _today(); ShowMonth(new DateOnly(t.Year, t.Month, 1)); Select(t); });
+        AddWorkoutCommand = ReactiveCommand.Create(AddManualWorkout);
+        var canSync = this.WhenAnyValue(x => x.IsBusy, busy => !busy);
+        SyncGarminCommand = ReactiveCommand.CreateFromTask(SyncGarminAsync, canSync);
+        SelectDateCommand = ReactiveCommand.Create<DateOnly>(d =>
+        {
+            if (d.Year != _displayMonth.Year || d.Month != _displayMonth.Month) ShowMonth(new DateOnly(d.Year, d.Month, 1));
+            Select(d);
+        });
+
+        // Notes are saved a moment after you stop typing; everything else saves almost immediately too.
+        _saveRequests.Throttle(TimeSpan.FromMilliseconds(400)).ObserveOn(RxApp.MainThreadScheduler).Subscribe(_ => SaveNow());
+
+        BuildCalendar();
+        Recompute();
+        Select(_selectedDate);
+        if (_store.Live.Any() == false)
+            StatusText = "No workouts yet. Press Sync Garmin to pull them from Garmin Connect, or Import files… for FIT/CSV exports.";
+    }
+
+    // ---- Commands ----
+
+    public ReactiveCommand<Unit, Unit> PreviousMonthCommand { get; }
+    public ReactiveCommand<Unit, Unit> NextMonthCommand { get; }
+    public ReactiveCommand<Unit, Unit> TodayCommand { get; }
+    public ReactiveCommand<Unit, Unit> AddWorkoutCommand { get; }
+    public ReactiveCommand<Unit, Unit> SyncGarminCommand { get; }
+    public ReactiveCommand<DateOnly, Unit> SelectDateCommand { get; }
+
+    // ---- Calendar ----
+
+    /// <summary>6 rows of 7 days followed by that week's totals (48 items) for a uniform grid.</summary>
+    public ObservableCollection<object> CalendarItems { get; } = new();
+
+    public IReadOnlyList<string> WeekdayHeaders
+    {
+        get
+        {
+            var names = CultureInfo.CurrentCulture.DateTimeFormat.AbbreviatedDayNames;
+            var list = Enumerable.Range(0, 7).Select(i => names[((int)_settings.WeekStartsOn + i) % 7]).ToList();
+            list.Add("Week");
+            return list;
+        }
+    }
+
+    public string MonthTitle => _displayMonth.ToString("MMMM yyyy", CultureInfo.CurrentCulture);
+
+    public DateOnly DisplayMonth => _displayMonth;
+
+    private DateOnly GridStart
+    {
+        get
+        {
+            int back = ((int)_displayMonth.DayOfWeek - (int)_settings.WeekStartsOn + 7) % 7;
+            return _displayMonth.AddDays(-back);
+        }
+    }
+
+    private DateOnly GridEnd => GridStart.AddDays(41);
+
+    public void ShowMonth(DateOnly firstOfMonth)
+    {
+        _displayMonth = new DateOnly(firstOfMonth.Year, firstOfMonth.Month, 1);
+        this.RaisePropertyChanged(nameof(MonthTitle));
+        this.RaisePropertyChanged(nameof(DisplayMonth));
+        BuildCalendar();
+        Recompute();
+        if (_selectedDate < GridStart || _selectedDate > GridEnd) Select(_displayMonth);
+        else Select(_selectedDate);
+    }
+
+    private void BuildCalendar()
+    {
+        CalendarItems.Clear();
+        _cells.Clear();
+        _weeks.Clear();
+        var today = _today();
+        var start = GridStart;
+        for (int row = 0; row < 6; row++)
+        {
+            for (int col = 0; col < 7; col++)
+            {
+                var d = start.AddDays(row * 7 + col);
+                var cell = new DayCellViewModel(d, d.Month == _displayMonth.Month, d == today, c => Select(c.Date));
+                cell.SetWorkouts(_store.On(d).ToList());
+                _cells.Add(cell);
+                CalendarItems.Add(cell);
+            }
+            var week = new WeekSummaryViewModel(start.AddDays(row * 7));
+            week.Update(WorkoutsInWeek(week.WeekStart));
+            _weeks.Add(week);
+            CalendarItems.Add(week);
+        }
+    }
+
+    private List<Workout> WorkoutsInWeek(DateOnly start) =>
+        _store.Live.Where(w => w.Date >= start && w.Date < start.AddDays(7)).ToList();
+
+    private void RefreshDay(DateOnly date)
+    {
+        foreach (var c in _cells.Where(c => c.Date == date)) c.SetWorkouts(_store.On(date).ToList());
+        foreach (var w in _weeks.Where(w => date >= w.WeekStart && date < w.WeekStart.AddDays(7)))
+            w.Update(WorkoutsInWeek(w.WeekStart));
+    }
+
+    // ---- Selected day ----
+
+    public DateOnly SelectedDate => _selectedDate;
+
+    public string SelectedDateTitle => _selectedDate.ToString("dddd, MMMM d, yyyy", CultureInfo.CurrentCulture);
+
+    public ObservableCollection<WorkoutViewModel> SelectedWorkouts { get; } = new();
+
+    public bool HasNoSelectedWorkouts => SelectedWorkouts.Count == 0;
+
+    public AcwrSummaryViewModel RpeSummary { get; }
+    public AcwrSummaryViewModel TssSummary { get; }
+
+    public void Select(DateOnly date)
+    {
+        _selectedDate = date;
+        foreach (var c in _cells) c.IsSelected = c.Date == date;
+        this.RaisePropertyChanged(nameof(SelectedDate));
+        this.RaisePropertyChanged(nameof(SelectedDateTitle));
+
+        SelectedWorkouts.Clear();
+        foreach (var w in _store.On(date)) SelectedWorkouts.Add(new WorkoutViewModel(w, OnWorkoutChanged));
+        this.RaisePropertyChanged(nameof(HasNoSelectedWorkouts));
+        UpdateSummaries();
+    }
+
+    private void OnWorkoutChanged(WorkoutViewModel vm, bool affectsLoad)
+    {
+        if (vm.Model.IsDeleted)
+        {
+            SelectedWorkouts.Remove(vm);
+            this.RaisePropertyChanged(nameof(HasNoSelectedWorkouts));
+        }
+        RefreshDay(vm.Model.Date);
+        if (affectsLoad) Recompute();
+        _saveRequests.OnNext(Unit.Default);
+    }
+
+    private void AddManualWorkout()
+    {
+        var w = new Workout
+        {
+            Source = WorkoutSource.Manual,
+            StartLocal = _selectedDate.ToDateTime(new TimeOnly(12, 0)),
+            Name = "Workout",
+            TypeKey = "other",
+            DurationSeconds = 3600,
+        };
+        _store.Add(w);
+        RefreshDay(_selectedDate);
+        Select(_selectedDate);
+        Recompute();
+        SaveNow();
+    }
+
+    // ---- Ratio settings ----
+
+    public IReadOnlyList<string> MethodNames { get; } = new[] { "EWMA (weighted)", "Rolling averages" };
+
+    public int MethodIndex
+    {
+        get => _settings.Method == AcwrMethod.Ewma ? 0 : 1;
+        set
+        {
+            var m = value == 1 ? AcwrMethod.RollingAverage : AcwrMethod.Ewma;
+            if (m == _settings.Method) return;
+            _settings.Method = m;
+            this.RaisePropertyChanged();
+            this.RaisePropertyChanged(nameof(IsRolling));
+            SettingsChanged();
+        }
+    }
+
+    public bool IsRolling => _settings.Method == AcwrMethod.RollingAverage;
+
+    public decimal? AcuteDays
+    {
+        get => _settings.AcuteDays;
+        set
+        {
+            if (value is not { } v || (int)v == _settings.AcuteDays || v < 1) return;
+            _settings.AcuteDays = (int)v;
+            this.RaisePropertyChanged();
+            SettingsChanged();
+        }
+    }
+
+    public decimal? ChronicDays
+    {
+        get => _settings.ChronicDays;
+        set
+        {
+            if (value is not { } v || (int)v == _settings.ChronicDays || v < 2) return;
+            _settings.ChronicDays = (int)v;
+            this.RaisePropertyChanged();
+            SettingsChanged();
+        }
+    }
+
+    public bool Uncoupled
+    {
+        get => _settings.Uncoupled;
+        set
+        {
+            if (value == _settings.Uncoupled) return;
+            _settings.Uncoupled = value;
+            this.RaisePropertyChanged();
+            SettingsChanged();
+        }
+    }
+
+    private void SettingsChanged()
+    {
+        if (_settingsPath != null) _settings.Save(_settingsPath);
+        Recompute();
+    }
+
+    // ---- Ratios and chart ----
+
+    public IReadOnlyList<AcwrDay> RpeSeries { get => _rpeSeries; private set => this.RaiseAndSetIfChanged(ref _rpeSeries, value); }
+    public IReadOnlyList<AcwrDay> TssSeries { get => _tssSeries; private set => this.RaiseAndSetIfChanged(ref _tssSeries, value); }
+
+    public DateOnly ChartTo => _displayMonth.AddMonths(1).AddDays(-1);
+    public DateOnly ChartFrom => ChartTo.AddDays(-(ChartDays - 1));
+    public DateOnly Today => _today();
+
+    public bool ShowRpeSeries { get => _showRpeSeries; set => this.RaiseAndSetIfChanged(ref _showRpeSeries, value); }
+    public bool ShowTssSeries { get => _showTssSeries; set => this.RaiseAndSetIfChanged(ref _showTssSeries, value); }
+
+    public string MethodDescription => _settings.Method == AcwrMethod.Ewma
+        ? $"EWMA, {_settings.AcuteDays}-day acute vs {_settings.ChronicDays}-day chronic"
+        : $"Rolling {_settings.AcuteDays}-day ÷ {_settings.ChronicDays}-day average{(_settings.Uncoupled ? " (uncoupled)" : "")}";
+
+    public void Recompute()
+    {
+        var opt = _settings.ToOptions();
+        var through = _today();
+        var live = _store.Live.ToList();
+        RpeSeries = AcwrCalculator.Compute(live, LoadMetric.SessionRpe, opt, through);
+        TssSeries = AcwrCalculator.Compute(live, LoadMetric.Tss, opt, through);
+        _rpeByDate = RpeSeries.ToDictionary(d => d.Date);
+        _tssByDate = TssSeries.ToDictionary(d => d.Date);
+
+        // Future days would only show the ratio decaying towards zero, so they're left blank.
+        var today = _today();
+        foreach (var c in _cells)
+        {
+            if (c.Date > today) c.SetRatios(null, null);
+            else c.SetRatios(_rpeByDate.GetValueOrDefault(c.Date), _tssByDate.GetValueOrDefault(c.Date));
+        }
+
+        this.RaisePropertyChanged(nameof(ChartFrom));
+        this.RaisePropertyChanged(nameof(ChartTo));
+        this.RaisePropertyChanged(nameof(MethodDescription));
+        UpdateSummaries();
+    }
+
+    private void UpdateSummaries()
+    {
+        var opt = _settings.ToOptions();
+        var live = _store.Live.ToList();
+        RpeSummary.Update(_rpeByDate.GetValueOrDefault(_selectedDate), opt,
+            AcwrCalculator.MissingInWindow(live, LoadMetric.SessionRpe, _selectedDate, opt.ChronicDays), "RPE");
+        TssSummary.Update(_tssByDate.GetValueOrDefault(_selectedDate), opt,
+            AcwrCalculator.MissingInWindow(live, LoadMetric.Tss, _selectedDate, opt.ChronicDays), "TSS");
+    }
+
+    // ---- Status ----
+
+    public string StatusText { get => _statusText; set => this.RaiseAndSetIfChanged(ref _statusText, value); }
+    public bool IsBusy { get => _isBusy; private set => this.RaiseAndSetIfChanged(ref _isBusy, value); }
+
+    // ---- Garmin ----
+
+    public bool HasGarminKey => _garmin.HasKey;
+
+    public GarminDialogViewModel CreateGarminDialogViewModel() => new(_garmin, _settings, () =>
+    {
+        this.RaisePropertyChanged(nameof(HasGarminKey));
+        if (_settingsPath != null) _settings.Save(_settingsPath);
+    });
+
+    public async Task SyncGarminAsync()
+    {
+        if (!_garmin.HasKey)
+        {
+            StatusText = "Add your Garmin Personal API key first (Garmin settings…).";
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var since = GarminSync.SyncStart(_settings, DateTime.Now);
+            var progress = new Progress<string>(s => StatusText = s);
+            var fetched = await GarminSync.FetchSinceAsync(_garmin.GetActivitiesAsync, since, progress, CancellationToken.None);
+
+            var merge = _store.Merge(fetched);
+            if (GarminSync.Newest(fetched) is { } newest &&
+                (_settings.LastSyncedActivityStart is null || newest > _settings.LastSyncedActivityStart))
+                _settings.LastSyncedActivityStart = newest;
+            if (_settingsPath != null) _settings.Save(_settingsPath);
+
+            SaveNow();
+            BuildCalendar();
+            Recompute();
+            Select(_selectedDate);
+
+            int noTss = fetched.Count(w => w.Tss is null);
+            StatusText = $"Garmin sync done (since {since:d}): {merge.Added} new, {merge.Updated} updated" +
+                         (merge.SkippedDeleted > 0 ? $", {merge.SkippedDeleted} you'd removed left out" : "") +
+                         (noTss > 0 ? $". {noTss} without TSS: type one in, or rely on RPE for those." : ".");
+        }
+        catch (GarminException ex)
+        {
+            StatusText = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            StatusText = "Garmin sync failed: " + ex.Message;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    // ---- File import ----
+
+    public async Task ImportFilesAsync(IReadOnlyList<string> paths)
+    {
+        if (paths.Count == 0) return;
+        IsBusy = true;
+        try
+        {
+            StatusText = paths.Count == 1 ? "Reading file…" : $"Reading {paths.Count} files…";
+            var (workouts, problems) = await Task.Run(() => ReadFiles(paths));
+
+            var merge = _store.Merge(workouts);
+            SaveNow();
+
+            // Jump to the newest imported workout if it isn't on screen.
+            if (workouts.Count > 0)
+            {
+                var newest = workouts.Max(w => w.Date);
+                if (newest < GridStart || newest > GridEnd) _displayMonth = new DateOnly(newest.Year, newest.Month, 1);
+                this.RaisePropertyChanged(nameof(MonthTitle));
+                this.RaisePropertyChanged(nameof(DisplayMonth));
+                BuildCalendar();
+                Recompute();
+                Select(newest);
+            }
+
+            var msg = $"Imported {workouts.Count} workout{(workouts.Count == 1 ? "" : "s")}: {merge.Added} new, {merge.Updated} matched existing ones";
+            if (merge.SkippedDeleted > 0) msg += $", {merge.SkippedDeleted} you'd removed left out";
+            if (problems.Count > 0) msg += ". Problems: " + string.Join("; ", problems.Take(3)) + (problems.Count > 3 ? "…" : "");
+            StatusText = msg + ".";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private static (List<Workout> Workouts, List<string> Problems) ReadFiles(IReadOnlyList<string> paths)
+    {
+        var all = new List<Workout>();
+        var problems = new List<string>();
+        foreach (var p in paths)
+        {
+            var name = Path.GetFileName(p);
+            try
+            {
+                switch (Path.GetExtension(p).ToLowerInvariant())
+                {
+                    case ".fit":
+                    case ".zip":
+                        var fit = FitImporter.ReadFile(p);
+                        if (fit.Count == 0) problems.Add($"{name}: no activity summary found");
+                        all.AddRange(fit);
+                        break;
+                    case ".csv":
+                        var csv = CsvImporter.ReadFile(p);
+                        if (csv.SkippedRows > 0) problems.Add($"{name}: {csv.SkippedRows} rows without a readable date");
+                        all.AddRange(csv.Workouts);
+                        break;
+                    default:
+                        problems.Add($"{name}: not a .fit, .zip or .csv file");
+                        break;
+                }
+            }
+            catch (Exception ex)
+            {
+                problems.Add($"{name}: {ex.Message}");
+            }
+        }
+        return (all, problems);
+    }
+
+    // ---- Saving ----
+
+    public void SaveNow()
+    {
+        if (!_saveEnabled) return;
+        try
+        {
+            _store.Save();
+        }
+        catch (Exception ex)
+        {
+            StatusText = "Couldn't save your workouts: " + ex.Message;
+        }
+    }
+}
