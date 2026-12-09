@@ -194,7 +194,7 @@ The **Power** tab in the right-hand panel shows your power curve: the best avera
 | Option | Choices |
 |---|---|
 | Which rides | Last 30 days, last 90 days, **last 365 days**, this year, a year you choose (type it in), last 50 rides, last 200 rides, all rides |
-| Activities | **Rides only**, or every activity with GPS (runs, hikes…) |
+| Activities | **Rides only**, or every activity with GPS (runs, hikes…); **Include virtual rides** (off to start with) adds Zwift, MyWhoosh and other virtual rides, whose tracks are of the game's map |
 | Map area | **Where I ride most** (the busiest area, ignoring one-off trips more than 40 km away), fit every ride, the same area you're looking at in the ride map, or **as shown in the preview** (picked for you when you pan or zoom it) |
 | Background | **Dark map**, light map, street map, plain black, or transparent (for putting over something else) |
 | Heat colours | **Fire**, Ice, Sunset, Neon green, Viridis, White, Ink (dark lines for light maps) |
@@ -208,6 +208,7 @@ The preview draws as soon as the window opens and redraws whenever you change an
 Notes:
 
 - **Tracks** come from FIT files you import, or from Garmin: after a sync the app fetches the file of each new activity with GPS, keeps a simplified track (points every few metres where the road bends) and discards the file. Activities synced before this feature are counted in the heatmap window with a **Download tracks** button. Opening a ride's map fetches that ride's track straight away if it's missing.
+- **A past year:** with **Select a year…**, **Download *year* from Garmin** fetches every activity from that year (and then their GPS tracks, in the background); the preview fills in as they arrive.
 - **Older rides:** a heatmap of *all* rides only includes what's been synced. To go back further, raise **First sync fetches the last … days** in Settings (up to 7300 days, 20 years), press **Fetch everything again on the next sync**, then sync. The tracks for those older activities download in the background afterwards; a few thousand activities take a while, and you can keep using the app.
 - **Maps** are © OpenStreetMap contributors and every map and export says so; keep that credit if you share a heatmap. Tiles are downloaded from openstreetmap.org (identifying the app, as its [tile usage policy](https://operations.osmfoundation.org/policies/tiles/) asks), at most two at a time, and kept for 30 days so each is fetched once. The dark and light styles are made from the same tiles on your computer, so there are no other map services or API keys. Plain black and transparent backgrounds need no download at all.
 

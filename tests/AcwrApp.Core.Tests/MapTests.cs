@@ -209,3 +209,52 @@ public class HeatmapSelectionTests
         Assert.True(Math.Abs(h - 1080) < 0.5 || Math.Abs(w - 1920) < 0.5);
     }
 }
+
+public class YearDownloadAndVirtualTests
+{
+    private static readonly DateOnly Today = new(2026, 12, 9);
+
+    [Fact]
+    public async Task FetchesOneYearAndStopsOncePastIt()
+    {
+        // An activity every 3 days from today back to the start of 2023, newest first, 50 per page.
+        var all = Enumerable.Range(0, 520).Select(i => new Workout
+        {
+            Source = WorkoutSource.Garmin, GarminActivityId = i + 1, TypeKey = "road_biking",
+            StartLocal = new DateTime(2026, 12, 9, 8, 0, 0).AddDays(-3 * i),
+        }).Where(w => w.StartLocal.Year >= 2023).ToList();
+        var pagesAsked = new List<int>();
+        Task<Core.Garmin.GarminActivityPage> Page(int start, int limit, CancellationToken _)
+        {
+            pagesAsked.Add(start / limit);
+            var items = all.Skip(start).Take(limit).ToList();
+            return Task.FromResult(new Core.Garmin.GarminActivityPage(items, items.Count));
+        }
+
+        var got = await Core.Garmin.GarminSync.FetchBetweenAsync(Page, new DateTime(2025, 1, 1), new DateTime(2025, 12, 31, 23, 59, 59), null, CancellationToken.None);
+        Assert.Equal(all.Count(w => w.StartLocal.Year == 2025), got.Count);
+        Assert.All(got, w => Assert.Equal(2025, w.StartLocal.Year));
+        // Stopped soon after reaching 2024, instead of paging back to 2023.
+        int lastPageWith2025 = all.FindLastIndex(w => w.StartLocal.Year == 2025) / 50;
+        Assert.True(pagesAsked.Max() <= lastPageWith2025 + 1, $"asked up to page {pagesAsked.Max()}");
+    }
+
+    [Fact]
+    public void VirtualRidesCanBeLeftOut()
+    {
+        Workout Ride(string type, string name) => new()
+        {
+            Source = WorkoutSource.Garmin, TypeKey = type, Name = name, HasTrack = true,
+            StartLocal = Today.AddDays(-1).ToDateTime(new TimeOnly(8, 0)),
+        };
+        var road = Ride("road_biking", "San Diego Road Cycling");
+        var zwift = Ride("virtual_ride", "Watopia");
+        var mywhoosh = Ride("cycling", "Al Ain Virtual Cycling");
+        Assert.False(road.IsVirtual);
+        Assert.True(zwift.IsVirtual);
+        Assert.True(mywhoosh.IsVirtual);
+        var all = new[] { road, zwift, mywhoosh };
+        Assert.Equal(new[] { road }, HeatmapSelection.Pick(all, HeatmapRange.All, true, Today, includeVirtual: false));
+        Assert.Equal(3, HeatmapSelection.Pick(all, HeatmapRange.All, true, Today, includeVirtual: true).Count);
+    }
+}

@@ -72,6 +72,15 @@ public sealed class Workout
     /// <summary>A track just read from a file, waiting to be saved by <see cref="TrackStore.SavePending"/>.</summary>
     [JsonIgnore] public List<GeoPoint>? PendingTrack { get; set; }
 
+    /// <summary>
+    /// A ride in a virtual world (Zwift, MyWhoosh, Rouvy…): Garmin types these "virtual_ride". Their GPS tracks are of
+    /// the game's map, often placed somewhere you've never been.
+    /// </summary>
+    [JsonIgnore]
+    public bool IsVirtual => TypeKey.Contains("virtual", StringComparison.OrdinalIgnoreCase)
+                             || Name.Contains("Virtual Cycling", StringComparison.OrdinalIgnoreCase)
+                             || Name.Contains("Zwift", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>A bike ride of any kind (road, track, gravel, mountain, indoor, virtual…).</summary>
     [JsonIgnore]
     public bool IsRide

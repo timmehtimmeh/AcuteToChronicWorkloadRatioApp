@@ -18,11 +18,12 @@ public static class HeatmapSelection
 {
     /// <summary>The workouts in range that have a GPS track, newest first.</summary>
     /// <param name="year">For <see cref="HeatmapRange.Year"/>: the calendar year to show.</param>
+    /// <param name="includeVirtual">Include virtual rides (Zwift and the like), whose tracks are of the game's map.</param>
     public static List<Workout> Pick(IEnumerable<Workout> workouts, HeatmapRange range, bool ridesOnly, DateOnly today,
-        int? year = null)
+        int? year = null, bool includeVirtual = true)
     {
         var withTracks = workouts
-            .Where(w => !w.IsDeleted && !w.IsPlanned && w.HasTrack && (!ridesOnly || w.IsRide))
+            .Where(w => !w.IsDeleted && !w.IsPlanned && w.HasTrack && (!ridesOnly || w.IsRide) && (includeVirtual || !w.IsVirtual))
             .OrderByDescending(w => w.StartLocal)
             .ToList();
         return range switch

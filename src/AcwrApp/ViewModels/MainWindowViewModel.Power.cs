@@ -56,10 +56,14 @@ public sealed partial class MainWindowViewModel
         if (rides.Count == 0) return;
 
         Power.IsFetching = true;
+        // Progress messages arrive asynchronously: once the download has finished, a late one mustn't bring the
+        // "Downloading…" text back.
+        bool reporting = true;
         try
         {
             var progress = new Progress<(int Done, int Total)>(p =>
             {
+                if (!reporting) return;
                 Power.FetchStatus = $"Downloading ride details from Garmin: {p.Done} of {p.Total}…";
                 DetailsStatus = Power.FetchStatus;
             });
@@ -77,6 +81,7 @@ public sealed partial class MainWindowViewModel
         }
         finally
         {
+            reporting = false;
             Power.IsFetching = false;
             Power.FetchStatus = "";
             DetailsStatus = "";

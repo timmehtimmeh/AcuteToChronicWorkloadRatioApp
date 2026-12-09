@@ -41,6 +41,9 @@ public sealed class HeatmapViewModel : ReactiveObject
         _year = host.TodayDate.Year - 1;
         var canDownload = this.WhenAnyValue(x => x.IsBusy, x => x.IsDownloading, (busy, dl) => !busy && !dl);
         DownloadCommand = ReactiveCommand.CreateFromTask(() => _host.FetchDetailsAsync(), canDownload);
+        var canDownloadYear = this.WhenAnyValue(x => x.IsBusy, x => x.IsDownloading, x => x.IsDownloadingYear,
+            (busy, dl, year) => !busy && !dl && !year);
+        DownloadYearCommand = ReactiveCommand.CreateFromTask(DownloadYearAsync, canDownloadYear);
         _isDownloading = _host.Power.IsFetching;
         _host.PropertyChanged += OnHostChanged;
         _host.Power.PropertyChanged += OnPowerChanged;
@@ -95,11 +98,60 @@ public sealed class HeatmapViewModel : ReactiveObject
         set
         {
             if (value is not { } v || v < 1980 || v > _host.TodayDate.Year) return;
-            if (Set(ref _year, (int)v)) RefreshCounts();
+            if (!Set(ref _year, (int)v)) return;
+            RefreshCounts();
+            YearStatus = "";
+            this.RaisePropertyChanged(nameof(DownloadYearText));
         }
     }
 
     public int MaxYear => _host.TodayDate.Year;
+
+    // ---- Downloading a year from Garmin ----
+
+    private bool _isDownloadingYear;
+    private string _yearStatus = "";
+
+    public ReactiveCommand<Unit, Unit> DownloadYearCommand { get; }
+    public bool CanDownloadYears => _host.HasGarminKeyForDownloads;
+    public string DownloadYearText => $"Download {_year} from Garmin";
+    public bool IsDownloadingYear { get => _isDownloadingYear; private set => this.RaiseAndSetIfChanged(ref _isDownloadingYear, value); }
+
+    /// <summary>What the last year download found, or empty.</summary>
+    public string YearStatus
+    {
+        get => _yearStatus;
+        private set
+        {
+            this.RaiseAndSetIfChanged(ref _yearStatus, value);
+            this.RaisePropertyChanged(nameof(HasYearStatus));
+        }
+    }
+
+    public bool HasYearStatus => YearStatus.Length > 0;
+
+    private async Task DownloadYearAsync()
+    {
+        int year = _year;
+        IsDownloadingYear = true;
+        YearStatus = $"Asking Garmin for your activities from {year}…";
+        try
+        {
+            var result = await _host.DownloadYearAsync(year);
+            YearStatus = result switch
+            {
+                null => _host.StatusText,
+                { Found: 0 } => $"Garmin has no activities from {year} for you.",
+                var (found, added) => $"Found {found} activities from {year} ({added} new). Their GPS tracks are downloading; the preview fills in as they arrive.",
+            };
+            RefreshCounts();
+            SchedulePreview(TimeSpan.Zero);
+        }
+        finally
+        {
+            IsDownloadingYear = false;
+        }
+    }
     public bool IsYearRange => Ranges[_rangeIndex] == HeatmapRange.Year;
     public IReadOnlyList<string> ActivityOptions { get; } = new[] { "Rides only", "All activities with GPS" };
     public IReadOnlyList<string> AreaOptions { get; } = new[] { "Where I ride most", "Fit every ride", "Same area as the ride map", "As shown in the preview" };
@@ -141,6 +193,11 @@ public sealed class HeatmapViewModel : ReactiveObject
         }
     }
     public int ActivityIndex { get => _activityIndex; set { if (Set(ref _activityIndex, value)) RefreshCounts(); } }
+
+    private bool _includeVirtual;
+
+    /// <summary>Include virtual rides (Zwift, MyWhoosh…). Off to start with: their tracks are of the game's map.</summary>
+    public bool IncludeVirtual { get => _includeVirtual; set { if (Set(ref _includeVirtual, value)) RefreshCounts(); } }
     public int AreaIndex { get => _areaIndex; set { if (Set(ref _areaIndex, value)) this.RaisePropertyChanged(nameof(AreaNote)); } }
     public int StyleIndex { get => _styleIndex; set => Set(ref _styleIndex, value); }
     public int ColorIndex { get => _colorIndex; set => Set(ref _colorIndex, value); }
@@ -224,7 +281,7 @@ public sealed class HeatmapViewModel : ReactiveObject
     }
 
     private List<Workout> Pick(HeatmapRange range) =>
-        HeatmapSelection.Pick(_host.LiveWorkouts, range, ridesOnly: _activityIndex == 0, _host.TodayDate, _year);
+        HeatmapSelection.Pick(_host.LiveWorkouts, range, ridesOnly: _activityIndex == 0, _host.TodayDate, _year, _includeVirtual);
 
     // ---- Preview ----
 

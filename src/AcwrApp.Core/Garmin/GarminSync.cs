@@ -38,6 +38,36 @@ public static class GarminSync
         return fetched;
     }
 
+    /// <summary>A longer stop for fetching an older period, which can mean paging past years of newer activities.</summary>
+    public const int MaxPagesForRange = 400;
+
+    /// <summary>
+    /// Fetches the activities that started between <paramref name="from"/> and <paramref name="to"/> (inclusive),
+    /// paging newest first past anything newer and stopping once past <paramref name="from"/>.
+    /// </summary>
+    public static async Task<List<Workout>> FetchBetweenAsync(
+        Func<int, int, CancellationToken, Task<GarminActivityPage>> fetchPage,
+        DateTime from, DateTime to,
+        IProgress<string>? progress,
+        CancellationToken ct)
+    {
+        var fetched = new List<Workout>();
+        int seen = 0;
+        for (int page = 0; page < MaxPagesForRange; page++)
+        {
+            ct.ThrowIfCancellationRequested();
+            progress?.Report(fetched.Count > 0 ? $"Found {fetched.Count} activities from that period so far…"
+                : seen > 0 ? $"Looking back through your activities ({seen:#,0} checked)…"
+                : "Asking Garmin for your activities…");
+            var result = await fetchPage(page * PageSize, PageSize, ct).ConfigureAwait(false);
+            seen += result.Items.Count;
+            fetched.AddRange(result.Items.Where(w => w.StartLocal >= from && w.StartLocal <= to));
+            bool pastStart = result.Items.Count > 0 && result.Items.Min(w => w.StartLocal) < from;
+            if (result.RawCount < PageSize || pastStart) break;
+        }
+        return fetched;
+    }
+
     /// <summary>Fetches and merges in one go (handy for tests and scripts).</summary>
     public static async Task<GarminSyncResult> SyncAsync(
         Func<int, int, CancellationToken, Task<GarminActivityPage>> fetchPage,

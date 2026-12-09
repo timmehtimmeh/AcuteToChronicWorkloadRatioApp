@@ -29,12 +29,20 @@
             <StackPanel Spacing="3">
               <TextBlock Text="Which rides" FontWeight="SemiBold" />
               <ComboBox ItemsSource="{Binding RangeOptions}" SelectedIndex="{Binding RangeIndex}" HorizontalAlignment="Stretch" />
-              <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsYearRange}">
-                <TextBlock Text="Year" VerticalAlignment="Center" />
-                <NumericUpDown Value="{Binding Year}" Minimum="1980" Maximum="{Binding MaxYear}" Increment="1" FormatString="0"
-                               Width="130" ToolTip.Tip="Type a year, or use the arrows" />
+              <StackPanel Spacing="4" IsVisible="{Binding IsYearRange}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Text="Year" VerticalAlignment="Center" />
+                  <NumericUpDown Value="{Binding Year}" Minimum="1980" Maximum="{Binding MaxYear}" Increment="1" FormatString="0"
+                                 Width="130" ToolTip.Tip="Type a year, or use the arrows" />
+                </StackPanel>
+                <Button Content="{Binding DownloadYearText}" Command="{Binding DownloadYearCommand}" IsVisible="{Binding CanDownloadYears}"
+                        ToolTip.Tip="Fetch every activity from that year from Garmin, then their GPS tracks (already-synced ones are just refreshed)" />
+                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsDownloadingYear}" />
+                <TextBlock Text="{Binding YearStatus}" IsVisible="{Binding HasYearStatus}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
               </StackPanel>
               <ComboBox ItemsSource="{Binding ActivityOptions}" SelectedIndex="{Binding ActivityIndex}" HorizontalAlignment="Stretch" />
+              <CheckBox Content="Include virtual rides (Zwift, MyWhoosh…)" IsChecked="{Binding IncludeVirtual}"
+                        ToolTip.Tip="Virtual rides have GPS tracks of the game's map, often somewhere you've never been" />
               <TextBlock Text="{Binding CountText}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
             </StackPanel>
 
