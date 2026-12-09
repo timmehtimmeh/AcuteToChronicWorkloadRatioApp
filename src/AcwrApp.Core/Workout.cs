@@ -66,9 +66,22 @@ public sealed class Workout
 
     // ---- Derived ----
 
+    /// <summary>
+    /// TSS worked out from power and your FTP when Garmin/the file had none (or 0). Not saved: it's recalculated
+    /// whenever the workouts load or your FTP changes. See <see cref="TssEstimator"/>.
+    /// </summary>
+    [JsonIgnore] public double? EstimatedTss { get; set; }
+
+    /// <summary>How <see cref="EstimatedTss"/> was worked out, e.g. "NP 240 W at FTP 250 W".</summary>
+    [JsonIgnore] public string EstimatedTssBasis { get; set; } = "";
+
     [JsonIgnore] public int? EffectiveRpe => Rpe ?? GarminRpe;
     [JsonIgnore] public bool RpeFromWatch => Rpe is null && GarminRpe is not null;
-    [JsonIgnore] public double? EffectiveTss => TssOverride ?? Tss;
+
+    /// <summary>Your override, else the imported TSS, else the estimate from power and FTP.</summary>
+    [JsonIgnore] public double? EffectiveTss => TssOverride ?? Tss ?? EstimatedTss;
+
+    [JsonIgnore] public bool TssIsEstimated => TssOverride is null && Tss is null && EstimatedTss is not null;
     [JsonIgnore] public DateOnly Date => DateOnly.FromDateTime(StartLocal);
     [JsonIgnore] public double DurationMinutes => DurationSeconds / 60.0;
 

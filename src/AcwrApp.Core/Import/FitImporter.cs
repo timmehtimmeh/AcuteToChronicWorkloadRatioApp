@@ -76,6 +76,20 @@ public static partial class FitImporter
                 : DateTime.SpecifyKind(DateTime.SpecifyKind(startUtc.Value, DateTimeKind.Utc).ToLocalTime(), DateTimeKind.Unspecified);
 
             var typeKey = TypeKey(s.GetSport()?.ToString(), s.GetSubSport()?.ToString());
+
+            // Some head units don't write NP into the session; work it out from the power records instead.
+            double? np = Positive(s.GetNormalizedPower());
+            double? avgPower = Positive(s.GetAvgPower());
+            if (np is null || avgPower is null)
+            {
+                var samples = PowerSamples(msgs, startUtc.Value, s.GetTotalElapsedTime() ?? s.GetTotalTimerTime() ?? 0);
+                if (samples.Count > 0)
+                {
+                    np ??= TssEstimator.NormalizedPower(samples);
+                    avgPower ??= Positive(samples.Average(x => x.Watts));
+                }
+            }
+
             result.Add(new Workout
             {
                 Source = WorkoutSource.FitFile,
@@ -87,14 +101,28 @@ public static partial class FitImporter
                 DurationSeconds = s.GetTotalTimerTime() ?? s.GetTotalElapsedTime() ?? 0,
                 DistanceMeters = Positive(s.GetTotalDistance()),
                 AverageHr = Positive(s.GetAvgHeartRate()),
-                AveragePower = Positive(s.GetAvgPower()),
-                NormalizedPower = Positive(s.GetNormalizedPower()),
+                AveragePower = avgPower,
+                NormalizedPower = np,
                 IntensityFactor = Positive(s.GetIntensityFactor()),
                 Tss = Positive(s.GetTrainingStressScore()),
                 GarminRpe = GarminActivityParser.ToRpe(s.GetWorkoutRpe()),
             });
         }
         return result;
+    }
+
+    /// <summary>Power from the record messages that fall inside a session.</summary>
+    private static List<(DateTime Time, double Watts)> PowerSamples(FitMessages msgs, DateTime startUtc, double elapsedSeconds)
+    {
+        var end = elapsedSeconds > 0 ? startUtc.AddSeconds(elapsedSeconds + 1) : DateTime.MaxValue;
+        var list = new List<(DateTime, double)>();
+        foreach (var r in msgs.RecordMesgs)
+        {
+            if (r.GetPower() is not { } p || r.GetTimestamp()?.GetDateTime() is not { } t) continue;
+            if (t < startUtc || t > end) continue;
+            list.Add((t, p));
+        }
+        return list;
     }
 
     /// <summary>The difference between local and UTC time, from the activity message's local timestamp.</summary>

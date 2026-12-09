@@ -160,13 +160,59 @@
               <TextBlock Text="{Binding Label}" FontWeight="SemiBold" />
             </StackPanel>
             <TextBlock Text="{Binding Zone}" FontSize="12" />
-            <TextBlock Text="{Binding AcuteChronic}" FontSize="11.5" Classes="muted" />
           </StackPanel>
-          <TextBlock Grid.Column="1" Text="{Binding Ratio}" FontSize="30" FontWeight="Bold"
+          <TextBlock Grid.Column="1" Text="{Binding Ratio}" FontSize="26" FontWeight="Bold"
                      Foreground="{Binding RatioBrush}" VerticalAlignment="Center" Margin="10,0,0,0" />
           <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding Note}" IsVisible="{Binding HasNote}"
                      FontSize="11.5" Foreground="#B45309" TextWrapping="Wrap" Margin="0,4,0,0" />
         </Grid>
+      </Border>
+    </DataTemplate>
+
+    <!-- EWMA and rolling-average numbers for the selected day -->
+    <DataTemplate DataType="vm:LoadNumbersViewModel">
+      <Border Background="#F8F9FB" CornerRadius="6" Padding="10,8">
+        <StackPanel Spacing="3">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+            <TextBlock Grid.Column="1" Text="load per day" Classes="muted" FontSize="11.5" VerticalAlignment="Center" />
+          </Grid>
+          <Grid ColumnDefinitions="110,*,*,*">
+            <TextBlock Grid.Column="1" Text="Acute" Classes="muted" FontSize="11.5" HorizontalAlignment="Right" />
+            <TextBlock Grid.Column="2" Text="Chronic" Classes="muted" FontSize="11.5" HorizontalAlignment="Right" />
+            <TextBlock Grid.Column="3" Text="Ratio" Classes="muted" FontSize="11.5" HorizontalAlignment="Right" />
+          </Grid>
+          <ItemsControl ItemsSource="{Binding Sections}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:LoadMethodSection">
+                <StackPanel Margin="0,2,0,2">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" />
+                    <Border IsVisible="{Binding IsActive}" Background="{StaticResource AccentBrush}" CornerRadius="3"
+                            Padding="5,0" VerticalAlignment="Center"
+                            ToolTip.Tip="The method the calendar and chart are using">
+                      <TextBlock Text="in use" FontSize="10" Foreground="White" />
+                    </Border>
+                  </StackPanel>
+                  <ItemsControl ItemsSource="{Binding Rows}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="vm:LoadNumberRow">
+                        <Grid ColumnDefinitions="110,*,*,*" Margin="0,1">
+                          <TextBlock Text="{Binding Metric}" Foreground="{Binding MetricBrush}" FontSize="12.5" Margin="8,0,0,0" />
+                          <TextBlock Grid.Column="1" Text="{Binding Acute}" FontSize="12.5" HorizontalAlignment="Right" />
+                          <TextBlock Grid.Column="2" Text="{Binding Chronic}" FontSize="12.5" HorizontalAlignment="Right" />
+                          <TextBlock Grid.Column="3" Text="{Binding Ratio}" FontSize="12.5" FontWeight="Bold"
+                                     Foreground="{Binding RatioBrush}" HorizontalAlignment="Right" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Text="{Binding DayLoad}" Classes="muted" FontSize="11.5" TextWrapping="Wrap" />
+        </StackPanel>
       </Border>
     </DataTemplate>
 
@@ -246,6 +292,20 @@
           <Button Content="›" Command="{Binding NextMonthCommand}" Width="36" HorizontalContentAlignment="Center"
                   ToolTip.Tip="Next month" />
           <Button Content="Today" Command="{Binding TodayCommand}" Margin="6,0,0,0" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right"
+                    VerticalAlignment="Center" Margin="0,0,20,0">
+          <TextBlock Text="FTP" FontWeight="SemiBold" VerticalAlignment="Center" />
+          <NumericUpDown Value="{Binding Ftp}" Minimum="50" Maximum="700" Increment="5" FormatString="0" Width="120"
+                         Watermark="watts" ToolTip.Tip="{Binding FtpStatus}" />
+          <TextBlock Text="W" VerticalAlignment="Center" />
+          <Button Content="From Garmin" Command="{Binding FetchFtpCommand}"
+                  ToolTip.Tip="Read your cycling FTP from Garmin Connect" />
+          <Border Width="20" Height="20" CornerRadius="10" BorderBrush="{StaticResource MutedTextBrush}" BorderThickness="1"
+                  VerticalAlignment="Center" Background="Transparent" ToolTip.Tip="{Binding FtpStatus}">
+            <TextBlock Text="i" FontSize="12" FontWeight="Bold" Foreground="{StaticResource MutedTextBrush}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
         </StackPanel>
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
           <Button Content="Sync Garmin" Classes="accent" Click="OnSyncClick" IsEnabled="{Binding !IsBusy}"
@@ -349,10 +409,11 @@
             </Grid>
             <ContentControl Content="{Binding RpeSummary}" />
             <ContentControl Content="{Binding TssSummary}" />
+            <ContentControl Content="{Binding LoadNumbers}" />
           </StackPanel>
 
-          <ScrollViewer Padding="14,4,14,10">
-            <StackPanel>
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="14,4,14,10">
               <TextBlock Text="No workouts on this day." Classes="muted" IsVisible="{Binding HasNoSelectedWorkouts}"
                          Margin="0,8" />
               <ItemsControl ItemsSource="{Binding SelectedWorkouts}" />

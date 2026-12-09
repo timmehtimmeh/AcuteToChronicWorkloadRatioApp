@@ -73,6 +73,42 @@ public class FitImporterTests
     }
 
     [Fact]
+    public void WorksOutNormalizedPowerFromRecordsWhenTheSessionLacksIt()
+    {
+        var start = new DateTime(2026, 12, 6, 16, 0, 0, DateTimeKind.Utc);
+        using var ms = new MemoryStream();
+        var enc = new Encode(ProtocolVersion.V20);
+        enc.Open(ms);
+        var fileId = new FileIdMesg();
+        fileId.SetType(Dynastream.Fit.File.Activity);
+        fileId.SetManufacturer(Manufacturer.Development);
+        fileId.SetTimeCreated(new Dynastream.Fit.DateTime(start));
+        enc.Write(fileId);
+        for (int i = 0; i < 600; i++)
+        {
+            var r = new RecordMesg();
+            r.SetTimestamp(new Dynastream.Fit.DateTime(start.AddSeconds(i)));
+            r.SetPower(250);
+            enc.Write(r);
+        }
+        var session = new SessionMesg();
+        session.SetTimestamp(new Dynastream.Fit.DateTime(start.AddSeconds(600)));
+        session.SetStartTime(new Dynastream.Fit.DateTime(start));
+        session.SetTotalTimerTime(600);
+        session.SetTotalElapsedTime(600);
+        session.SetSport(Sport.Cycling);
+        enc.Write(session);
+        enc.Close();
+
+        var w = Assert.Single(FitImporter.Read(ms.ToArray(), "trainer.fit"));
+        Assert.Equal(250, w.NormalizedPower!.Value, 3);
+        Assert.Equal(250, w.AveragePower!.Value, 3);
+        Assert.Null(w.Tss);
+        TssEstimator.Apply(new[] { w }, 250);
+        Assert.Equal(100.0 / 6, w.EffectiveTss!.Value, 3); // 10 minutes at FTP
+    }
+
+    [Fact]
     public void RejectsNonFitData() =>
         Assert.Throws<InvalidDataException>(() => FitImporter.Read("hello, not a fit file"u8.ToArray(), "x.fit"));
 

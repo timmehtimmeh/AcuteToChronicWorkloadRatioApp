@@ -13,7 +13,7 @@ public sealed class WorkoutChipViewModel
     {
         Title = w.Name.Length > 0 ? w.Name : w.TypeLabel;
         var parts = new List<string> { Format.Duration(w.DurationSeconds) };
-        if (w.EffectiveTss is { } t) parts.Add($"{t:0} TSS");
+        if (w.EffectiveTss is { } t) parts.Add($"{(w.TssIsEstimated ? "≈" : "")}{t:0} TSS{(w.TssIsEstimated ? " (estimated)" : "")}");
         Line = string.Join(" · ", parts);
         Text = $"{Format.Duration(w.DurationSeconds)} {Title}";
         RpeText = w.EffectiveRpe is { } r ? r.ToString(CultureInfo.CurrentCulture) : "?";
@@ -90,7 +90,8 @@ public sealed class DayCellViewModel : ReactiveObject
         Chips = workouts.Take(MaxChips).Select(w => new WorkoutChipViewModel(w)).ToList();
         MoreText = workouts.Count > MaxChips ? $"+{workouts.Count - MaxChips} more" : "";
         var tss = workouts.Sum(w => w.EffectiveTss ?? 0);
-        DayTssText = tss > 0 ? $"{tss:0} TSS" : "";
+        // "≈" when part of the day's TSS is estimated from power and FTP.
+        DayTssText = tss > 0 ? $"{(workouts.Any(w => w.TssIsEstimated) ? "≈" : "")}{tss:0} TSS" : "";
         this.RaisePropertyChanged(nameof(DayTssText));
     }
 
@@ -208,8 +209,7 @@ public sealed class AcwrSummaryViewModel : ReactiveObject
         Zone = day.Ratio is null ? "No load in the chronic window"
             : day.HasEnoughHistory ? Palette.Describe(zone)
             : "Still building history";
-        // Shown as weekly equivalents (daily average × 7), which read more naturally than per-day numbers.
-        AcuteChronic = $"Acute {Format.Whole(day.Acute * 7)} / wk   ·   Chronic {Format.Whole(day.Chronic * 7)} / wk";
+        AcuteChronic = $"Acute {Format.Whole(day.Acute)} / day   ·   Chronic {Format.Whole(day.Chronic)} / day";
 
         var notes = new List<string>();
         if (!day.HasEnoughHistory)
@@ -219,5 +219,60 @@ public sealed class AcwrSummaryViewModel : ReactiveObject
                 ? $"1 workout in the last {opt.ChronicDays} days has no {missingWhat}, so it counts as zero."
                 : $"{missing} workouts in the last {opt.ChronicDays} days have no {missingWhat}, so they count as zero.");
         Note = string.Join("\n", notes);
+    }
+}
+
+/// <summary>One metric's numbers in the load table.</summary>
+public sealed record LoadNumberRow(string Metric, IBrush MetricBrush, string Acute, string Chronic, string Ratio, IBrush RatioBrush);
+
+/// <summary>One method (EWMA or rolling averages) in the load table.</summary>
+public sealed record LoadMethodSection(string Name, bool IsActive, IReadOnlyList<LoadNumberRow> Rows);
+
+/// <summary>
+/// The selected day's acute and chronic loads and ratios by both methods, for both metrics, in load per day.
+/// </summary>
+public sealed class LoadNumbersViewModel : ReactiveObject
+{
+    private static readonly IBrush RpeBrush = new SolidColorBrush(Palette.RpeSeries);
+    private static readonly IBrush TssBrush = new SolidColorBrush(Palette.TssSeries);
+
+    private string _title = "";
+    private string _dayLoad = "";
+    private IReadOnlyList<LoadMethodSection> _sections = Array.Empty<LoadMethodSection>();
+
+    public string Title { get => _title; private set => this.RaiseAndSetIfChanged(ref _title, value); }
+    public string DayLoad { get => _dayLoad; private set => this.RaiseAndSetIfChanged(ref _dayLoad, value); }
+    public IReadOnlyList<LoadMethodSection> Sections { get => _sections; private set => this.RaiseAndSetIfChanged(ref _sections, value); }
+
+    public void Update(DateOnly date, AcwrOptions opt, AcwrDay? ewmaRpe, AcwrDay? ewmaTss, AcwrDay? rollingRpe, AcwrDay? rollingTss)
+    {
+        Title = $"Load on {date.ToString("ddd, MMM d", CultureInfo.CurrentCulture)}";
+        var day = ewmaRpe ?? rollingRpe;
+        var dayT = ewmaTss ?? rollingTss;
+        DayLoad = day is null && dayT is null
+            ? "No numbers for this day yet."
+            : $"This day: session RPE {Format.Whole(day?.Load ?? 0)}  ·  TSS {Format.Whole(dayT?.Load ?? 0)}";
+
+        LoadNumberRow Row(string metric, IBrush brush, AcwrDay? d) => new(
+            metric, brush,
+            d is null ? "–" : Format.Whole(d.Acute),
+            d is null ? "–" : Format.Whole(d.Chronic),
+            Format.Ratio(d?.Ratio),
+            d is { HasEnoughHistory: true } ? Palette.For(AcwrCalculator.Classify(d.Ratio)) : Palette.Muted);
+
+        var rollingName = $"Rolling averages ({opt.AcuteDays} ÷ {opt.ChronicDays} days{(opt.Uncoupled ? ", uncoupled" : "")})";
+        Sections = new[]
+        {
+            new LoadMethodSection($"EWMA ({opt.AcuteDays} / {opt.ChronicDays} days)", opt.Method == AcwrMethod.Ewma, new[]
+            {
+                Row("Session RPE", RpeBrush, ewmaRpe),
+                Row("TSS", TssBrush, ewmaTss),
+            }),
+            new LoadMethodSection(rollingName, opt.Method == AcwrMethod.RollingAverage, new[]
+            {
+                Row("Session RPE", RpeBrush, rollingRpe),
+                Row("TSS", TssBrush, rollingTss),
+            }),
+        };
     }
 }

@@ -58,6 +58,43 @@ public sealed class GarminConnectService
         }
     }
 
+    /// <summary>
+    /// Where Garmin Connect keeps your cycling FTP, tried in order. Which of these the Personal API serves isn't
+    /// documented, so each is tried and the first one with a <c>functionalThresholdPower</c> wins.
+    /// </summary>
+    public static readonly string[] FtpPaths =
+    {
+        "/biometric-service/biometric/latestFunctionalThresholdPower/CYCLING",
+        "/userprofile-service/userprofile/user-settings",
+        "/userprofile-service/userprofile/settings",
+    };
+
+    /// <summary>
+    /// Your cycling FTP from Garmin Connect, or null if Garmin answered but has none. Throws a
+    /// <see cref="GarminException"/> only if none of the places it looks could be read at all.
+    /// </summary>
+    public async Task<int?> GetFtpAsync(CancellationToken ct)
+    {
+        GarminException? lastError = null;
+        bool anyAnswered = false;
+        foreach (var path in FtpPaths)
+        {
+            try
+            {
+                var body = await GetBytesAsync(path, "application/json", ct).ConfigureAwait(false);
+                anyAnswered = true;
+                if (GarminFtpParser.Find(body) is { } ftp) return ftp;
+            }
+            catch (GarminException ex)
+            {
+                lastError = ex;
+            }
+        }
+        if (!anyAnswered && lastError != null)
+            throw new GarminException("Couldn't read your FTP from Garmin. " + lastError.Message, lastError);
+        return null;
+    }
+
     // ------------------------------------------------------------------
 
     private async Task<string> GetTokenAsync(bool forceNew, CancellationToken ct)

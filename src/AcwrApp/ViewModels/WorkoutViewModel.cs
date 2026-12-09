@@ -130,11 +130,23 @@ public sealed class WorkoutViewModel : ReactiveObject
 
     // ---- TSS ----
 
-    public string GarminTssText => Model.Tss is { } t
-        ? $"{(Model.Source == WorkoutSource.Garmin ? "Garmin" : "File")} TSS: {t:0}"
-        : "No TSS from Garmin (needs a power meter and an FTP).";
+    public string GarminTssText
+    {
+        get
+        {
+            var from = Model.Source == WorkoutSource.Garmin ? "Garmin" : "File";
+            if (Model.Tss is { } t) return $"{from} TSS: {t:0}";
+            if (Model.EstimatedTss is { } e) return $"Estimated TSS: {e:0}, from {Model.EstimatedTssBasis}.";
+            if (Model.NormalizedPower is null && Model.AveragePower is null)
+                return "No TSS, and no power data to estimate one from.";
+            return "No TSS from Garmin. Set your FTP (top of the window) to estimate it from power.";
+        }
+    }
 
-    public string TssWatermark => Model.Tss is { } t ? $"{t:0} (from {(Model.Source == WorkoutSource.Garmin ? "Garmin" : "file")})" : "Type a TSS";
+    public string TssWatermark =>
+        Model.Tss is { } t ? $"{t:0} (from {(Model.Source == WorkoutSource.Garmin ? "Garmin" : "file")})"
+        : Model.EstimatedTss is { } e ? $"{e:0} (estimated)"
+        : "Type a TSS";
 
     /// <summary>Your TSS override as typed. Empty means "use the imported TSS".</summary>
     public string TssText
@@ -157,7 +169,7 @@ public sealed class WorkoutViewModel : ReactiveObject
         }
     }
 
-    public string EffectiveTssText => Model.EffectiveTss is { } t ? $"{t:0} TSS" : "No TSS";
+    public string EffectiveTssText => Model.EffectiveTss is { } t ? $"{(Model.TssIsEstimated ? "≈" : "")}{t:0} TSS" : "No TSS";
 
     // ---- Manual workouts ----
 

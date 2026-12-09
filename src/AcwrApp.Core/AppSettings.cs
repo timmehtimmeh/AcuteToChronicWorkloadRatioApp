@@ -10,6 +10,15 @@ public sealed class AppSettings
     public int ChronicDays { get; set; } = 28;
     public bool Uncoupled { get; set; }
 
+    /// <summary>Your cycling FTP in watts, used to estimate TSS for workouts that have power but no TSS.</summary>
+    public int? Ftp { get; set; }
+
+    /// <summary>Where <see cref="Ftp"/> came from: "Garmin" or "Manual". A typed FTP isn't replaced by a sync.</summary>
+    public string? FtpSource { get; set; }
+
+    /// <summary>When <see cref="Ftp"/> was last set or fetched.</summary>
+    public DateTime? FtpUpdated { get; set; }
+
     /// <summary>First column of the calendar.</summary>
     public DayOfWeek WeekStartsOn { get; set; } = DayOfWeek.Monday;
 

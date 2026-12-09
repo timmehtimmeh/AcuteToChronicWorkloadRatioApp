@@ -34,6 +34,8 @@ public sealed class MainWindowViewModel : ReactiveObject
     private IReadOnlyList<AcwrDay> _tssSeries = Array.Empty<AcwrDay>();
     private Dictionary<DateOnly, AcwrDay> _rpeByDate = new();
     private Dictionary<DateOnly, AcwrDay> _tssByDate = new();
+    private Dictionary<DateOnly, AcwrDay> _ewmaRpe = new(), _ewmaTss = new(), _rollingRpe = new(), _rollingTss = new();
+    private bool _settingFtpFromCode;
     private readonly List<DayCellViewModel> _cells = new();
     private readonly List<WeekSummaryViewModel> _weeks = new();
 
@@ -65,6 +67,7 @@ public sealed class MainWindowViewModel : ReactiveObject
         AddWorkoutCommand = ReactiveCommand.Create(AddManualWorkout);
         var canSync = this.WhenAnyValue(x => x.IsBusy, busy => !busy);
         SyncGarminCommand = ReactiveCommand.CreateFromTask(SyncGarminAsync, canSync);
+        FetchFtpCommand = ReactiveCommand.CreateFromTask(() => FetchFtpAsync(quiet: false), canSync);
         SelectDateCommand = ReactiveCommand.Create<DateOnly>(d =>
         {
             if (d.Year != _displayMonth.Year || d.Month != _displayMonth.Month) ShowMonth(new DateOnly(d.Year, d.Month, 1));
@@ -74,6 +77,7 @@ public sealed class MainWindowViewModel : ReactiveObject
         // Notes are saved a moment after you stop typing; everything else saves almost immediately too.
         _saveRequests.Throttle(TimeSpan.FromMilliseconds(400)).ObserveOn(RxApp.MainThreadScheduler).Subscribe(_ => SaveNow());
 
+        TssEstimator.Apply(_store.All, _settings.Ftp);
         BuildCalendar();
         Recompute();
         Select(_selectedDate);
@@ -88,6 +92,7 @@ public sealed class MainWindowViewModel : ReactiveObject
     public ReactiveCommand<Unit, Unit> TodayCommand { get; }
     public ReactiveCommand<Unit, Unit> AddWorkoutCommand { get; }
     public ReactiveCommand<Unit, Unit> SyncGarminCommand { get; }
+    public ReactiveCommand<Unit, Unit> FetchFtpCommand { get; }
     public ReactiveCommand<DateOnly, Unit> SelectDateCommand { get; }
 
     // ---- Calendar ----
@@ -170,7 +175,7 @@ public sealed class MainWindowViewModel : ReactiveObject
 
     public DateOnly SelectedDate => _selectedDate;
 
-    public string SelectedDateTitle => _selectedDate.ToString("dddd, MMMM d, yyyy", CultureInfo.CurrentCulture);
+    public string SelectedDateTitle => _selectedDate.ToString("ddd, MMMM d, yyyy", CultureInfo.CurrentCulture);
 
     public ObservableCollection<WorkoutViewModel> SelectedWorkouts { get; } = new();
 
@@ -304,8 +309,19 @@ public sealed class MainWindowViewModel : ReactiveObject
         var opt = _settings.ToOptions();
         var through = _today();
         var live = _store.Live.ToList();
-        RpeSeries = AcwrCalculator.Compute(live, LoadMetric.SessionRpe, opt, through);
-        TssSeries = AcwrCalculator.Compute(live, LoadMetric.Tss, opt, through);
+        // Both methods are worked out so the day panel can show them side by side; the chart and the calendar
+        // use the one you picked.
+        var ewma = opt with { Method = AcwrMethod.Ewma };
+        var rolling = opt with { Method = AcwrMethod.RollingAverage };
+        _ewmaRpe = AcwrCalculator.Compute(live, LoadMetric.SessionRpe, ewma, through).ToDictionary(d => d.Date);
+        _ewmaTss = AcwrCalculator.Compute(live, LoadMetric.Tss, ewma, through).ToDictionary(d => d.Date);
+        var rollingRpe = AcwrCalculator.Compute(live, LoadMetric.SessionRpe, rolling, through);
+        var rollingTss = AcwrCalculator.Compute(live, LoadMetric.Tss, rolling, through);
+        _rollingRpe = rollingRpe.ToDictionary(d => d.Date);
+        _rollingTss = rollingTss.ToDictionary(d => d.Date);
+        bool isEwma = opt.Method == AcwrMethod.Ewma;
+        RpeSeries = isEwma ? _ewmaRpe.Values.OrderBy(d => d.Date).ToList() : rollingRpe;
+        TssSeries = isEwma ? _ewmaTss.Values.OrderBy(d => d.Date).ToList() : rollingTss;
         _rpeByDate = RpeSeries.ToDictionary(d => d.Date);
         _tssByDate = TssSeries.ToDictionary(d => d.Date);
 
@@ -320,6 +336,7 @@ public sealed class MainWindowViewModel : ReactiveObject
         this.RaisePropertyChanged(nameof(ChartFrom));
         this.RaisePropertyChanged(nameof(ChartTo));
         this.RaisePropertyChanged(nameof(MethodDescription));
+        this.RaisePropertyChanged(nameof(FtpStatus));
         UpdateSummaries();
     }
 
@@ -331,12 +348,103 @@ public sealed class MainWindowViewModel : ReactiveObject
             AcwrCalculator.MissingInWindow(live, LoadMetric.SessionRpe, _selectedDate, opt.ChronicDays), "RPE");
         TssSummary.Update(_tssByDate.GetValueOrDefault(_selectedDate), opt,
             AcwrCalculator.MissingInWindow(live, LoadMetric.Tss, _selectedDate, opt.ChronicDays), "TSS");
+        LoadNumbers.Update(_selectedDate, opt,
+            _ewmaRpe.GetValueOrDefault(_selectedDate), _ewmaTss.GetValueOrDefault(_selectedDate),
+            _rollingRpe.GetValueOrDefault(_selectedDate), _rollingTss.GetValueOrDefault(_selectedDate));
     }
+
+    /// <summary>EWMA and rolling-average numbers for the selected day.</summary>
+    public LoadNumbersViewModel LoadNumbers { get; } = new();
 
     // ---- Status ----
 
     public string StatusText { get => _statusText; set => this.RaiseAndSetIfChanged(ref _statusText, value); }
     public bool IsBusy { get => _isBusy; private set => this.RaiseAndSetIfChanged(ref _isBusy, value); }
+
+    // ---- FTP and estimated TSS ----
+
+    public const string FtpSourceManual = "Manual";
+    public const string FtpSourceGarmin = "Garmin";
+
+    /// <summary>Your FTP in watts. Typing one in marks it as yours, so a Garmin sync won't replace it.</summary>
+    public decimal? Ftp
+    {
+        get => _settings.Ftp;
+        set
+        {
+            int? ftp = value is { } v ? (int)Math.Round(v) : null;
+            if (ftp == _settings.Ftp) return;
+            _settings.Ftp = ftp;
+            if (!_settingFtpFromCode)
+            {
+                _settings.FtpSource = ftp is null ? null : FtpSourceManual;
+                _settings.FtpUpdated = DateTime.Now;
+            }
+            this.RaisePropertyChanged();
+            if (_settingsPath != null) _settings.Save(_settingsPath);
+            ApplyFtp();
+        }
+    }
+
+    public string FtpStatus
+    {
+        get
+        {
+            int estimated = _store.Live.Count(w => w.TssIsEstimated);
+            int powerless = _store.Live.Count(w => w.Tss is null && w.NormalizedPower is null && w.AveragePower is null);
+            string source = _settings.Ftp is null ? "No FTP set, so workouts without a TSS can't be estimated."
+                : !TssEstimator.IsValidFtp(_settings.Ftp) ? $"FTP must be between {TssEstimator.MinFtp} and {TssEstimator.MaxFtp} W."
+                : _settings.FtpSource == FtpSourceGarmin ? $"FTP from Garmin Connect{(_settings.FtpUpdated is { } d ? $", {d:d}" : "")}."
+                : "FTP typed in by you (Garmin syncs won't change it; press From Garmin to use Garmin's).";
+            return source +
+                   $"\nTSS estimated from power for {estimated} workout{(estimated == 1 ? "" : "s")} that had none." +
+                   (powerless > 0 ? $"\n{powerless} workout{(powerless == 1 ? " has" : "s have")} no TSS and no power data, so no estimate is possible." : "");
+        }
+    }
+
+    /// <summary>Re-estimates TSS for every workout without one and refreshes everything that shows TSS.</summary>
+    private void ApplyFtp()
+    {
+        TssEstimator.Apply(_store.All, _settings.Ftp);
+        foreach (var c in _cells) c.SetWorkouts(_store.On(c.Date).ToList());
+        foreach (var w in _weeks) w.Update(WorkoutsInWeek(w.WeekStart));
+        Recompute();
+        Select(_selectedDate);
+        this.RaisePropertyChanged(nameof(FtpStatus));
+    }
+
+    /// <summary>Reads your cycling FTP from Garmin Connect.</summary>
+    public async Task FetchFtpAsync(bool quiet)
+    {
+        if (!_garmin.HasKey)
+        {
+            if (!quiet) StatusText = "Add your Garmin Personal API key first (Garmin settings…), or type your FTP in.";
+            return;
+        }
+        try
+        {
+            if (!quiet) StatusText = "Asking Garmin for your FTP…";
+            var ftp = await _garmin.GetFtpAsync(CancellationToken.None);
+            if (ftp is null)
+            {
+                if (!quiet) StatusText = "Garmin didn't return an FTP for you. Type it into the FTP box instead.";
+                return;
+            }
+            bool changed = ftp != _settings.Ftp;
+            _settings.FtpSource = FtpSourceGarmin;
+            _settings.FtpUpdated = DateTime.Now;
+            _settingFtpFromCode = true;
+            try { Ftp = ftp; }
+            finally { _settingFtpFromCode = false; }
+            if (!changed && _settingsPath != null) _settings.Save(_settingsPath);
+            this.RaisePropertyChanged(nameof(FtpStatus));
+            if (!quiet) StatusText = $"FTP from Garmin: {ftp} W.";
+        }
+        catch (GarminException ex)
+        {
+            if (!quiet) StatusText = ex.Message + " You can type your FTP in instead.";
+        }
+    }
 
     // ---- Garmin ----
 
@@ -364,6 +472,9 @@ public sealed class MainWindowViewModel : ReactiveObject
             var fetched = await GarminSync.FetchSinceAsync(_garmin.GetActivitiesAsync, since, progress, CancellationToken.None);
 
             var merge = _store.Merge(fetched);
+            // Keep the FTP current unless you typed one in yourself.
+            if (_settings.FtpSource != FtpSourceManual) await FetchFtpAsync(quiet: true);
+            TssEstimator.Apply(_store.All, _settings.Ftp);
             if (GarminSync.Newest(fetched) is { } newest &&
                 (_settings.LastSyncedActivityStart is null || newest > _settings.LastSyncedActivityStart))
                 _settings.LastSyncedActivityStart = newest;
@@ -374,10 +485,12 @@ public sealed class MainWindowViewModel : ReactiveObject
             Recompute();
             Select(_selectedDate);
 
-            int noTss = fetched.Count(w => w.Tss is null);
+            int estimated = fetched.Count(w => w.TssIsEstimated);
+            int noTss = fetched.Count(w => w.EffectiveTss is null);
             StatusText = $"Garmin sync done (since {since:d}): {merge.Added} new, {merge.Updated} updated" +
                          (merge.SkippedDeleted > 0 ? $", {merge.SkippedDeleted} you'd removed left out" : "") +
-                         (noTss > 0 ? $". {noTss} without TSS: type one in, or rely on RPE for those." : ".");
+                         (estimated > 0 ? $". TSS estimated from power and FTP for {estimated}" : "") +
+                         (noTss > 0 ? $". {noTss} without power or TSS: type a TSS in, or rely on RPE for those." : ".");
         }
         catch (GarminException ex)
         {
@@ -405,6 +518,7 @@ public sealed class MainWindowViewModel : ReactiveObject
             var (workouts, problems) = await Task.Run(() => ReadFiles(paths));
 
             var merge = _store.Merge(workouts);
+            TssEstimator.Apply(_store.All, _settings.Ftp);
             SaveNow();
 
             // Jump to the newest imported workout if it isn't on screen.
