@@ -93,7 +93,7 @@ public sealed class GarminDialogViewModel : ReactiveObject
     public ReactiveCommand<Unit, Unit> ResyncAllCommand { get; }
 
     private string KeyStatus =>
-        GarminKeyStore.HasSavedKey ? "A key is saved. Paste a new one here to replace it."
+        GarminKeyStore.HasSavedKey ? $"A key is saved {GarminKeyStore.WhereSaved}. Paste a new one here to replace it."
         : _garmin.HasKey ? $"Using the key from the {GarminKeyStore.EnvVar} environment variable."
         : "No key saved yet.";
 
@@ -113,7 +113,7 @@ public sealed class GarminDialogViewModel : ReactiveObject
             _garmin.SetKey(key);
             await _garmin.VerifyKeyAsync(CancellationToken.None);
             Status = GarminKeyStore.Save(key)
-                ? "Key saved. Close this window and press Sync Garmin."
+                ? $"Key saved {GarminKeyStore.WhereSaved}. Close this window and press Sync Garmin."
                 : "The key works, but it couldn't be saved to disk. It will be used until you close the app.";
             KeyText = "";
         }

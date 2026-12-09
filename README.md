@@ -57,7 +57,7 @@ How syncing works:
 - **Sync automatically** (on the *Garmin* tab of **Settings…**) syncs every hour, every 6 hours, every 12 hours or once a day, the same as pressing **Sync Garmin**. It's **once a day** unless you change it (or turn it off). It also runs while the app is only in the tray. If the computer was off or asleep when a sync was due, it catches up shortly after the app is running again. If Garmin can't be reached, it tries again 15 minutes later (sooner on the hourly setting), and the status bar says what happened.
 - From each activity the app takes the start time, duration, distance, average HR, average power, NP, IF, **TSS**, Garmin's own training load, and the **perceived effort your watch asked for** after the workout, when there is one.
 - Garmin only calculates TSS for activities with power data and an FTP set. For activities with power but no TSS (or a TSS of 0), the app estimates one from your FTP (see *FTP and estimated TSS* below). Activities without power have no TSS until you type one in.
-- The key is stored in the app's data folder (`garmin-api-key.dat`). On Windows it's encrypted for your account (DPAPI); on other systems the file is readable only by you. You can also set the `GARMIN_PERSONAL_API_KEY` environment variable instead.
+- The key is kept encrypted by your operating system and unlocked automatically when the app starts: on **Windows** in `garmin-api-key.dat` in the data folder, encrypted for your Windows account (DPAPI); on **macOS** in your login **Keychain** (*Workload Ratio* in Keychain Access); on **Linux** in your desktop **keyring** (GNOME Keyring, KDE Wallet or another Secret Service keyring; `secret-tool lookup application AcwrApp kind garmin-personal-api-key` shows it). Settings says where yours is. On a Linux desktop without a keyring it falls back to `garmin-api-key.dat`, readable only by you, and moves into the keyring if one turns up later, as does a key saved by an earlier version. Because the app isn't signed with an Apple developer ID, macOS may ask once after an update whether the app may use its Keychain item; choose *Always Allow*. You can also set the `GARMIN_PERSONAL_API_KEY` environment variable instead.
 
 ### Import files
 
@@ -278,7 +278,7 @@ Either way, the current data is first saved to `backups/` in the data folder, an
 |---|---|
 | `workouts.json` | Every workout, with your RPE, TSS overrides and notes |
 | `settings.json` | Method, windows, FTP, sync position, reminder and plan settings |
-| `garmin-api-key.dat` | Your Garmin key (see above) |
+| `garmin-api-key.dat` | Your Garmin key, encrypted (Windows only; macOS and Linux keep it in the system keychain, see above) |
 | `tracks/` | One simplified GPS track per activity (Google encoded polyline) |
 | `map-tiles/` | Cached map tiles; safe to delete |
 | `backups/` | Automatic copies of your data made before each restore |
