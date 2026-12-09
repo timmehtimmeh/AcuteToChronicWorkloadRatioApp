@@ -3,7 +3,11 @@ namespace AcwrApp.Core;
 /// <param name="Start">First day to plan.</param>
 /// <param name="Days">How many days to plan (1–14).</param>
 /// <param name="TargetRatio">Where in the green zone to aim. 1.0 holds fitness steady; up to ~1.2 builds it.</param>
-public sealed record PlanRequest(DateOnly Start, int Days, double TargetRatio = 1.1);
+/// <param name="RestDays">
+/// Exactly how many rest days the plan should have (rest days you've already planned count), placed where they keep
+/// the ratios greenest. Null lets the planner decide (at least one day off a week).
+/// </param>
+public sealed record PlanRequest(DateOnly Start, int Days, double TargetRatio = 1.1, int? RestDays = null);
 
 /// <summary>One day of a suggested plan.</summary>
 /// <param name="Suggestion">The suggested ride (or rest), or null when the day already has something planned or done.</param>
@@ -29,6 +33,9 @@ public static class RidePlanner
 {
     public const int BeamWidth = 60;
 
+    /// <summary>With a set number of rest days, the beam keeps this many states per rest-day count so every count survives.</summary>
+    public const int BucketWidth = 30;
+
     private sealed class State
     {
         public required LoadProjector Rpe;
@@ -38,6 +45,7 @@ public static class RidePlanner
         public double Score;
         public int HardStreak;
         public int DaysSinceRest;
+        public int Rests;
         public required List<bool> RecentHard; // hard-day flags for the last 7 days, newest last
         public RideOption? Last;
     }
@@ -91,10 +99,35 @@ public static class RidePlanner
             },
         };
 
+        // Rest-day bookkeeping: which days are already decided, and how many rest days are still to place.
+        var fixedDays = Enumerable.Range(0, days).Select(d => baseline.FixedOn(start.AddDays(d)).ToList()).ToList();
+        bool IsFixedRest(List<Workout> f) => f.Count > 0 && f.All(w => (w.Load(LoadMetric.SessionRpe) ?? 0) <= 0 && (w.Load(LoadMetric.Tss) ?? 0) <= 0);
+        var fixedRestAfter = new int[days];
+        var openAfter = new int[days];
+        for (int d = days - 2; d >= 0; d--)
+        {
+            fixedRestAfter[d] = fixedRestAfter[d + 1] + (IsFixedRest(fixedDays[d + 1]) ? 1 : 0);
+            openAfter[d] = openAfter[d + 1] + (fixedDays[d + 1].Count == 0 ? 1 : 0);
+        }
+        int fixedRestTotal = fixedDays.Count(IsFixedRest);
+        int openTotal = fixedDays.Count(f => f.Count == 0);
+        int? restTarget = null;
+        if (request.RestDays is { } wanted)
+        {
+            restTarget = Math.Clamp(wanted, fixedRestTotal, fixedRestTotal + openTotal);
+            if (restTarget != wanted)
+                notes.Add(restTarget > wanted
+                    ? $"You already have {fixedRestTotal} rest day{(fixedRestTotal == 1 ? "" : "s")} planned in these days, so the plan has {restTarget}."
+                    : $"Only {fixedRestTotal + openTotal} of these days are free, so the plan has {restTarget} rest days.");
+        }
+
+        bool Feasible(int rests, int d) =>
+            restTarget is not { } n || (rests + fixedRestAfter[d] <= n && rests + fixedRestAfter[d] + openAfter[d] >= n);
+
         for (int d = 0; d < days; d++)
         {
             var date = start.AddDays(d);
-            var fixedHere = baseline.FixedOn(date).ToList();
+            var fixedHere = fixedDays[d];
             var next = new List<State>();
 
             foreach (var s in beam)
@@ -102,14 +135,21 @@ public static class RidePlanner
                 if (fixedHere.Count > 0)
                 {
                     double fr = fixedHere.Sum(w => w.Load(LoadMetric.SessionRpe) ?? 0), ft = fixedHere.Sum(w => w.Load(LoadMetric.Tss) ?? 0);
-                    next.Add(Advance(s, date, null, fr, ft, fixedHere.Any(IsHard), fr <= 0 && ft <= 0, request.TargetRatio, useRpe, useTss));
+                    bool fixedRest = IsFixedRest(fixedHere);
+                    if (!Feasible(s.Rests + (fixedRest ? 1 : 0), d)) continue;
+                    next.Add(Advance(s, date, null, fr, ft, fixedHere.Any(IsHard), fixedRest, request.TargetRatio, useRpe, useTss, restTarget is null));
                     continue;
                 }
                 foreach (var o in RideCatalog.All)
-                    next.Add(Advance(s, date, o, o.SessionRpe, o.Tss, o.IsHard, o.IsRest, request.TargetRatio, useRpe, useTss));
+                {
+                    if (!Feasible(s.Rests + (o.IsRest ? 1 : 0), d)) continue;
+                    next.Add(Advance(s, date, o, o.SessionRpe, o.Tss, o.IsHard, o.IsRest, request.TargetRatio, useRpe, useTss, restTarget is null));
+                }
             }
 
-            beam = next.OrderBy(s => s.Score).Take(BeamWidth).ToList();
+            beam = restTarget is null
+                ? next.OrderBy(s => s.Score).Take(BeamWidth).ToList()
+                : next.GroupBy(s => s.Rests).SelectMany(g => g.OrderBy(s => s.Score).Take(BucketWidth)).ToList();
         }
 
         var best = beam.OrderBy(s => s.Score).First();
@@ -121,9 +161,20 @@ public static class RidePlanner
                 useRpe ? best.Ratios[d].Rpe : null, useTss ? best.Ratios[d].Tss : null));
         }
 
-        if (result.Any(r => IsOutside(r.RpeRatio) || IsOutside(r.TssRatio)))
-            notes.Add("Some days can't be kept in the green zone with the rides already planned or the load you're coming from; " +
-                      "those days are as close as the planner could get.");
+        var outside = result.Where(r => IsOutside(r.RpeRatio) || IsOutside(r.TssRatio)).ToList();
+        if (outside.Count > 0)
+        {
+            string Day(PlanDay r)
+            {
+                var parts = new List<string>();
+                if (IsOutside(r.RpeRatio)) parts.Add($"RPE {r.RpeRatio:0.00}");
+                if (IsOutside(r.TssRatio)) parts.Add($"TSS {r.TssRatio:0.00}");
+                return $"{r.Date:ddd MMM d} ({string.Join(", ", parts)})";
+            }
+            var why = restTarget is not null ? "the rest days you asked for, the rides already planned" : "the rides already planned";
+            notes.Add($"Not every day could be kept in the green zone with {why} and the load you're coming from: " +
+                      $"{string.Join("; ", outside.Select(Day))}. Those days are as close as the planner could get.");
+        }
         return new PlanSuggestion(result, notes);
     }
 
@@ -132,7 +183,7 @@ public static class RidePlanner
     private static bool IsHard(Workout w) => w.EffectiveRpe >= 7;
 
     private static State Advance(State s, DateOnly date, RideOption? pick, double rpeLoad, double tssLoad, bool hard,
-        bool rest, double target, bool useRpe, bool useTss)
+        bool rest, double target, bool useRpe, bool useTss, bool weeklyRestRule)
     {
         var rpe = s.Rpe.Clone();
         var tss = s.Tss.Clone();
@@ -153,7 +204,7 @@ public static class RidePlanner
         if (hard && hardThisWeek > 3) score += 3 * (hardThisWeek - 3);
 
         int sinceRest = rest ? 0 : s.DaysSinceRest + 1;
-        if (sinceRest >= 7) score += 3 + 2 * (sinceRest - 7); // at least one day off a week
+        if (weeklyRestRule && sinceRest >= 7) score += 3 + 2 * (sinceRest - 7); // at least one day off a week
 
         if (pick is not null && s.Last is not null && pick.Name == s.Last.Name && !pick.IsRest) score += 0.3; // a bit of variety
 
@@ -166,6 +217,7 @@ public static class RidePlanner
             Score = score,
             HardStreak = streak,
             DaysSinceRest = sinceRest,
+            Rests = s.Rests + (rest ? 1 : 0),
             RecentHard = recent,
             Last = pick ?? s.Last,
         };

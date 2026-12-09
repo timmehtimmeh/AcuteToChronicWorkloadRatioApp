@@ -31,6 +31,9 @@ public sealed class AppSettings
     /// <summary>Plan tab: how many days to plan.</summary>
     public int PlanDays { get; set; } = 3;
 
+    /// <summary>Plan tab: exactly this many rest days in a suggested plan, or null to let the planner decide.</summary>
+    public int? PlanRestDays { get; set; }
+
     /// <summary>Plan tab: the ratio to aim for inside the green zone.</summary>
     public double PlanTarget { get; set; } = 1.1;
 

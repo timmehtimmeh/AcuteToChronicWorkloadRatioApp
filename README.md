@@ -83,10 +83,13 @@ Open the **Plan ahead** tab in the right-hand panel.
 
 ### Suggest rides
 
-Pick where to start (today or tomorrow), how many days (1–14) and what ratio to aim for (1.0 holds fitness steady; up to about 1.2 builds it), then press **Suggest**. For each day you get a ride or a rest day, its target TSS, RPE and duration, a short description, and the projected session-RPE and TSS ratios if you follow the plan.
+Both sections of the tab (*Suggest rides* and *Go / no-go*) start collapsed; click a heading to open it.
+
+Pick where to start (today or tomorrow), how many days (1–14), what ratio to aim for (1.0 holds fitness steady; up to about 1.2 builds it) and, optionally, how many **rest days** you want, then press **Suggest**. For each day you get a ride or a rest day, its target TSS, RPE and duration, a short description, and the projected session-RPE and TSS ratios if you follow the plan.
 
 - The planner keeps **both** ratios in the green zone (0.8–1.3) and aims for your target. It also follows a few training rules: no more than two hard days (RPE 7+) in a row, at most three hard days in any week, and at least one day off a week. These carry over from what you actually did in the past week.
 - It picks from recovery spins, endurance, long endurance, tempo, threshold and VO2 intervals, track sessions and hard group rides, each in a few lengths. A ride's TSS comes from its length and intensity factor, so it doesn't depend on your FTP.
+- **Rest days:** leave the box empty (*auto*) and the planner decides, with at least one day off a week. Enter a number and the plan has exactly that many rest days, placed on the days that keep the ratios greenest. Rest days you've already planned count towards the number. If the number can't fit, or the rest days push a day out of the green, a note says so and names the days.
 - Days you've already planned (by hand or from an earlier suggestion) are kept as they are, and the rest of the plan works around them.
 - **Add** puts one day on the calendar; **Add all to calendar** adds them all.
 

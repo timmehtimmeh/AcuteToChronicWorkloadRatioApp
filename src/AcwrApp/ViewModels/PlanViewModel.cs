@@ -77,6 +77,7 @@ public sealed class PlanViewModel : ReactiveObject
     private int _startIndex = 1;
     private decimal? _days;
     private decimal? _target;
+    private decimal? _restDays;
     private string _notes = "";
 
     private int _checkDayIndex = 1;
@@ -91,12 +92,37 @@ public sealed class PlanViewModel : ReactiveObject
         _host = host;
         _days = host.Settings.PlanDays;
         _target = (decimal)host.Settings.PlanTarget;
+        _restDays = host.Settings.PlanRestDays;
+        ToggleSuggestCommand = ReactiveCommand.Create(() => { IsSuggestExpanded = !IsSuggestExpanded; });
+        ToggleCheckCommand = ReactiveCommand.Create(() => { IsCheckExpanded = !IsCheckExpanded; });
         SuggestCommand = ReactiveCommand.Create(Suggest);
         AddAllCommand = ReactiveCommand.Create(AddAll);
         CheckCommand = ReactiveCommand.Create(Check);
         AddCheckedCommand = ReactiveCommand.Create(AddChecked);
         AddAlternativeCommand = ReactiveCommand.Create(AddAlternative);
     }
+
+    // ---- Collapsing (both sections start collapsed) ----
+
+    private bool _isSuggestExpanded;
+    private bool _isCheckExpanded;
+
+    public bool IsSuggestExpanded
+    {
+        get => _isSuggestExpanded;
+        set { this.RaiseAndSetIfChanged(ref _isSuggestExpanded, value); this.RaisePropertyChanged(nameof(SuggestChevron)); }
+    }
+
+    public bool IsCheckExpanded
+    {
+        get => _isCheckExpanded;
+        set { this.RaiseAndSetIfChanged(ref _isCheckExpanded, value); this.RaisePropertyChanged(nameof(CheckChevron)); }
+    }
+
+    public string SuggestChevron => IsSuggestExpanded ? "▾" : "▸";
+    public string CheckChevron => IsCheckExpanded ? "▾" : "▸";
+    public ReactiveCommand<Unit, Unit> ToggleSuggestCommand { get; }
+    public ReactiveCommand<Unit, Unit> ToggleCheckCommand { get; }
 
     // ---- Suggest a plan ----
 
@@ -110,6 +136,18 @@ public sealed class PlanViewModel : ReactiveObject
         {
             this.RaiseAndSetIfChanged(ref _days, value);
             if (value is { } v) { _host.Settings.PlanDays = (int)v; _host.SaveSettings(); }
+        }
+    }
+
+    /// <summary>Exactly this many rest days in the plan; empty means "let the planner decide".</summary>
+    public decimal? RestDays
+    {
+        get => _restDays;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _restDays, value);
+            _host.Settings.PlanRestDays = value is { } v ? (int)v : null;
+            _host.SaveSettings();
         }
     }
 
@@ -138,7 +176,7 @@ public sealed class PlanViewModel : ReactiveObject
     {
         var today = _host.TodayDate;
         var start = StartIndex == 0 ? today : today.AddDays(1);
-        var request = new PlanRequest(start, (int)(Days ?? 3), (double)(Target ?? 1.1m));
+        var request = new PlanRequest(start, (int)(Days ?? 3), (double)(Target ?? 1.1m), RestDays is { } r ? (int)r : null);
         var plan = RidePlanner.Suggest(_host.AllWorkouts, today, request, _host.Options);
 
         SuggestedDays.Clear();

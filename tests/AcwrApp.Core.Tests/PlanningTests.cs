@@ -285,3 +285,61 @@ public class ReminderTests
         Assert.Empty(ReminderRules.Due(new[] { Plan("rest") }, at, Evening));
     }
 }
+
+public class RestDayTests
+{
+    private static readonly DateOnly Today = new(2026, 12, 8);
+
+    private static List<Workout> Steady() =>
+        Enumerable.Range(1, 42).Select(i => new Workout
+        {
+            Source = WorkoutSource.Garmin,
+            StartLocal = Today.AddDays(-i).ToDateTime(new TimeOnly(8, 0)),
+            DurationSeconds = 3600,
+            Tss = 100,
+            Rpe = 5,
+        }).ToList();
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void PlanHasExactlyTheRequestedRestDays(int rest)
+    {
+        var plan = RidePlanner.Suggest(Steady(), Today, new PlanRequest(Today.AddDays(1), 7, 1.1, rest), new AcwrOptions());
+        Assert.Equal(rest, plan.Days.Count(d => d.Suggestion!.IsRest));
+    }
+
+    [Fact]
+    public void RestDaysAreSpreadToKeepTheRatioGreen()
+    {
+        var plan = RidePlanner.Suggest(Steady(), Today, new PlanRequest(Today.AddDays(1), 7, 1.1, 2), new AcwrOptions());
+        Assert.All(plan.Days, d =>
+        {
+            Assert.InRange(d.RpeRatio!.Value, 0.8, 1.3);
+            Assert.InRange(d.TssRatio!.Value, 0.8, 1.3);
+        });
+        var restIdx = plan.Days.Select((d, i) => (d, i)).Where(x => x.d.Suggestion!.IsRest).Select(x => x.i).ToList();
+        Assert.True(restIdx[1] - restIdx[0] > 1, "two rest days back to back");
+    }
+
+    [Fact]
+    public void AlreadyPlannedRestDaysCount()
+    {
+        var all = Steady();
+        all.Add(RideCatalog.Rest.ToPlannedWorkout(Today.AddDays(2)));
+        var plan = RidePlanner.Suggest(all, Today, new PlanRequest(Today.AddDays(1), 5, 1.1, 2), new AcwrOptions());
+        Assert.Null(plan.Days[1].Suggestion);
+        Assert.Equal(1, plan.Days.Count(d => d.Suggestion is { IsRest: true }));
+    }
+
+    [Fact]
+    public void MoreRestDaysThanFreeDaysIsClampedWithANote()
+    {
+        var plan = RidePlanner.Suggest(Steady(), Today, new PlanRequest(Today.AddDays(1), 3, 1.1, 5), new AcwrOptions());
+        Assert.All(plan.Days, d => Assert.True(d.Suggestion!.IsRest));
+        Assert.Contains(plan.Notes, n => n.Contains("free"));
+        Assert.Contains(plan.Notes, n => n.Contains("Not every day")); // three days off drops the ratio below 0.8
+    }
+}
