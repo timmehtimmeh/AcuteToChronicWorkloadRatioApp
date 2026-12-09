@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- Acute:chronic workload ratio: a gauge over the app's zone colours (low, sweet spot, high, spike),
+       the needle in the sweet spot, and a session-RPE purple bar. Editable source for app.ico (48 px and up). -->
+  <rect width="256" height="256" rx="58" fill="#1E293B"/>
+  <g fill="none" stroke-width="22">
+    <path d="M40 176 A88 88 0 0 1 100.8 92.3" stroke="#4C7FE0"/>
+    <path d="M100.8 92.3 A88 88 0 0 1 168 97.6" stroke="#2F9E55"/>
+    <path d="M168 97.6 A88 88 0 0 1 190.2 113.8" stroke="#E08A12"/>
+    <path d="M190.2 113.8 A88 88 0 0 1 216 176" stroke="#D93A3F"/>
+  </g>
+  <line x1="128" y1="176" x2="139.2" y2="104.8" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="128" cy="176" r="13" fill="#FFFFFF"/>
+  <rect x="54.4" y="208" width="147.2" height="9.6" rx="4.8" fill="#7C3AED"/>
+</svg>

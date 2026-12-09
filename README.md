@@ -139,6 +139,7 @@ The folder is `%LOCALAPPDATA%\AcwrApp` on Windows, `~/.local/share/AcwrApp` on L
 | FIT / CSV import | `src/AcwrApp.Core/Import/` |
 | Window, calendar, day panel | `src/AcwrApp/Views/MainWindow.axaml`, `src/AcwrApp/ViewModels/` |
 | Ratio chart | `src/AcwrApp/Controls/AcwrChart.cs` |
+| Icon | `src/AcwrApp/Assets/`: `icon.svg` (48 px and up) and `icon-small.svg` (16–32 px) are the editable sources for `app.ico` and `logo.png` |
 | Tests | `tests/AcwrApp.Core.Tests/` |
 
 The Garmin Personal API is meant for personal use. Garmin states it isn't intended for commercial apps that serve many users.

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- Simplified version for 16–32 px: thicker arcs and needle, no purple bar. -->
+  <rect width="256" height="256" rx="52" fill="#1E293B"/>
+  <g fill="none" stroke-width="40">
+    <path d="M48 182 A80 80 0 0 1 103.3 105.9" stroke="#4C7FE0"/>
+    <path d="M103.3 105.9 A80 80 0 0 1 164.3 110.7" stroke="#2F9E55"/>
+    <path d="M164.3 110.7 A80 80 0 0 1 184.6 125.4" stroke="#E08A12"/>
+    <path d="M184.6 125.4 A80 80 0 0 1 208 182" stroke="#D93A3F"/>
+  </g>
+  <line x1="128" y1="182" x2="137.7" y2="120.8" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round"/>
+  <circle cx="128" cy="182" r="22" fill="#FFFFFF"/>
+</svg>

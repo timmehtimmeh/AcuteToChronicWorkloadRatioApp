@@ -7,6 +7,7 @@
         mc:Ignorable="d" d:DesignWidth="1480" d:DesignHeight="940"
         x:Class="AcwrApp.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
+        Icon="/Assets/app.ico"
         Title="Acute:Chronic Workload Ratio"
         Width="1480" Height="960" MinWidth="1100" MinHeight="760"
         WindowStartupLocation="CenterScreen"

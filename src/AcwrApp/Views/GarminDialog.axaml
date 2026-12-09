@@ -3,6 +3,7 @@
         xmlns:vm="using:AcwrApp.ViewModels"
         x:Class="AcwrApp.Views.GarminDialog"
         x:DataType="vm:GarminDialogViewModel"
+        Icon="/Assets/app.ico"
         Title="Garmin Connect"
         Width="580" SizeToContent="Height"
         CanResize="False"

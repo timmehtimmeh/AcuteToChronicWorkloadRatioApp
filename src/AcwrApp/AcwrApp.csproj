@@ -9,6 +9,8 @@
     <LangVersion>latest</LangVersion>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Icon for the .exe in Explorer / taskbar pins; the window icon is set in MainWindow.axaml -->
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <RootNamespace>AcwrApp</RootNamespace>
     <AssemblyName>AcwrApp</AssemblyName>
@@ -24,6 +26,11 @@
     <PackageReference Include="Avalonia.ReactiveUI" Version="11.3.9" />
     <!-- Encrypts the saved Garmin API key for the current Windows user (DPAPI) -->
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Icon art; the .svg files are the editable sources (icon-small.svg is the simplified 16–32 px version) -->
+    <AvaloniaResource Include="Assets\app.ico;Assets\logo.png" />
   </ItemGroup>
 
   <ItemGroup>
