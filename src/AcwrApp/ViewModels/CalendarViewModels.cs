@@ -147,6 +147,24 @@ public sealed class DayCellViewModel : ReactiveObject
     /// <summary>The day's total TSS, shown next to the date.</summary>
     public string DayTssText { get; private set; } = "";
 
+    private string _missingTag = "";
+
+    /// <summary>"No TSS" / "No RPE" while workouts missing that value are highlighted, otherwise empty.</summary>
+    public string MissingTag
+    {
+        get => _missingTag;
+        set
+        {
+            if (_missingTag == value) return;
+            this.RaiseAndSetIfChanged(ref _missingTag, value);
+            this.RaisePropertyChanged(nameof(IsMissingHighlighted));
+            this.RaisePropertyChanged(nameof(ShowDayTss));
+        }
+    }
+
+    public bool IsMissingHighlighted => MissingTag.Length > 0;
+    public bool ShowDayTss => !IsMissingHighlighted;
+
     /// <summary>Recorded ratios (<paramref name="projected"/> false), or projected ones for future days with planned rides.</summary>
     public void SetRatios(AcwrDay? rpe, AcwrDay? tss, bool projected = false)
     {
@@ -237,11 +255,45 @@ public sealed class AcwrSummaryViewModel : ReactiveObject
 
     private readonly Func<Color> _seriesColor;
 
-    public AcwrSummaryViewModel(string label, Func<Color> seriesColor)
+    public AcwrSummaryViewModel(string label, Func<Color> seriesColor, Action? toggleMissing = null)
     {
         Label = label;
         _seriesColor = seriesColor;
+        ShowMissingCommand = ReactiveCommand.Create(() => toggleMissing?.Invoke());
     }
+
+    private string _missingNote = "";
+    private int _missingCount;
+    private bool _isHighlighting;
+
+    /// <summary>"N workouts … have no TSS …", or empty.</summary>
+    public string MissingNote
+    {
+        get => _missingNote;
+        private set
+        {
+            this.RaiseAndSetIfChanged(ref _missingNote, value);
+            this.RaisePropertyChanged(nameof(HasMissing));
+        }
+    }
+
+    public bool HasMissing => MissingNote.Length > 0;
+
+    /// <summary>True while those workouts are highlighted on the calendar.</summary>
+    public bool IsHighlighting
+    {
+        get => _isHighlighting;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _isHighlighting, value);
+            this.RaisePropertyChanged(nameof(ShowMissingText));
+        }
+    }
+
+    public string ShowMissingText => IsHighlighting ? "Stop highlighting" : _missingCount == 1 ? "Show it" : "Show them";
+
+    /// <summary>Highlights (or stops highlighting) the workouts that are missing this value.</summary>
+    public ReactiveCommand<Unit, Unit> ShowMissingCommand { get; }
 
     public string Label { get; }
     public IBrush SeriesBrush => new SolidColorBrush(_seriesColor());
@@ -276,6 +328,7 @@ public sealed class AcwrSummaryViewModel : ReactiveObject
             Zone = "No ratio for this day yet";
             AcuteChronic = "";
             Note = "";
+            SetMissing(missing, missingWhat, opt);
             return;
         }
 
@@ -290,6 +343,7 @@ public sealed class AcwrSummaryViewModel : ReactiveObject
             Ratio = "≈" + Ratio;
             Zone = "Projected with your planned rides · " + Zone;
             Note = "";
+            SetMissing(0, missingWhat, opt);
             return;
         }
         AcuteChronic = $"Acute {Format.Whole(day.Acute)} / day   ·   Chronic {Format.Whole(day.Chronic)} / day";
@@ -297,11 +351,20 @@ public sealed class AcwrSummaryViewModel : ReactiveObject
         var notes = new List<string>();
         if (!day.HasEnoughHistory)
             notes.Add($"Fewer than {opt.ChronicDays} days of data before this day, so the ratio isn't reliable yet.");
-        if (missing > 0)
-            notes.Add(missing == 1
-                ? $"1 workout in the last {opt.ChronicDays} days has no {missingWhat}, so it counts as zero."
-                : $"{missing} workouts in the last {opt.ChronicDays} days have no {missingWhat}, so they count as zero.");
         Note = string.Join("\n", notes);
+        SetMissing(missing, missingWhat, opt);
+    }
+
+    private void SetMissing(int missing, string missingWhat, AcwrOptions opt)
+    {
+        _missingCount = missing;
+        MissingNote = missing switch
+        {
+            0 => "",
+            1 => $"1 workout in the last {opt.ChronicDays} days has no {missingWhat}, so it counts as zero.",
+            _ => $"{missing} workouts in the last {opt.ChronicDays} days have no {missingWhat}, so they count as zero.",
+        };
+        this.RaisePropertyChanged(nameof(ShowMissingText));
     }
 }
 

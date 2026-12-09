@@ -127,6 +127,22 @@ public class AcwrCalculatorTests
     }
 
     [Fact]
+    public void MissingWorkoutsListsThoseInTheWindowOldestFirst()
+    {
+        Workout At(int daysAgo, double? tss, bool planned = false) => new()
+        {
+            Source = planned ? WorkoutSource.Planned : WorkoutSource.Garmin,
+            StartLocal = Day0.AddDays(-daysAgo).ToDateTime(new TimeOnly(9, 0)), DurationSeconds = 3600, Tss = tss,
+        };
+        var inWindowNew = At(2, null);
+        var inWindowOld = At(20, null);
+        var w = new List<Workout> { inWindowNew, At(3, 60), inWindowOld, At(28, null), At(1, null, planned: true) };
+        var missing = AcwrCalculator.MissingWorkouts(w, LoadMetric.Tss, Day0, 28);
+        Assert.Equal(new[] { inWindowOld, inWindowNew }, missing); // 28 days ago is outside a 28-day window
+        Assert.Equal(2, AcwrCalculator.MissingInWindow(w, LoadMetric.Tss, Day0, 28));
+    }
+
+    [Fact]
     public void DeletedWorkoutsAreIgnored()
     {
         var w = Daily(100, 100);

@@ -81,6 +81,10 @@ When an import overlaps something already in the app (same Garmin activity ID, o
 - **Chart.** Shows the last 120 days ending at the end of the month on screen, with the zone bands behind the lines. Hover to read the values and click to jump to a day. Days before a full chronic window of history are drawn faded.
 - **Method.** Switch between EWMA and rolling averages, change the acute/chronic window lengths, and, for rolling averages, choose *Uncoupled*.
 
+### Finding workouts with no RPE or TSS
+
+A workout without an RPE (or without a TSS) counts as zero for that ratio, and the ratio card says how many there are in the chronic window. **Show them** under that note highlights those workouts: their days get an amber outline and a *No RPE* or *No TSS* tag on the calendar, their cards in the day panel are outlined and opened, and a bar above the calendar lists them. Click one in the bar to jump to its day and fill it in. Each drops off the list as you fill it in. **Stop highlighting** clears it.
+
 ## Undo and redo
 
 **Ctrl+Z** undoes and **Ctrl+Y** (or Ctrl+Shift+Z) redoes; on a Mac use ⌘Z and ⌘⇧Z. The ↶ ↷ buttons next to *Today* do the same, and hovering over them shows what they'll undo or redo. Undo covers everything you change: RPE, TSS overrides, notes, names and durations; adding, removing, planning, skipping or logging workouts; clearing planned rides; FTP; the ratio method and windows; and Garmin syncs and file imports. It goes back up to 100 steps.

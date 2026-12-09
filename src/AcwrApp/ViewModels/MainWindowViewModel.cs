@@ -61,8 +61,8 @@ public sealed partial class MainWindowViewModel : ReactiveObject
         Tracks = new TrackStore(AppPaths.TracksDir);
         _openUrl = openUrl ?? (_ => { });
         Update = new UpdateViewModel(updates ?? new UpdateService(), _openUrl);
-        RpeSummary = new AcwrSummaryViewModel("Session RPE", () => Palette.RpeSeries);
-        TssSummary = new AcwrSummaryViewModel("TSS", () => Palette.TssSeries);
+        RpeSummary = new AcwrSummaryViewModel("Session RPE", () => Palette.RpeSeries, () => ToggleMissingHighlight(LoadMetric.SessionRpe));
+        TssSummary = new AcwrSummaryViewModel("TSS", () => Palette.TssSeries, () => ToggleMissingHighlight(LoadMetric.Tss));
 
         var today0 = _today();
         _displayMonth = new DateOnly(today0.Year, today0.Month, 1);
@@ -244,6 +244,7 @@ public sealed partial class MainWindowViewModel : ReactiveObject
         cell.SetWorkouts(_store.On(cell.Date).ToList(),
             _store.PlannedOn(cell.Date).Select(p => (p, _store.StatusOf(p, today))).ToList(),
             _risks.GetValueOrDefault(cell.Date));
+        cell.MissingTag = MissingTagFor(cell.Date);
     }
 
     private void UpdateWeek(WeekSummaryViewModel week)
@@ -287,10 +288,11 @@ public sealed partial class MainWindowViewModel : ReactiveObject
         var plans = _store.PlannedOn(date).ToList();
         bool expand = done.Count + plans.Count <= 1; // several on a day start collapsed
         foreach (var w in done)
-            SelectedWorkouts.Add(new WorkoutViewModel(w, OnWorkoutChanged, expanded: expand)
+            SelectedWorkouts.Add(new WorkoutViewModel(w, OnWorkoutChanged, expanded: expand || _highlightIds.Contains(w.Id))
             {
                 ShowPower = ShowOnPowerCurve,
                 ShowMap = r => _ = ShowRideMapAsync(r),
+                MissingTag = MissingTagFor(w),
             });
         foreach (var p in plans)
         {
@@ -467,6 +469,7 @@ public sealed partial class MainWindowViewModel : ReactiveObject
         Plan?.RefreshUpcoming();
         Power?.Refresh();
         UpdateSummaries();
+        UpdateMissingHighlight();
     }
 
     private void UpdateSummaries()

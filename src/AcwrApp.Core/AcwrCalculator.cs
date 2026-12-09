@@ -117,5 +117,11 @@ public static class AcwrCalculator
 
     /// <summary>Workouts in the chronic window ending on <paramref name="date"/> that have no value for the metric.</summary>
     public static int MissingInWindow(IEnumerable<Workout> workouts, LoadMetric metric, DateOnly date, int days) =>
-        workouts.Count(w => !w.IsDeleted && !w.IsPlanned && w.Date <= date && w.Date > date.AddDays(-days) && w.Load(metric) is null);
+        MissingWorkouts(workouts, metric, date, days).Count;
+
+    /// <summary>The workouts behind <see cref="MissingInWindow"/>, oldest first.</summary>
+    public static List<Workout> MissingWorkouts(IEnumerable<Workout> workouts, LoadMetric metric, DateOnly date, int days) =>
+        workouts.Where(w => !w.IsDeleted && !w.IsPlanned && w.Date <= date && w.Date > date.AddDays(-days) && w.Load(metric) is null)
+            .OrderBy(w => w.StartLocal)
+            .ToList();
 }

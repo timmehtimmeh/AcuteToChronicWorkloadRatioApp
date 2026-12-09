@@ -35,6 +35,15 @@
     <Style Selector="Button.day:pressed /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource DayPressedBrush}" />
     </Style>
+    <Style Selector="Button.day.missing /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource MissingDayBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource MissingBorderBrush}" />
+      <Setter Property="BorderThickness" Value="2" />
+    </Style>
+    <Style Selector="Border.card.missing">
+      <Setter Property="BorderBrush" Value="{DynamicResource MissingBorderBrush}" />
+      <Setter Property="BorderThickness" Value="2" />
+    </Style>
     <Style Selector="Button.day.selected /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
       <Setter Property="BorderThickness" Value="2" />
@@ -113,6 +122,7 @@
     <DataTemplate DataType="vm:DayCellViewModel">
       <Button Classes="day"
               Classes.selected="{Binding IsSelected}"
+              Classes.missing="{Binding IsMissingHighlighted}"
               Command="{Binding SelectCommand}"
               ToolTip.Tip="{Binding RatioToolTip}">
         <Grid RowDefinitions="Auto,*,Auto" Opacity="{Binding Opacity}">
@@ -121,7 +131,11 @@
               <TextBlock Text="{Binding DayNumber}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" />
             </Border>
             <TextBlock Grid.Column="1" Text="{Binding DayTssText}" FontSize="10.5" Classes="muted"
-                       HorizontalAlignment="Right" VerticalAlignment="Center" />
+                       HorizontalAlignment="Right" VerticalAlignment="Center" IsVisible="{Binding ShowDayTss}" />
+            <Border Grid.Column="1" Background="{DynamicResource MissingBorderBrush}" CornerRadius="3" Padding="4,0"
+                    HorizontalAlignment="Right" VerticalAlignment="Center" IsVisible="{Binding IsMissingHighlighted}">
+              <TextBlock Text="{Binding MissingTag}" FontSize="10" FontWeight="Bold" Foreground="White" />
+            </Border>
           </Grid>
 
           <StackPanel Grid.Row="1" Spacing="2" Margin="0,3,0,0">
@@ -199,8 +213,15 @@
           </StackPanel>
           <TextBlock Grid.Column="1" Text="{Binding Ratio}" FontSize="26" FontWeight="Bold"
                      Foreground="{Binding RatioBrush}" VerticalAlignment="Center" Margin="10,0,0,0" />
-          <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding Note}" IsVisible="{Binding HasNote}"
-                     FontSize="11.5" Classes="warning" TextWrapping="Wrap" Margin="0,4,0,0" />
+          <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Spacing="2" Margin="0,4,0,0">
+            <TextBlock Text="{Binding Note}" IsVisible="{Binding HasNote}" FontSize="11.5" Classes="warning" TextWrapping="Wrap" />
+            <TextBlock IsVisible="{Binding HasMissing}" FontSize="11.5" Classes="warning" TextWrapping="Wrap">
+              <Run Text="{Binding MissingNote}" />
+            </TextBlock>
+            <Button Content="{Binding ShowMissingText}" Command="{Binding ShowMissingCommand}" IsVisible="{Binding HasMissing}"
+                    Classes="link" FontSize="12" Padding="0,1"
+                    ToolTip.Tip="Highlight those workouts on the calendar so you can fill them in" />
+          </StackPanel>
         </Grid>
       </Border>
     </DataTemplate>
@@ -254,7 +275,7 @@
 
     <!-- A workout (or planned ride) in the day panel; collapsible when the day has several -->
     <DataTemplate DataType="vm:WorkoutViewModel">
-      <Border Classes="card" Margin="0,0,0,10" Padding="0">
+      <Border Classes="card" Classes.missing="{Binding IsMissingHighlighted}" Margin="0,0,0,10" Padding="0">
         <StackPanel>
           <Button Classes="cardHeader" Command="{Binding ToggleCommand}" ToolTip.Tip="Show or hide the details">
             <Grid ColumnDefinitions="Auto,*,Auto">
@@ -265,10 +286,16 @@
                 <TextBlock Text="{Binding PlanStatusText}" FontSize="11.5" Foreground="{DynamicResource AccentBrush}"
                            IsVisible="{Binding IsPlanned}" TextWrapping="Wrap" />
               </StackPanel>
-              <Border Grid.Column="2" Background="{Binding CollapsedRpeBrush}" CornerRadius="4" Padding="6,1"
-                      VerticalAlignment="Center" Margin="8,0,0,0" IsVisible="{Binding ShowCollapsedRpe}">
-                <TextBlock Text="{Binding CollapsedRpeText}" FontSize="11" FontWeight="Bold" Foreground="White" />
-              </Border>
+              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" Margin="8,0,0,0">
+                <Border Background="{DynamicResource MissingBorderBrush}" CornerRadius="4" Padding="6,1"
+                        IsVisible="{Binding IsMissingHighlighted}">
+                  <TextBlock Text="{Binding MissingTag}" FontSize="11" FontWeight="Bold" Foreground="White" />
+                </Border>
+                <Border Background="{Binding CollapsedRpeBrush}" CornerRadius="4" Padding="6,1"
+                        IsVisible="{Binding ShowCollapsedRpe}">
+                  <TextBlock Text="{Binding CollapsedRpeText}" FontSize="11" FontWeight="Bold" Foreground="White" />
+                </Border>
+              </StackPanel>
             </Grid>
           </Button>
 
@@ -474,6 +501,28 @@
     <Border DockPanel.Dock="Top" Background="{DynamicResource ReminderBarBrush}" BorderBrush="{DynamicResource ReminderBarBorderBrush}"
             BorderThickness="0,0,0,1" Padding="14,6" IsVisible="{Binding HasReminders}">
       <ItemsControl ItemsSource="{Binding Reminders}" />
+    </Border>
+
+    <!-- Workouts missing RPE or TSS, while they're highlighted -->
+    <Border DockPanel.Dock="Top" Background="{DynamicResource MissingDayBrush}" BorderBrush="{DynamicResource MissingBorderBrush}"
+            BorderThickness="0,0,0,1" Padding="14,6" IsVisible="{Binding IsHighlightingMissing}">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <TextBlock Text="{Binding MissingBarText}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />
+        <ItemsControl Grid.Column="1" ItemsSource="{Binding MissingItems}" VerticalAlignment="Center">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="vm:MissingWorkoutItem">
+              <Button Content="{Binding Text}" Command="{Binding OpenCommand}" Classes="link" FontSize="12.5"
+                      Padding="0,1" Margin="0,0,14,0" ToolTip.Tip="Open this day to fill it in" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button Grid.Column="2" Content="Stop highlighting" Command="{Binding StopHighlightingCommand}" VerticalAlignment="Center" />
+      </Grid>
     </Border>
 
     <!-- Status bar -->

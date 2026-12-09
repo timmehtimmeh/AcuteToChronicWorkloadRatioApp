@@ -237,6 +237,22 @@ public sealed class WorkoutViewModel : ReactiveObject
 
     public bool NeedsRpe => Model.EffectiveRpe is null;
 
+    private string _missingTag = "";
+
+    /// <summary>"No TSS" / "No RPE" while workouts missing that value are highlighted, otherwise empty.</summary>
+    public string MissingTag
+    {
+        get => _missingTag;
+        set
+        {
+            if (_missingTag == value) return;
+            this.RaiseAndSetIfChanged(ref _missingTag, value);
+            this.RaisePropertyChanged(nameof(IsMissingHighlighted));
+        }
+    }
+
+    public bool IsMissingHighlighted => MissingTag.Length > 0;
+
     public void SetRpe(int? value)
     {
         Model.Rpe = value;

@@ -20,6 +20,8 @@
           <SolidColorBrush x:Key="DayPressedBrush" Color="#EAF0FF" />
           <SolidColorBrush x:Key="HeaderHoverBrush" Color="#F3F4F6" />
           <SolidColorBrush x:Key="ReminderBarBrush" Color="#FFF7E6" />
+          <SolidColorBrush x:Key="MissingDayBrush" Color="#FFF4DE" />
+          <SolidColorBrush x:Key="MissingBorderBrush" Color="#E59B14" />
           <SolidColorBrush x:Key="ReminderBarBorderBrush" Color="#F5C26B" />
           <SolidColorBrush x:Key="UpdateBarBrush" Color="#EAF2FF" />
           <SolidColorBrush x:Key="UpdateBarBorderBrush" Color="#9DBBF2" />
@@ -40,6 +42,8 @@
           <SolidColorBrush x:Key="DayPressedBrush" Color="#2C3650" />
           <SolidColorBrush x:Key="HeaderHoverBrush" Color="#2B2F36" />
           <SolidColorBrush x:Key="ReminderBarBrush" Color="#3A2F17" />
+          <SolidColorBrush x:Key="MissingDayBrush" Color="#3A2E14" />
+          <SolidColorBrush x:Key="MissingBorderBrush" Color="#F5A524" />
           <SolidColorBrush x:Key="ReminderBarBorderBrush" Color="#7A5B1E" />
           <SolidColorBrush x:Key="UpdateBarBrush" Color="#1D2A42" />
           <SolidColorBrush x:Key="UpdateBarBorderBrush" Color="#355189" />
