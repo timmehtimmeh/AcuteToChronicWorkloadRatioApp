@@ -88,7 +88,7 @@ A workout without an RPE (or without a TSS) counts as zero for that ratio, and t
 
 ### One method, or both
 
-**Settings → Ratio** chooses whether the app offers both methods (EWMA and rolling averages, side by side in the day panel, switched with the Method box under the calendar or **use this** in the day panel) or just one. With one method, the app always uses it and the switches are hidden.
+**Settings → Ratio** chooses whether the app offers both methods (EWMA and rolling averages, side by side in the day panel, switched with the Method box under the calendar or **use this** in the day panel) or just one. With one method, the app always uses it and the switches are hidden. The same tab shows the equations both methods use, with the numbers your current acute and chronic days give.
 
 ### Arranging the window
 

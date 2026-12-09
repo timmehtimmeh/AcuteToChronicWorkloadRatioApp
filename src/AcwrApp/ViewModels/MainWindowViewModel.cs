@@ -387,6 +387,30 @@ public sealed partial class MainWindowViewModel : ReactiveObject
         }
     }
 
+    /// <summary>The equations' numbers with your current windows (Settings → Ratio).</summary>
+    public string EquationValues
+    {
+        get
+        {
+            var o = _settings.ToOptions().Validated();
+            double la = 2.0 / (o.AcuteDays + 1), lc = 2.0 / (o.ChronicDays + 1);
+            return $"With your settings, A = {o.AcuteDays} and C = {o.ChronicDays}: λA = 2 ÷ {o.AcuteDays + 1} = {la:0.000} and " +
+                   $"λC = 2 ÷ {o.ChronicDays + 1} = {lc:0.000}, so with EWMA today's load makes up {la:P0} of the acute average " +
+                   $"and {lc:P1} of the chronic one; with rolling averages, 1/{o.AcuteDays} and 1/{o.ChronicDays}.";
+        }
+    }
+
+    // The same numbers piece by piece, for the typeset line on the Ratio tab.
+    private AcwrOptions EqOptions => _settings.ToOptions().Validated();
+    public string EqA => EqOptions.AcuteDays.ToString(CultureInfo.CurrentCulture);
+    public string EqC => EqOptions.ChronicDays.ToString(CultureInfo.CurrentCulture);
+    public string EqA1 => (EqOptions.AcuteDays + 1).ToString(CultureInfo.CurrentCulture);
+    public string EqC1 => (EqOptions.ChronicDays + 1).ToString(CultureInfo.CurrentCulture);
+    public string EqLambdaA => (2.0 / (EqOptions.AcuteDays + 1)).ToString("0.000", CultureInfo.CurrentCulture);
+    public string EqLambdaC => (2.0 / (EqOptions.ChronicDays + 1)).ToString("0.000", CultureInfo.CurrentCulture);
+    public string EqShareA => (2.0 / (EqOptions.AcuteDays + 1)).ToString("P0", CultureInfo.CurrentCulture);
+    public string EqShareC => (2.0 / (EqOptions.ChronicDays + 1)).ToString("P1", CultureInfo.CurrentCulture);
+
     public IReadOnlyList<string> MethodChoiceNames { get; } =
         new[] { "Show both, and let me switch between them", "EWMA (weighted) only", "Rolling averages only" };
 
@@ -434,6 +458,9 @@ public sealed partial class MainWindowViewModel : ReactiveObject
 
     private void SettingsChanged()
     {
+        foreach (var name in new[] { nameof(EquationValues), nameof(EqA), nameof(EqC), nameof(EqA1), nameof(EqC1),
+                     nameof(EqLambdaA), nameof(EqLambdaC), nameof(EqShareA), nameof(EqShareC) })
+            this.RaisePropertyChanged(name);
         if (_settingsPath != null) _settings.Save(_settingsPath);
         Recompute();
         Checkpoint("change ratio settings", "ratio-settings");

@@ -56,7 +56,8 @@
       </TabItem>
 
       <TabItem Header="Ratio" FontSize="15">
-        <StackPanel Spacing="12" Margin="2,8,2,8" DataContext="{Binding Main}" x:DataType="vm:MainWindowViewModel">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="10" Margin="2,8,14,8" DataContext="{Binding Main}" x:DataType="vm:MainWindowViewModel">
           <TextBlock Text="Which ratio methods to use" FontSize="15" FontWeight="SemiBold" />
           <ComboBox ItemsSource="{Binding MethodChoiceNames}" SelectedIndex="{Binding MethodChoiceIndex}" HorizontalAlignment="Stretch" />
           <TextBlock TextWrapping="Wrap" FontSize="13"
@@ -68,7 +69,29 @@
                      Text="EWMA (exponentially weighted moving averages) counts recent days more than older ones, so the ratio responds smoothly and doesn't jump when a big day drops out of the window." />
           <TextBlock TextWrapping="Wrap" FontSize="12" Classes="muted"
                      Text="Rolling averages count every day in the window equally: simpler, but a big day changes the ratio again when it leaves the window." />
+          <Separator />
+          <TextBlock Text="How the ratio is worked out" FontSize="15" FontWeight="SemiBold" />
+          <TextBlock TextWrapping="Wrap" FontSize="13" Text="Each day's load (L), added up over that day's workouts:" />
+          <TextBlock FontSize="15" Margin="12,0,0,0" TextWrapping="Wrap"><Run Text="Session RPE load = RPE × minutes" /></TextBlock>
+          <TextBlock FontSize="15" Margin="12,0,0,0" TextWrapping="Wrap"><Run Text="TSS = Garmin&#x27;s TSS, or yours; with power but no TSS: hours × IF² × 100,  IF = NP ÷ FTP" /></TextBlock>
+          <TextBlock Text="EWMA" FontSize="14" FontWeight="SemiBold" Margin="0,6,0,0" />
+          <TextBlock FontSize="15" Margin="12,0,0,0" TextWrapping="Wrap"><Run Text="λ" /><Run Text="A" FontSize="10.8" BaselineAlignment="Subscript" /><Run Text=" = 2 ÷ (A + 1)        λ" /><Run Text="C" FontSize="10.8" BaselineAlignment="Subscript" /><Run Text=" = 2 ÷ (C + 1)" /></TextBlock>
+          <TextBlock FontSize="15" Margin="12,0,0,0" TextWrapping="Wrap"><Run Text="Acute" /><Run Text="t" FontSize="10.8" BaselineAlignment="Subscript" /><Run Text=" = λ" /><Run Text="A" FontSize="10.8" BaselineAlignment="Subscript" /><Run Text=" · L" /><Run Text="t" FontSize="10.8" BaselineAlignment="Subscript" /><Run Text=" + (1 − λ" /><Run Text="A" FontSize="10.8" BaselineAlignment="Subscript" /><Run Text=") · Acute" /><Run Text="t−1" FontSize="10.8" BaselineAlignment="Subscript" /></TextBlock>
+          <TextBlock FontSize="15" Margin="12,0,0,0" TextWrapping="Wrap"><Run Text="Chronic" /><Run Text="t" FontSize="10.8" BaselineAlignment="Subscript" /><Run Text=" = λ" /><Run Text="C" FontSize="10.8" BaselineAlignment="Subscript" /><Run Text=" · L" /><Run Text="t" FontSize="10.8" BaselineAlignment="Subscript" /><Run Text=" + (1 − λ" /><Run Text="C" FontSize="10.8" BaselineAlignment="Subscript" /><Run Text=") · Chronic" /><Run Text="t−1" FontSize="10.8" BaselineAlignment="Subscript" /></TextBlock>
+          <TextBlock TextWrapping="Wrap" FontSize="12" Classes="muted" Margin="12,0,0,0" Text="Both start at the average daily load of your first C days, so early ratios aren't inflated." />
+          <TextBlock Text="Rolling averages" FontSize="14" FontWeight="SemiBold" Margin="0,6,0,0" />
+          <TextBlock FontSize="15" Margin="12,0,0,0" TextWrapping="Wrap"><Run Text="Acute" /><Run Text="t" FontSize="10.8" BaselineAlignment="Subscript" /><Run Text=" = (L" /><Run Text="t" FontSize="10.8" BaselineAlignment="Subscript" /><Run Text=" + L" /><Run Text="t−1" FontSize="10.8" BaselineAlignment="Subscript" /><Run Text=" + … + L" /><Run Text="t−A+1" FontSize="10.8" BaselineAlignment="Subscript" /><Run Text=") ÷ A" /></TextBlock>
+          <TextBlock FontSize="15" Margin="12,0,0,0" TextWrapping="Wrap"><Run Text="Chronic" /><Run Text="t" FontSize="10.8" BaselineAlignment="Subscript" /><Run Text=" = (L" /><Run Text="t" FontSize="10.8" BaselineAlignment="Subscript" /><Run Text=" + L" /><Run Text="t−1" FontSize="10.8" BaselineAlignment="Subscript" /><Run Text=" + … + L" /><Run Text="t−C+1" FontSize="10.8" BaselineAlignment="Subscript" /><Run Text=") ÷ C" /></TextBlock>
+          <TextBlock FontSize="15" Margin="12,0,0,0" TextWrapping="Wrap"><Run Text="Uncoupled:  Chronic" /><Run Text="t" FontSize="10.8" BaselineAlignment="Subscript" /><Run Text=" = (L" /><Run Text="t−A" FontSize="10.8" BaselineAlignment="Subscript" /><Run Text=" + … + L" /><Run Text="t−C+1" FontSize="10.8" BaselineAlignment="Subscript" /><Run Text=") ÷ (C − A)" /></TextBlock>
+          <TextBlock Text="The ratio" FontSize="14" FontWeight="SemiBold" Margin="0,6,0,0" />
+          <TextBlock FontSize="15" Margin="12,0,0,0" TextWrapping="Wrap"><Run Text="ACWR" /><Run Text="t" FontSize="10.8" BaselineAlignment="Subscript" /><Run Text=" = Acute" /><Run Text="t" FontSize="10.8" BaselineAlignment="Subscript" /><Run Text=" ÷ Chronic" /><Run Text="t" FontSize="10.8" BaselineAlignment="Subscript" /></TextBlock>
+          <TextBlock TextWrapping="Wrap" FontSize="12" Classes="muted" Margin="12,0,0,0" Text="Under 0.8 low · 0.8–1.3 the sweet spot · 1.3–1.5 high · over 1.5 very high." />
+          <TextBlock TextWrapping="Wrap" FontSize="12" Classes="muted" Text="L is the load on day t, A the acute days and C the chronic days (set under the chart)." />
+          <TextBlock TextWrapping="Wrap" FontSize="13">
+            <Run Text="With your settings, A = " /><Run Text="{Binding EqA}" /><Run Text=" and C = " /><Run Text="{Binding EqC}" /><Run Text=": λ" /><Run Text="A" FontSize="9.4" BaselineAlignment="Subscript" /><Run Text=" = 2 ÷ " /><Run Text="{Binding EqA1}" /><Run Text=" = " /><Run Text="{Binding EqLambdaA}" FontWeight="SemiBold" /><Run Text=" and λ" /><Run Text="C" FontSize="9.4" BaselineAlignment="Subscript" /><Run Text=" = 2 ÷ " /><Run Text="{Binding EqC1}" /><Run Text=" = " /><Run Text="{Binding EqLambdaC}" FontWeight="SemiBold" /><Run Text=". So with EWMA, today's load makes up " /><Run Text="{Binding EqShareA}" FontWeight="SemiBold" /><Run Text=" of the acute average and " /><Run Text="{Binding EqShareC}" FontWeight="SemiBold" /><Run Text=" of the chronic one; with rolling averages, 1/" /><Run Text="{Binding EqA}" /><Run Text=" and 1/" /><Run Text="{Binding EqC}" /><Run Text="." />
+          </TextBlock>
         </StackPanel>
+        </ScrollViewer>
       </TabItem>
 
       <TabItem Header="Reminders" FontSize="15">
