@@ -78,7 +78,7 @@ When an import overlaps something already in the app (same Garmin activity ID, o
 - **TSS override.** Type a TSS for a session without one, or to replace Garmin's number. Leave the box empty to use Garmin's TSS.
 - **+ Add workout** adds a session that isn't on Garmin (gym, yoga…) with a name, duration, RPE and optional TSS.
 - **Remove** leaves a workout out of the calendar and the ratio. A Garmin re-sync won't bring it back.
-- **Load numbers.** Below the two ratio cards, a table shows the selected day's acute load, chronic load and ratio by **both** methods (EWMA and rolling averages), for session RPE and TSS. It also shows that day's own load. The method the calendar and chart are using is marked *in use*. All loads are per day.
+- **Load numbers.** Below the two ratio cards, a table shows the selected day's acute load, chronic load and ratio by **both** methods (EWMA and rolling averages), for session RPE and TSS. It also shows that day's own load. The method the calendar and chart are using is marked *in use*. All loads are per day. Click **use this** next to the other method to switch to it (the same as the **Method** box under the calendar; Ctrl+Z undoes it).
 - **Chart.** Shows the last 120 days ending at the end of the month on screen, with the zone bands behind the lines. Hover to read the values and click to jump to a day. Days before a full chronic window of history are drawn faded.
 - **Method.** Switch between EWMA and rolling averages, change the acute/chronic window lengths, and, for rolling averages, choose *Uncoupled*.
 

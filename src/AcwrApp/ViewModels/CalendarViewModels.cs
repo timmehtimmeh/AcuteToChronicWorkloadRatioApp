@@ -372,7 +372,12 @@ public sealed class AcwrSummaryViewModel : ReactiveObject
 public sealed record LoadNumberRow(string Metric, IBrush MetricBrush, string Acute, string Chronic, string Ratio, IBrush RatioBrush);
 
 /// <summary>One method (EWMA or rolling averages) in the load table.</summary>
-public sealed record LoadMethodSection(string Name, bool IsActive, IReadOnlyList<LoadNumberRow> Rows);
+/// <param name="UseCommand">Switches the app to this method (shown as "use this" when it isn't in use).</param>
+public sealed record LoadMethodSection(string Name, bool IsActive, IReadOnlyList<LoadNumberRow> Rows,
+    ReactiveCommand<Unit, Unit>? UseCommand = null)
+{
+    public bool CanUse => !IsActive && UseCommand != null;
+}
 
 /// <summary>
 /// The selected day's acute and chronic loads and ratios by both methods, for both metrics, in load per day.
@@ -389,6 +394,11 @@ public sealed class LoadNumbersViewModel : ReactiveObject
     public string Title { get => _title; private set => this.RaiseAndSetIfChanged(ref _title, value); }
     public string DayLoad { get => _dayLoad; private set => this.RaiseAndSetIfChanged(ref _dayLoad, value); }
     public IReadOnlyList<LoadMethodSection> Sections { get => _sections; private set => this.RaiseAndSetIfChanged(ref _sections, value); }
+
+    /// <summary>Called when you pick a method from this panel.</summary>
+    public Action<AcwrMethod>? UseMethod { get; set; }
+
+    private ReactiveCommand<Unit, Unit>? _useEwma, _useRolling;
 
     public void Update(DateOnly date, AcwrOptions opt, AcwrDay? ewmaRpe, AcwrDay? ewmaTss, AcwrDay? rollingRpe, AcwrDay? rollingTss)
     {
@@ -407,18 +417,20 @@ public sealed class LoadNumbersViewModel : ReactiveObject
             d is { HasEnoughHistory: true } ? Palette.For(AcwrCalculator.Classify(d.Ratio)) : Palette.Muted);
 
         var rollingName = $"Rolling averages ({opt.AcuteDays} ÷ {opt.ChronicDays} days{(opt.Uncoupled ? ", uncoupled" : "")})";
+        _useEwma ??= ReactiveCommand.Create(() => UseMethod?.Invoke(AcwrMethod.Ewma));
+        _useRolling ??= ReactiveCommand.Create(() => UseMethod?.Invoke(AcwrMethod.RollingAverage));
         Sections = new[]
         {
             new LoadMethodSection($"EWMA ({opt.AcuteDays} / {opt.ChronicDays} days)", opt.Method == AcwrMethod.Ewma, new[]
             {
                 Row("Session RPE", RpeBrush, ewmaRpe),
                 Row("TSS", TssBrush, ewmaTss),
-            }),
+            }, _useEwma),
             new LoadMethodSection(rollingName, opt.Method == AcwrMethod.RollingAverage, new[]
             {
                 Row("Session RPE", RpeBrush, rollingRpe),
                 Row("TSS", TssBrush, rollingTss),
-            }),
+            }, _useRolling),
         };
     }
 }

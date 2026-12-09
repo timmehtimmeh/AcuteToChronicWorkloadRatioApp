@@ -277,9 +277,12 @@
                     <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" />
                     <Border IsVisible="{Binding IsActive}" Background="{DynamicResource AccentBrush}" CornerRadius="3"
                             Padding="5,0" VerticalAlignment="Center"
-                            ToolTip.Tip="The method the calendar and chart are using">
+                            ToolTip.Tip="The method the calendar, chart and plans are using">
                       <TextBlock Text="in use" FontSize="10" Foreground="White" />
                     </Border>
+                    <Button Content="use this" Command="{Binding UseCommand}" IsVisible="{Binding CanUse}" Classes="link"
+                            FontSize="11.5" Padding="0" VerticalAlignment="Center"
+                            ToolTip.Tip="Switch the calendar, chart and plans to this method (same as the Method box under the calendar; Ctrl+Z undoes)" />
                   </StackPanel>
                   <ItemsControl ItemsSource="{Binding Rows}">
                     <ItemsControl.ItemTemplate>
