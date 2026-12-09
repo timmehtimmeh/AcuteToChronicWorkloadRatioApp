@@ -386,6 +386,14 @@
           <Button Content="›" Command="{Binding NextMonthCommand}" Width="36" HorizontalContentAlignment="Center"
                   ToolTip.Tip="Next month" />
           <Button Content="Today" Command="{Binding TodayCommand}" Margin="6,0,0,0" />
+          <Button Command="{Binding UndoCommand}" ToolTip.Tip="{Binding UndoToolTip}" Margin="12,0,0,0" Padding="8,6">
+            <Path Data="M 6 3 L 2 7 L 6 11 M 2 7 H 11 A 5 5 0 0 1 11 17 H 7" Width="16" Height="16" Stretch="Uniform"
+                  Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round" />
+          </Button>
+          <Button Command="{Binding RedoCommand}" ToolTip.Tip="{Binding RedoToolTip}" Padding="8,6">
+            <Path Data="M 12 3 L 16 7 L 12 11 M 16 7 H 7 A 5 5 0 0 0 7 17 H 11" Width="16" Height="16" Stretch="Uniform"
+                  Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round" />
+          </Button>
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right"
                     VerticalAlignment="Center" Margin="0,0,20,0">

@@ -18,6 +18,22 @@ public partial class MainWindow : Window
 
     private MainWindowViewModel? Vm => DataContext as MainWindowViewModel;
 
+    /// <summary>
+    /// Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z too; ⌘ on macOS). A text box that's being edited gets the keys first and
+    /// undoes its own typing; everywhere else they undo and redo changes in the app.
+    /// </summary>
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Handled || Vm is not { } vm) return;
+        var command = e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta | KeyModifiers.Shift);
+        bool cmd = command.HasFlag(KeyModifiers.Control) || command.HasFlag(KeyModifiers.Meta);
+        if (!cmd) return;
+        bool shift = command.HasFlag(KeyModifiers.Shift);
+        if (e.Key == Key.Z && !shift) { vm.Undo(); e.Handled = true; }
+        else if (e.Key == Key.Y || (e.Key == Key.Z && shift)) { vm.Redo(); e.Handled = true; }
+    }
+
     private async void OnSyncClick(object? sender, RoutedEventArgs e)
     {
         if (Vm is not { } vm) return;

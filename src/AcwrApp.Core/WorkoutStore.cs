@@ -76,6 +76,13 @@ public sealed class WorkoutStore
 
     public void Add(Workout w) => _workouts.Add(w);
 
+    /// <summary>Replaces every workout (used by undo/redo).</summary>
+    public void ReplaceAll(IEnumerable<Workout> workouts)
+    {
+        _workouts.Clear();
+        _workouts.AddRange(workouts);
+    }
+
     public Workout? Find(string id) => _workouts.FirstOrDefault(w => w.Id == id);
 
     /// <summary>

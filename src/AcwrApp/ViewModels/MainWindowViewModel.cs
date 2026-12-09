@@ -90,6 +90,7 @@ public sealed partial class MainWindowViewModel : ReactiveObject
         Select(_selectedDate);
         Plan = new PlanViewModel(this);
         InitReminders();
+        InitUndo();
         if (_store.Live.Any() == false)
             StatusText = "No workouts yet. Press Sync Garmin to pull them from Garmin Connect, or Import files… for FIT/CSV exports.";
     }
@@ -301,10 +302,14 @@ public sealed partial class MainWindowViewModel : ReactiveObject
         if (affectsLoad) Recompute();
         if (vm.IsPlanned) RefreshReminderBar();
         _saveRequests.OnNext(Unit.Default);
+        var (what, key) = Describe(vm);
+        Checkpoint(what, key);
     }
 
     /// <summary>Future days get a planned ride; today and earlier get a workout you did.</summary>
     public string AddButtonText => _selectedDate > _today() ? "+ Plan a ride" : "+ Add workout";
+
+    private string _pendingAddDescription = "add a workout";
 
     private void AddManualWorkout()
     {
@@ -319,11 +324,13 @@ public sealed partial class MainWindowViewModel : ReactiveObject
                 DurationSeconds = 3600,
             };
         if (w.IsPlanned) w.Name = "Planned ride";
+        _pendingAddDescription = w.IsPlanned ? "plan a ride" : "add a workout";
         _store.Add(w);
         RefreshDay(_selectedDate);
         Select(_selectedDate);
         Recompute();
         SaveNow();
+        Checkpoint(_pendingAddDescription);
     }
 
     // ---- Ratio settings ----
@@ -386,6 +393,7 @@ public sealed partial class MainWindowViewModel : ReactiveObject
     {
         if (_settingsPath != null) _settings.Save(_settingsPath);
         Recompute();
+        Checkpoint("change ratio settings", "ratio-settings");
     }
 
     // ---- Ratios and chart ----
@@ -488,6 +496,7 @@ public sealed partial class MainWindowViewModel : ReactiveObject
             this.RaisePropertyChanged();
             if (_settingsPath != null) _settings.Save(_settingsPath);
             ApplyFtp();
+            Checkpoint($"change FTP to {(ftp is { } f ? f + " W" : "none")}", "ftp");
         }
     }
 
@@ -569,6 +578,7 @@ public sealed partial class MainWindowViewModel : ReactiveObject
         }
 
         IsBusy = true;
+        _holdCheckpoints = true;
         try
         {
             var since = GarminSync.SyncStart(_settings, DateTime.Now);
@@ -588,6 +598,8 @@ public sealed partial class MainWindowViewModel : ReactiveObject
             BuildCalendar();
             Recompute();
             Select(_selectedDate);
+            _holdCheckpoints = false;
+            Checkpoint("Garmin sync");
 
             int estimated = fetched.Count(w => w.TssIsEstimated);
             int noTss = fetched.Count(w => w.EffectiveTss is null);
@@ -606,6 +618,7 @@ public sealed partial class MainWindowViewModel : ReactiveObject
         }
         finally
         {
+            _holdCheckpoints = false;
             IsBusy = false;
         }
     }
@@ -624,6 +637,7 @@ public sealed partial class MainWindowViewModel : ReactiveObject
             var merge = _store.Merge(workouts);
             TssEstimator.Apply(_store.All, _settings.Ftp);
             SaveNow();
+            Checkpoint(paths.Count == 1 ? $"import {Path.GetFileName(paths[0])}" : $"import {paths.Count} files");
 
             // Jump to the newest imported workout if it isn't on screen.
             if (workouts.Count > 0)

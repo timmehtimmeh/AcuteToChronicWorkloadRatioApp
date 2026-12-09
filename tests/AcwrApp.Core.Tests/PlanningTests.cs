@@ -367,3 +367,81 @@ public class ClearPlansTests
         Assert.DoesNotContain(rest, store.All);
     }
 }
+
+public class UndoTests
+{
+    [Fact]
+    public void UndoAndRedoWalkThroughSteps()
+    {
+        var h = new UndoHistory("a");
+        h.Commit("b", "first");
+        h.Commit("c", "second");
+        Assert.Equal("second", h.UndoDescription);
+        Assert.Equal(("b", "second"), h.Undo()!.Value);
+        Assert.Equal(("a", "first"), h.Undo()!.Value);
+        Assert.Null(h.Undo());
+        Assert.Equal(("b", "first"), h.Redo()!.Value);
+        Assert.Equal(("c", "second"), h.Redo()!.Value);
+        Assert.False(h.CanRedo);
+    }
+
+    [Fact]
+    public void ANewChangeClearsRedo()
+    {
+        var h = new UndoHistory("a");
+        h.Commit("b", "x");
+        h.Undo();
+        h.Commit("z", "y");
+        Assert.False(h.CanRedo);
+        Assert.Equal(("a", "y"), h.Undo()!.Value);
+    }
+
+    [Fact]
+    public void TypingInOneBoxIsOneStep()
+    {
+        var t = new DateTime(2026, 12, 8, 20, 0, 0);
+        var h = new UndoHistory("", () => t);
+        foreach (var text in new[] { "l", "le", "leg", "legs" }) { h.Commit(text, "notes", "w1:notes"); t = t.AddMilliseconds(300); }
+        Assert.Equal(("", "notes"), h.Undo()!.Value);
+        Assert.False(h.CanUndo);
+
+        // After a pause, or with another key, it's a new step.
+        var h2 = new UndoHistory("", () => t);
+        h2.Commit("a", "notes", "k");
+        t = t.AddSeconds(5);
+        h2.Commit("ab", "notes", "k");
+        h2.Commit("ab!", "rpe", null);
+        h2.Undo(); h2.Undo();
+        Assert.Equal("a", h2.Current);
+    }
+
+    [Fact]
+    public void NoChangeNoStep()
+    {
+        var h = new UndoHistory("a");
+        Assert.False(h.Commit("a", "nothing"));
+        Assert.False(h.CanUndo);
+    }
+
+    [Fact]
+    public void SnapshotRestoresWorkoutsAndSettingsButKeepsReminderCounts()
+    {
+        var store = new WorkoutStore(Path.GetTempFileName());
+        var settings = new AppSettings { Ftp = 250 };
+        var plan = RideCatalog.Rides.First().ToPlannedWorkout(new DateOnly(2026, 12, 9));
+        store.Add(plan);
+        var before = UndoSnapshot.Capture(store, settings);
+
+        store.Add(new Workout { Source = WorkoutSource.Manual, StartLocal = new DateTime(2026, 12, 8, 12, 0, 0), DurationSeconds = 600, Rpe = 4 });
+        settings.Ftp = 300;
+        settings.Method = AcwrMethod.RollingAverage;
+        plan.PlanRemindersSent = 1; // a reminder went out in between
+
+        UndoSnapshot.Restore(before, store, settings);
+        var restoredPlan = Assert.Single(store.All);
+        Assert.Equal(plan.Id, restoredPlan.Id);
+        Assert.Equal(1, restoredPlan.PlanRemindersSent);
+        Assert.Equal(250, settings.Ftp);
+        Assert.Equal(AcwrMethod.Ewma, settings.Method);
+    }
+}

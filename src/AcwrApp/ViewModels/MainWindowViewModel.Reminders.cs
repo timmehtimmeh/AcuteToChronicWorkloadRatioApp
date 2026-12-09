@@ -97,6 +97,7 @@ public sealed partial class MainWindowViewModel
         if (due.Count > 0)
         {
             SaveNow();
+            AcceptWithoutUndo();
             RefreshReminderBar();
         }
     }
@@ -226,6 +227,7 @@ public sealed partial class MainWindowViewModel
         Select(_selectedDate);
         RefreshReminderBar();
         StatusText = $"Logged {plan.Name} on {plan.Date:ddd, MMM d} from your plan. It now counts towards the ratio.";
+        Checkpoint($"log {plan.Name} from the plan");
     }
 
     public void SkipPlan(Workout plan)
@@ -239,6 +241,7 @@ public sealed partial class MainWindowViewModel
         Select(_selectedDate);
         RefreshReminderBar();
         StatusText = $"Skipped {plan.Name} on {plan.Date:ddd, MMM d}.";
+        Checkpoint($"skip {plan.Name}");
     }
 
     // ---- Settings: reminders and background ----

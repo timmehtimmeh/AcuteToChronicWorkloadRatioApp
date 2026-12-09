@@ -64,11 +64,14 @@ public sealed class WorkoutViewModel : ReactiveObject
 
         RpeOptions = Enumerable.Range(1, 10).Select(i => new RpeOptionViewModel(i, this)).ToList();
         ClearRpeCommand = ReactiveCommand.Create(() => SetRpe(null));
-        RemoveCommand = ReactiveCommand.Create(() => { Model.IsDeleted = true; _changed(this, true); });
+        RemoveCommand = ReactiveCommand.Create(() => { Model.IsDeleted = true; LastChange = "remove"; _changed(this, true); });
         SyncRpeButtons();
     }
 
     public Workout Model { get; }
+
+    /// <summary>What the last edit was ("rpe", "tss", "notes", "name", "duration", "remove"), for undo.</summary>
+    public string LastChange { get; private set; } = "";
 
     public IReadOnlyList<RpeOptionViewModel> RpeOptions { get; }
     public ReactiveCommand<Unit, Unit> ClearRpeCommand { get; }
@@ -201,6 +204,7 @@ public sealed class WorkoutViewModel : ReactiveObject
         Model.Rpe = value;
         SyncRpeButtons();
         RaiseLoadProperties();
+        LastChange = "rpe";
         _changed(this, true);
     }
 
@@ -245,6 +249,7 @@ public sealed class WorkoutViewModel : ReactiveObject
             {
                 Model.TssOverride = parsed;
                 RaiseLoadProperties();
+                LastChange = "tss";
                 _changed(this, true);
             }
         }
@@ -263,6 +268,7 @@ public sealed class WorkoutViewModel : ReactiveObject
             this.RaiseAndSetIfChanged(ref _name, value);
             Model.Name = value;
             this.RaisePropertyChanged(nameof(Title));
+            LastChange = "name";
             _changed(this, false);
         }
     }
@@ -279,6 +285,7 @@ public sealed class WorkoutViewModel : ReactiveObject
                 Model.DurationSeconds = (double)m * 60;
                 this.RaisePropertyChanged(nameof(Subtitle));
                 RaiseLoadProperties();
+                LastChange = "duration";
                 _changed(this, true);
             }
         }
@@ -292,6 +299,7 @@ public sealed class WorkoutViewModel : ReactiveObject
             if (Equals(_notes, value)) return;
             this.RaiseAndSetIfChanged(ref _notes, value);
             Model.Notes = value;
+            LastChange = "notes";
             _changed(this, false);
         }
     }

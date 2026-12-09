@@ -35,6 +35,7 @@ public sealed partial class MainWindowViewModel
         StatusText = list.Count == 1
             ? $"Planned {list[0].Name} on {list[0].Date:ddd, MMM d}."
             : $"Added {list.Count} planned days to the calendar.";
+        Checkpoint(list.Count == 1 ? $"plan {list[0].Name} on {list[0].Date:ddd MMM d}" : $"add {list.Count} planned days");
     }
 
     internal int UpcomingPlanCount => _store.UpcomingPlans(_today()).Count();
@@ -50,6 +51,7 @@ public sealed partial class MainWindowViewModel
         Select(_selectedDate);
         RefreshReminderBar();
         StatusText = removed == 1 ? "Removed 1 planned day." : $"Removed {removed} planned days.";
+        Checkpoint("clear planned rides");
         return removed;
     }
 

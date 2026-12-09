@@ -77,6 +77,15 @@ When an import overlaps something already in the app (same Garmin activity ID, o
 - **Chart.** Shows the last 120 days ending at the end of the month on screen, with the zone bands behind the lines. Hover to read the values and click to jump to a day. Days before a full chronic window of history are drawn faded.
 - **Method.** Switch between EWMA and rolling averages, change the acute/chronic window lengths, and, for rolling averages, choose *Uncoupled*.
 
+## Undo and redo
+
+**Ctrl+Z** undoes and **Ctrl+Y** (or Ctrl+Shift+Z) redoes; on a Mac use ⌘Z and ⌘⇧Z. The ↶ ↷ buttons next to *Today* do the same, and hovering over them shows what they'll undo or redo. Undo covers everything you change: RPE, TSS overrides, notes, names and durations; adding, removing, planning, skipping or logging workouts; clearing planned rides; FTP; the ratio method and windows; and Garmin syncs and file imports. It goes back up to 100 steps.
+
+- Quick repeated edits to the same thing (typing in a box, clicking a spinner) count as one step.
+- While you're typing in a text box, Ctrl+Z first undoes the typing in that box, as usual.
+- Undo never brings back a reminder notification that has already gone out.
+- The history lasts until you quit the app.
+
 ## Planning ahead
 
 Open the **Plan ahead** tab in the right-hand panel.
