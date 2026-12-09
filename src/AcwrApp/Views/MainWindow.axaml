@@ -725,30 +725,44 @@
                   <StackPanel>
                     <Button Classes="cardHeader" Command="{Binding ToggleSuggestCommand}" ToolTip.Tip="Show or hide">
                       <Grid ColumnDefinitions="Auto,*">
-                        <TextBlock Text="{Binding SuggestChevron}" Classes="muted" Width="16" FontSize="13" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding SuggestChevron}" Classes="muted" Width="16" FontSize="13" VerticalAlignment="Top" Margin="0,3,0,0" />
                         <StackPanel Grid.Column="1" Spacing="1">
                           <TextBlock Text="Suggest rides" Classes="h2" FontSize="16" />
-                          <TextBlock Text="A plan for the next few days that stays in the green" Classes="muted" FontSize="12" />
+                          <TextBlock Text="A plan for the next few days that stays in the green" Classes="muted" FontSize="12" TextWrapping="Wrap" />
                         </StackPanel>
                       </Grid>
                     </Button>
                     <StackPanel Spacing="10" Margin="12,0,12,12" IsVisible="{Binding IsSuggestExpanded}">
                       <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
                                  Text="Rides or rest days that keep both ratios in the green zone (0.8–1.3). Days you've already planned are kept. Planned rides never count towards your ratio until they're recorded." />
-                      <Grid ColumnDefinitions="Auto,Auto,Auto,Auto" RowDefinitions="Auto,Auto">
-                        <TextBlock Text="From" VerticalAlignment="Center" Margin="0,0,6,6" />
-                        <ComboBox Grid.Column="1" ItemsSource="{Binding StartOptions}" SelectedIndex="{Binding StartIndex}" Width="120" Margin="0,0,14,6" />
-                        <TextBlock Grid.Column="2" Text="Days" VerticalAlignment="Center" Margin="0,0,6,6" />
-                        <NumericUpDown Grid.Column="3" Value="{Binding Days}" Minimum="1" Maximum="14" Increment="1" FormatString="0" Width="105" Margin="0,0,0,6" />
-                        <TextBlock Grid.Row="1" Text="Aim for" VerticalAlignment="Center" Margin="0,0,6,0" />
-                        <NumericUpDown Grid.Row="1" Grid.Column="1" Value="{Binding Target}" Minimum="0.9" Maximum="1.25" Increment="0.05" FormatString="0.00" Width="120"
-                                       Margin="0,0,14,0"
-                                       ToolTip.Tip="1.0 holds your fitness steady; up to about 1.2 builds it while staying green." />
-                        <TextBlock Grid.Row="1" Grid.Column="2" Text="Rest days" VerticalAlignment="Center" Margin="0,0,6,0" />
-                        <NumericUpDown Grid.Row="1" Grid.Column="3" Value="{Binding RestDays}" Minimum="0" Maximum="14" Increment="1" FormatString="0" Width="105"
-                                       Watermark="auto"
-                                       ToolTip.Tip="How many rest days the plan should have (rest days already planned count). The planner puts them where they keep the ratio greenest. Leave empty to let it decide." />
-                      </Grid>
+                      <!-- Label + box pairs that wrap: two per line when there's room, one per line when narrow. -->
+                      <WrapPanel>
+                        <WrapPanel.Styles>
+                          <Style Selector="TextBlock.pairLabel">
+                            <Setter Property="MinWidth" Value="66" />
+                            <Setter Property="VerticalAlignment" Value="Center" />
+                          </Style>
+                        </WrapPanel.Styles>
+                        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,6">
+                          <TextBlock Classes="pairLabel" Text="From" />
+                          <ComboBox ItemsSource="{Binding StartOptions}" SelectedIndex="{Binding StartIndex}" Width="140" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,6">
+                          <TextBlock Classes="pairLabel" Text="Days" />
+                          <NumericUpDown Value="{Binding Days}" Minimum="1" Maximum="14" Increment="1" FormatString="0" Width="140" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,6">
+                          <TextBlock Classes="pairLabel" Text="Aim for" />
+                          <NumericUpDown Value="{Binding Target}" Minimum="0.9" Maximum="1.25" Increment="0.05" FormatString="0.00" Width="140"
+                                         ToolTip.Tip="1.0 holds your fitness steady; up to about 1.2 builds it while staying green." />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,6">
+                          <TextBlock Classes="pairLabel" Text="Rest days" />
+                          <NumericUpDown Value="{Binding RestDays}" Minimum="0" Maximum="14" Increment="1" FormatString="0" Width="140"
+                                         Watermark="auto"
+                                         ToolTip.Tip="How many rest days the plan should have (rest days already planned count). The planner puts them where they keep the ratio greenest. Leave empty to let it decide." />
+                        </StackPanel>
+                      </WrapPanel>
                       <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button Content="Suggest" Classes="accent" Command="{Binding SuggestCommand}" />
                         <Button Content="Add all to calendar" Command="{Binding AddAllCommand}" IsVisible="{Binding CanAddAll}" />
@@ -763,10 +777,10 @@
                   <StackPanel>
                     <Button Classes="cardHeader" Command="{Binding ToggleCheckCommand}" ToolTip.Tip="Show or hide">
                       <Grid ColumnDefinitions="Auto,*">
-                        <TextBlock Text="{Binding CheckChevron}" Classes="muted" Width="16" FontSize="13" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding CheckChevron}" Classes="muted" Width="16" FontSize="13" VerticalAlignment="Top" Margin="0,3,0,0" />
                         <StackPanel Grid.Column="1" Spacing="1">
                           <TextBlock Text="Go / no-go" Classes="h2" FontSize="16" />
-                          <TextBlock Text="Check a ride you're thinking of doing" Classes="muted" FontSize="12" />
+                          <TextBlock Text="Check a ride you're thinking of doing" Classes="muted" FontSize="12" TextWrapping="Wrap" />
                         </StackPanel>
                       </Grid>
                     </Button>
@@ -791,7 +805,30 @@
 
                       <Border Classes="subtle" IsVisible="{Binding HasResult}">
                         <StackPanel Spacing="6">
-                          <TextBlock Text="{Binding VerdictText}" FontSize="24" FontWeight="Bold" Foreground="{Binding VerdictBrush}" />
+                          <StackPanel Orientation="Horizontal" Spacing="10">
+                            <!-- NO GO: a stop sign -->
+                            <Viewbox Width="34" Height="34" IsVisible="{Binding ShowStopSign}" VerticalAlignment="Center">
+                              <Canvas Width="100" Height="100">
+                                <Polygon Points="29.3,0 70.7,0 100,29.3 100,70.7 70.7,100 29.3,100 0,70.7 0,29.3" Fill="#D93A3F" />
+                                <Polygon Points="31.4,5 68.6,5 95,31.4 95,68.6 68.6,95 31.4,95 5,68.6 5,31.4"
+                                         Stroke="White" StrokeThickness="4" />
+                                <TextBlock Canvas.Left="0" Canvas.Top="32" Width="100" Text="STOP" FontSize="27" FontWeight="Bold"
+                                           Foreground="White" TextAlignment="Center" LetterSpacing="0.5" />
+                              </Canvas>
+                            </Viewbox>
+                            <!-- GO: a traffic light on green -->
+                            <Viewbox Width="18" Height="38" IsVisible="{Binding ShowGreenLight}" VerticalAlignment="Center">
+                              <Canvas Width="48" Height="104">
+                                <Rectangle Width="48" Height="104" RadiusX="12" RadiusY="12" Fill="#1F2937" />
+                                <Ellipse Canvas.Left="10" Canvas.Top="8" Width="28" Height="28" Fill="#4A1F22" />
+                                <Ellipse Canvas.Left="10" Canvas.Top="38" Width="28" Height="28" Fill="#4A3A14" />
+                                <Ellipse Canvas.Left="5" Canvas.Top="63" Width="38" Height="38" Fill="#22C55E" Opacity="0.35" />
+                                <Ellipse Canvas.Left="10" Canvas.Top="68" Width="28" Height="28" Fill="#22C55E" />
+                              </Canvas>
+                            </Viewbox>
+                            <TextBlock Text="{Binding VerdictText}" FontSize="24" FontWeight="Bold" Foreground="{Binding VerdictBrush}"
+                                       VerticalAlignment="Center" />
+                          </StackPanel>
                           <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" FontSize="13" />
                           <ItemsControl ItemsSource="{Binding MetricLines}">
                             <ItemsControl.ItemTemplate>

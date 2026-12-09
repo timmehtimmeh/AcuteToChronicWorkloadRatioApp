@@ -303,6 +303,10 @@ public sealed class PlanViewModel : ReactiveObject
 
     public string Summary => _result?.Summary ?? "";
 
+    /// <summary>A stop sign next to NO GO; a traffic light on green next to GO.</summary>
+    public bool ShowStopSign => _result?.Verdict == CheckVerdict.NoGo;
+    public bool ShowGreenLight => _result?.Verdict is CheckVerdict.Go or CheckVerdict.GoEasy;
+
     /// <summary>"TSS 140 → ratio 1.42 (most that day: 118)".</summary>
     public IReadOnlyList<string> MetricLines => _result?.Metrics.Where(m => m.Evaluated).Select(m =>
     {
@@ -392,6 +396,7 @@ public sealed class PlanViewModel : ReactiveObject
     private void RaiseResult()
     {
         foreach (var name in new[] { nameof(HasResult), nameof(VerdictText), nameof(VerdictBrush), nameof(Summary), nameof(MetricLines),
+                     nameof(ShowStopSign), nameof(ShowGreenLight),
                      nameof(HasAlternative), nameof(AlternativeTitle), nameof(AlternativeTargets), nameof(AlternativePills), nameof(CanAddChecked) })
             this.RaisePropertyChanged(name);
     }
