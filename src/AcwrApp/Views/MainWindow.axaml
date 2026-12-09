@@ -506,23 +506,26 @@
     <!-- Workouts missing RPE or TSS, while they're highlighted -->
     <Border DockPanel.Dock="Top" Background="{DynamicResource MissingDayBrush}" BorderBrush="{DynamicResource MissingBorderBrush}"
             BorderThickness="0,0,0,1" Padding="14,6" IsVisible="{Binding IsHighlightingMissing}">
-      <Grid ColumnDefinitions="Auto,*,Auto">
-        <TextBlock Text="{Binding MissingBarText}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />
-        <ItemsControl Grid.Column="1" ItemsSource="{Binding MissingItems}" VerticalAlignment="Center">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <WrapPanel />
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate DataType="vm:MissingWorkoutItem">
-              <Button Content="{Binding Text}" Command="{Binding OpenCommand}" Classes="link" FontSize="12.5"
-                      Padding="0,1" Margin="0,0,14,0" ToolTip.Tip="Open this day to fill it in" />
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-        <Button Grid.Column="2" Content="Stop highlighting" Command="{Binding StopHighlightingCommand}" VerticalAlignment="Center" />
-      </Grid>
+      <!-- Title, workouts, button: MissingBarPanel picks whichever arrangement is shortest at this width. -->
+      <ItemsControl ItemsSource="{Binding MissingBarEntries}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <c:MissingBarPanel />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.DataTemplates>
+          <DataTemplate DataType="vm:MissingBarTitle">
+            <TextBlock Text="{Binding Text}" FontWeight="SemiBold" VerticalAlignment="Center" />
+          </DataTemplate>
+          <DataTemplate DataType="vm:MissingWorkoutItem">
+            <Button Content="{Binding Text}" Command="{Binding OpenCommand}" Classes="link" FontSize="12.5"
+                    Padding="0,1" ToolTip.Tip="Open this day to fill it in" />
+          </DataTemplate>
+          <DataTemplate DataType="vm:MissingBarStop">
+            <Button Content="Stop highlighting" Command="{Binding Command}" />
+          </DataTemplate>
+        </ItemsControl.DataTemplates>
+      </ItemsControl>
     </Border>
 
     <!-- Status bar -->

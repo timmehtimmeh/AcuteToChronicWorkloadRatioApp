@@ -21,6 +21,12 @@ public sealed class MissingWorkoutItem
     public ReactiveCommand<Unit, Unit> OpenCommand { get; }
 }
 
+/// <summary>The bar's heading ("25 workouts from … have no RPE:").</summary>
+public sealed record MissingBarTitle(string Text);
+
+/// <summary>The bar's Stop highlighting button.</summary>
+public sealed record MissingBarStop(ReactiveCommand<Unit, Unit> Command);
+
 /// <summary>
 /// "Show them" on a ratio card's missing-data warning: highlights the workouts with no RPE (or no TSS) in the chronic
 /// window, on the calendar and in the day panel, and lists them in a bar above the calendar. The window is the one the
@@ -34,6 +40,9 @@ public partial class MainWindowViewModel
     private HashSet<string> _highlightIds = new();
 
     public ObservableCollection<MissingWorkoutItem> MissingItems { get; } = new();
+
+    /// <summary>What the bar shows, in order: its title, the workouts, then the Stop highlighting button.</summary>
+    public ObservableCollection<object> MissingBarEntries { get; } = new();
 
     public bool IsHighlightingMissing => _highlightMetric is not null;
 
@@ -84,6 +93,14 @@ public partial class MainWindowViewModel
             : missing.Count == 0 ? $"Every workout from {range} has its {MissingWhat} now."
             : missing.Count == 1 ? $"1 workout from {range} has no {MissingWhat}:"
             : $"{missing.Count} workouts from {range} have no {MissingWhat}:";
+
+        MissingBarEntries.Clear();
+        if (_highlightMetric is not null)
+        {
+            MissingBarEntries.Add(new MissingBarTitle(MissingBarText));
+            foreach (var item in MissingItems) MissingBarEntries.Add(item);
+            MissingBarEntries.Add(new MissingBarStop(StopHighlightingCommand));
+        }
 
         var tag = MissingTagText;
         foreach (var c in _cells) c.MissingTag = _highlightDays.Contains(c.Date) ? tag : "";
