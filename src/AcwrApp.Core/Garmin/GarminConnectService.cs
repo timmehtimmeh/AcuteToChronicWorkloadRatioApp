@@ -8,6 +8,9 @@ namespace AcwrApp.Core.Garmin;
 public sealed class GarminException : Exception
 {
     public GarminException(string message, Exception? inner = null) : base(message, inner) { }
+
+    /// <summary>Garmin said "too many requests" (HTTP 429) and kept saying it after the app waited and retried.</summary>
+    public bool RateLimited { get; init; }
 }
 
 /// <summary>
@@ -27,6 +30,24 @@ public sealed class GarminConnectService
     private string? _key;
     private string? _token;
     private DateTimeOffset _tokenExpiry;
+    private readonly SemaphoreSlim _paceLock = new(1, 1);
+    private DateTime _lastRequestUtc = DateTime.MinValue;
+
+    /// <summary>
+    /// How long to wait before each retry when Garmin says "too many requests" (unless it says how long itself).
+    /// After the last one, the error is shown.
+    /// </summary>
+    public static readonly TimeSpan[] RateLimitWaits =
+        { TimeSpan.FromSeconds(20), TimeSpan.FromSeconds(40), TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(90) };
+
+    /// <summary>Shortest gap between two requests, so a big import or download doesn't arrive as one burst.</summary>
+    public TimeSpan MinGap { get; init; } = TimeSpan.FromMilliseconds(200);
+
+    /// <summary>How the service waits (replaceable in tests).</summary>
+    public Func<TimeSpan, CancellationToken, Task> Delay { get; init; } = Task.Delay;
+
+    /// <summary>Raised (on a worker thread) when Garmin asked the app to slow down and it's waiting this long to retry.</summary>
+    public event Action<TimeSpan>? RateLimitWaiting;
 
     public GarminConnectService(HttpClient http) => _http = http;
 
@@ -146,19 +167,56 @@ public sealed class GarminConnectService
     }
 
     /// <summary>GET with the bearer token; if Garmin says the token is bad, gets a fresh one and tries once more.</summary>
+    /// <remarks>When Garmin says "too many requests", waits and tries again (see <see cref="RateLimitWaits"/>).</remarks>
     private async Task<byte[]> GetBytesAsync(string pathAndQuery, string accept, CancellationToken ct)
     {
-        for (int attempt = 0; ; attempt++)
+        bool renewed = false;
+        for (int limited = 0; ; )
         {
-            var token = await GetTokenAsync(forceNew: attempt > 0, ct).ConfigureAwait(false);
+            var token = await GetTokenAsync(forceNew: renewed, ct).ConfigureAwait(false);
             using var req = new HttpRequestMessage(HttpMethod.Get, BaseUrl + pathAndQuery);
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             req.Headers.TryAddWithoutValidation("Accept", accept);
 
+            await PaceAsync(ct).ConfigureAwait(false);
             using var resp = await SendAsync(req, ct).ConfigureAwait(false);
-            if (resp.StatusCode == HttpStatusCode.Unauthorized && attempt == 0) continue;
+            if (resp.StatusCode == HttpStatusCode.Unauthorized && !renewed) { renewed = true; continue; }
+            if (resp.StatusCode == HttpStatusCode.TooManyRequests && limited < RateLimitWaits.Length)
+            {
+                var wait = RetryAfter(resp) ?? RateLimitWaits[limited];
+                limited++;
+                RateLimitWaiting?.Invoke(wait);
+                await Delay(wait, ct).ConfigureAwait(false);
+                continue;
+            }
             if (!resp.IsSuccessStatusCode) throw ErrorFor(resp.StatusCode, tokenRequest: false);
             return await resp.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Garmin's own Retry-After, if it sent one (capped at two minutes).</summary>
+    private static TimeSpan? RetryAfter(HttpResponseMessage resp)
+    {
+        var ra = resp.Headers.RetryAfter;
+        TimeSpan? t = ra?.Delta ?? (ra?.Date is { } d ? d - DateTimeOffset.UtcNow : null);
+        if (t is not { } v || v <= TimeSpan.Zero) return null;
+        return v > TimeSpan.FromMinutes(2) ? TimeSpan.FromMinutes(2) : v;
+    }
+
+    /// <summary>Keeps at least <see cref="MinGap"/> between requests (from every caller together).</summary>
+    private async Task PaceAsync(CancellationToken ct)
+    {
+        if (MinGap <= TimeSpan.Zero) return;
+        await _paceLock.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var gap = _lastRequestUtc + MinGap - DateTime.UtcNow;
+            if (gap > TimeSpan.Zero) await Delay(gap, ct).ConfigureAwait(false);
+            _lastRequestUtc = DateTime.UtcNow;
+        }
+        finally
+        {
+            _paceLock.Release();
         }
     }
 
@@ -188,7 +246,9 @@ public sealed class GarminConnectService
         {
             HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden =>
                 new GarminException($"Garmin refused the request (HTTP {code}). Your API key may have expired."),
-            HttpStatusCode.TooManyRequests => new GarminException("Garmin is limiting requests. Wait a minute and try again."),
+            HttpStatusCode.TooManyRequests => new GarminException(
+                "Garmin is still limiting requests after the app waited and retried for a few minutes. Try again later.")
+                { RateLimited = true },
             >= HttpStatusCode.InternalServerError =>
                 new GarminException($"Garmin Connect isn't responding properly (HTTP {code}). Try again later."),
             _ => new GarminException($"Garmin returned an unexpected response (HTTP {code})."),

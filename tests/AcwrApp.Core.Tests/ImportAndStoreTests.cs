@@ -128,6 +128,18 @@ public class GarminParserTests
         Assert.Equal(new DateTime(2026, 11, 24), GarminSync.SyncStart(all, now));
     }
 
+    [Fact]
+    public void ProgressIsHowMuchOfThePeriodHasBeenCovered()
+    {
+        var now = new DateTime(2026, 12, 9, 12, 0, 0);
+        GarminActivityPage Page(params int[] daysAgo) =>
+            new(daysAgo.Select(d => new Workout { StartLocal = now.AddDays(-d) }).ToList(), daysAgo.Length);
+        Assert.Equal(0.25, GarminSync.Covered(Page(1, 10, 25), now.AddDays(-100), now)!.Value, 3);
+        Assert.Equal(1.0, GarminSync.Covered(Page(90, 120), now.AddDays(-100), now));   // past the start
+        Assert.Equal(1.0, GarminSync.Covered(Page(), now.AddDays(-100), now));          // no more activities
+        Assert.Null(GarminSync.Covered(Page(1, 10), DateTime.MinValue, now));            // everything: unknown
+    }
+
     [Theory]
     [InlineData(false, false, "cycling", "Morning Ride", true)]
     [InlineData(true, false, "virtual_ride", "Zwift - Watopia", false)]

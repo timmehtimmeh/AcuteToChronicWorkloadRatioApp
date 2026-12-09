@@ -16,6 +16,12 @@
 
   <Window.Styles>
     <!-- Calendar day cells -->
+    <!-- While it syncs, the Sync Garmin button stays blue (with its progress ring) instead of turning grey. -->
+    <Style Selector="Button.accent.syncing:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AccentButtonBackground}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentButtonBorderBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentButtonForeground}" />
+    </Style>
     <Style Selector="Button.day">
       <Setter Property="Background" Value="{DynamicResource CardBrush}" />
       <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
@@ -501,8 +507,17 @@
         </StackPanel>
         </Viewbox>
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-          <Button Content="Sync Garmin" Classes="accent" Click="OnSyncClick" IsEnabled="{Binding !IsBusy}"
-                  ToolTip.Tip="Pull new activities (with TSS) from Garmin Connect" />
+          <Button Classes="accent" Classes.syncing="{Binding ShowSyncRing}" Click="OnSyncClick" IsEnabled="{Binding !IsBusy}"
+                  MinWidth="132" HorizontalContentAlignment="Center"
+                  ToolTip.Tip="{Binding SyncButtonToolTip}" ToolTip.ShowOnDisabled="True">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <c:ProgressRing Width="18" Height="18" VerticalAlignment="Center" IsVisible="{Binding ShowSyncRing}"
+                              Value="{Binding SyncRingValue}" IsIndeterminate="{Binding SyncRingIndeterminate}"
+                              IsDone="{Binding SyncRingDone}"
+                              Foreground="{Binding $parent[ContentPresenter].Foreground}" />
+              <TextBlock Text="{Binding SyncButtonText}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
           <Button Content="Import…" Click="OnImportClick" IsEnabled="{Binding !IsBusy}"
                   ToolTip.Tip="Import files: FIT files, ZIPs from Garmin's Export Original, or Garmin's activities CSV. You can also drop files on the window." />
           <Button Content="Heatmap…" Click="OnHeatmapClick"

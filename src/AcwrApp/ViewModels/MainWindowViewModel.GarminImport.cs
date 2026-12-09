@@ -27,11 +27,14 @@ public partial class MainWindowViewModel
         }
         if (IsBusy) return null;
         IsBusy = true;
+        RingStart();
+        bool ok = false, more = false;
         bool reporting = true;
         try
         {
             var progress = new Progress<string>(s => { if (reporting) StatusText = s; });
-            var all = await GarminSync.FetchBetweenAsync(_garmin.GetActivitiesAsync, from, to, progress, CancellationToken.None);
+            var fraction = new Progress<double?>(f => { if (reporting) RingReport(f); });
+            var all = await GarminSync.FetchBetweenAsync(_garmin.GetActivitiesAsync, from, to, progress, CancellationToken.None, fraction);
             reporting = false;
             var fetched = all.Where(_settings.KeepFromGarmin).ToList();
             var merge = _store.Merge(fetched);
@@ -45,11 +48,18 @@ public partial class MainWindowViewModel
             Recompute();
             Select(_selectedDate);
             Checkpoint($"import {what} from Garmin");
-            StatusText = $"Garmin: {fetched.Count} activities from {what} ({merge.Added} new, {merge.Updated} already here)" +
-                         LeftOutText(all.Count - fetched.Count) + ".";
+            if (to >= DateTime.Now.AddDays(-1)) // it came up to today, so it counts as a sync
+            {
+                _settings.LastSyncUtc = DateTime.UtcNow;
+                SaveSettings();
+            }
+            int details = ActivityDetailFetcher.Candidates(_store.All, _today()).Count;
+            StatusText = ImportSummary(what, fetched.Count, merge, all.Count - fetched.Count, details);
             RaiseTracksChanged();
-            if (ActivityDetailFetcher.Candidates(_store.All, _today()).Count > 0)
+            more = details > 0;
+            if (more)
                 Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = FetchDetailsAsync());
+            ok = true;
             _garminImport?.RefreshHere();
             return (fetched.Count, merge.Added);
         }
@@ -62,7 +72,37 @@ public partial class MainWindowViewModel
         finally
         {
             IsBusy = false;
+            RingFinish(ok, more);
         }
+    }
+
+    /// <summary>
+    /// What an import found, e.g. "Added 12 new activities from 2025 (171 were already here)." or "Nothing new: all
+    /// 3,642 activities Garmin has from everything are already here. 1 you'd removed stays removed."
+    /// </summary>
+    internal string ImportSummary(string what, int found, MergeResult merge, int leftOut, int details)
+    {
+        string text;
+        if (found == 0)
+            text = $"Garmin has no activities from {what}" + (leftOut > 0 ? " that pass your filters" : "") + ".";
+        else if (merge.Added == 0)
+            text = merge.Updated == 0
+                ? $"Nothing new: {Count(found, "activity", "activities")} from {what}"
+                : $"Nothing new: {(merge.Updated == 1 ? "the 1 activity" : $"all {merge.Updated:#,0} activities")} Garmin has from {what} " +
+                  $"{(merge.Updated == 1 ? "is" : "are")} already here";
+        else
+            text = $"Added {Count(merge.Added, "new activity", "new activities")} from {what}" +
+                   (merge.Updated > 0 ? $" ({merge.Updated:#,0} {(merge.Updated == 1 ? "was" : "were")} already here)" : "");
+        if (found > 0) text += ".";
+        if (merge.SkippedDeleted > 0)
+            text += $" {Count(merge.SkippedDeleted, "activity you'd removed stays", "activities you'd removed stay")} removed.";
+        if (leftOut > 0)
+            text += $" {Count(leftOut, "was", "were")} left out by your filters ({(_settings.GarminSkipVirtual && _settings.GarminRidesOnly ? "virtual rides and non-rides" : _settings.GarminSkipVirtual ? "virtual rides" : "not rides")}).";
+        if (details > 0)
+            text += $" GPS tracks and power data for {Count(details, "activity", "activities")} are downloading in the background.";
+        return text;
+
+        static string Count(int n, string one, string many) => n == 1 ? $"1 {one}" : $"{n:#,0} {many}";
     }
 
     /// <summary>", 12 left out by your Garmin filters" (or nothing).</summary>

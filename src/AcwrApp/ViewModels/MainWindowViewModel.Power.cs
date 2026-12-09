@@ -18,7 +18,15 @@ public sealed partial class MainWindowViewModel
     private string _detailsStatus = "";
 
     /// <summary>Progress of the Garmin details download, for the heatmap window.</summary>
-    public string DetailsStatus { get => _detailsStatus; private set => this.RaiseAndSetIfChanged(ref _detailsStatus, value); }
+    public string DetailsStatus
+    {
+        get => _detailsStatus;
+        private set
+        {
+            this.RaiseAndSetIfChanged(ref _detailsStatus, value);
+            this.RaisePropertyChanged(nameof(SyncButtonToolTip));
+        }
+    }
 
     public bool IsFetchingDetails => Power.IsFetching;
 
@@ -50,12 +58,19 @@ public sealed partial class MainWindowViewModel
         {
             Power.FetchStatus = "Add your Garmin key in Settings to download ride details.";
             StatusText = Power.FetchStatus;
+            if (!IsBusy) RingFinish(false);
             return;
         }
         var rides = ActivityDetailFetcher.Candidates(_store.All, _today());
-        if (rides.Count == 0) return;
+        if (rides.Count == 0)
+        {
+            if (!IsBusy) RingFinish(true);
+            return;
+        }
 
         Power.IsFetching = true;
+        if (!IsBusy && !_ringShown) RingStart();
+        bool ok = false;
         // Progress messages arrive asynchronously: once the download has finished, a late one mustn't bring the
         // "Downloading…" text back.
         bool reporting = true;
@@ -66,10 +81,12 @@ public sealed partial class MainWindowViewModel
                 if (!reporting) return;
                 Power.FetchStatus = $"Downloading ride details from Garmin: {p.Done} of {p.Total}…";
                 DetailsStatus = Power.FetchStatus;
+                if (!IsBusy) RingReport(p.Total > 0 ? (double)p.Done / p.Total : null); // a sync started meanwhile has the ring
             });
             int got = await ActivityDetailFetcher.FetchAsync(_garmin, rides, progress, CancellationToken.None,
                 w => { if (Tracks.SavePending(new[] { w }) > 0) RaiseTracksChanged(); });
             StatusText = $"Power and GPS data downloaded for {got} of {rides.Count} activities.";
+            ok = true;
         }
         catch (Core.Garmin.GarminException ex)
         {
@@ -93,6 +110,7 @@ public sealed partial class MainWindowViewModel
             RefreshAllDays();
             Recompute();
             Select(_selectedDate);
+            if (!IsBusy) RingFinish(ok);
         }
     }
 }

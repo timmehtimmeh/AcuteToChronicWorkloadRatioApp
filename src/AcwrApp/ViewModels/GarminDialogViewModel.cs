@@ -1,3 +1,4 @@
+using System.Reactive.Linq;
 using System.Reactive;
 using AcwrApp.Core;
 using AcwrApp.Core.Garmin;
@@ -44,7 +45,21 @@ public sealed class GarminDialogViewModel : ReactiveObject
     public bool HasSavedKey => GarminKeyStore.HasSavedKey;
 
     /// <summary>The Import from Garmin section (period, Import now, filters).</summary>
-    public GarminImportViewModel? Import { get; init; }
+    public GarminImportViewModel? Import
+    {
+        get => _import;
+        init
+        {
+            _import = value;
+            // An import that comes up to today counts as a sync: refresh the lines under Sync automatically.
+            value?.WhenAnyValue(x => x.IsBusy).Where(b => !b).Skip(1).Subscribe(_ =>
+            {
+                this.RaisePropertyChanged(nameof(LastSyncText));
+                this.RaisePropertyChanged(nameof(AutoSyncText));
+            });
+        }
+    }
+    private readonly GarminImportViewModel? _import;
 
     public decimal? FirstSyncDays
     {

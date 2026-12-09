@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Reactive;
+using System.Reactive.Linq;
 using AcwrApp.Core;
 using ReactiveUI;
 
@@ -52,7 +53,7 @@ public sealed class GarminImportViewModel : ReactiveObject
                 this.RaisePropertyChanged(nameof(FromDate));
                 this.RaisePropertyChanged(nameof(ToDate));
             }
-            Changed(nameof(PeriodIndex), nameof(IsLastDays), nameof(IsDateRange), nameof(ImportNowText));
+            Notify(nameof(PeriodIndex), nameof(IsLastDays), nameof(IsDateRange), nameof(ImportNowText));
         }
     }
 
@@ -66,7 +67,7 @@ public sealed class GarminImportViewModel : ReactiveObject
         {
             if (value is not { } v || v < 1 || v > 7300) return;
             _s.FirstSyncDays = (int)v;
-            Changed(nameof(Days), nameof(ImportNowText));
+            Notify(nameof(Days), nameof(ImportNowText));
         }
     }
 
@@ -78,7 +79,7 @@ public sealed class GarminImportViewModel : ReactiveObject
             if (value is not { } d) return;
             _s.ImportFrom = DateOnly.FromDateTime(d);
             if (_s.ImportTo < _s.ImportFrom) { _s.ImportTo = _s.ImportFrom; this.RaisePropertyChanged(nameof(ToDate)); }
-            Changed(nameof(FromDate), nameof(ImportNowText));
+            Notify(nameof(FromDate), nameof(ImportNowText));
         }
     }
 
@@ -90,7 +91,7 @@ public sealed class GarminImportViewModel : ReactiveObject
             if (value is not { } d) return;
             _s.ImportTo = DateOnly.FromDateTime(d);
             if (_s.ImportFrom > _s.ImportTo) { _s.ImportFrom = _s.ImportTo; this.RaisePropertyChanged(nameof(FromDate)); }
-            Changed(nameof(ToDate), nameof(ImportNowText));
+            Notify(nameof(ToDate), nameof(ImportNowText));
         }
     }
 
@@ -115,7 +116,7 @@ public sealed class GarminImportViewModel : ReactiveObject
         {
             if (value == _s.GarminSkipVirtual) return;
             _s.GarminSkipVirtual = value;
-            Changed(nameof(SkipVirtual));
+            Notify(nameof(SkipVirtual));
             RefreshHere();
         }
     }
@@ -127,7 +128,7 @@ public sealed class GarminImportViewModel : ReactiveObject
         {
             if (value == _s.GarminRidesOnly) return;
             _s.GarminRidesOnly = value;
-            Changed(nameof(RidesOnly));
+            Notify(nameof(RidesOnly));
             RefreshHere();
         }
     }
@@ -157,14 +158,15 @@ public sealed class GarminImportViewModel : ReactiveObject
     {
         IsBusy = true;
         Status = "Asking Garmin for your activities…";
+        // While it runs, show the same progress as the main window's status line ("Found 1,200 activities so far…",
+        // "Garmin asked the app to slow down…").
+        using var follow = _host.WhenAnyValue(x => x.StatusText).Skip(1).Subscribe(t => { if (IsBusy) Status = t; });
         try
         {
             var (from, to) = _s.GarminSpan(DateTime.Now);
             var label = PeriodLabel;
             var result = await _host.ImportFromGarminAsync(from, to, label);
-            Status = result is null ? _host.StatusText
-                : result.Value.Found == 0 ? $"Garmin has no activities from {label} for you (after your filters)."
-                : _host.StatusText + " Their GPS tracks and power data download in the background.";
+            Status = _host.StatusText;
         }
         finally
         {
@@ -173,7 +175,7 @@ public sealed class GarminImportViewModel : ReactiveObject
         }
     }
 
-    private void Changed(params string[] names)
+    private void Notify(params string[] names)
     {
         foreach (var n in names) this.RaisePropertyChanged(n);
         _save();

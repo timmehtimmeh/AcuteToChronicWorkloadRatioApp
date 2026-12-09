@@ -53,6 +53,12 @@ public sealed partial class MainWindowViewModel : ReactiveObject
         _store = store;
         _settings = settings;
         _garmin = garmin;
+        _garmin.RateLimitWaiting += wait => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            var msg = $"Garmin asked the app to slow down. Carrying on in {wait.TotalSeconds:0} seconds…";
+            StatusText = msg;
+            if (Power.IsFetching) { Power.FetchStatus = msg; DetailsStatus = msg; }
+        });
         _saveEnabled = saveEnabled;
         _today = today ?? (() => DateOnly.FromDateTime(DateTime.Now));
         _settingsPath = settingsPath ?? (saveEnabled ? AppPaths.SettingsFile : null);
@@ -556,7 +562,15 @@ public sealed partial class MainWindowViewModel : ReactiveObject
 
     // ---- Status ----
 
-    public string StatusText { get => _statusText; set => this.RaiseAndSetIfChanged(ref _statusText, value); }
+    public string StatusText
+    {
+        get => _statusText;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _statusText, value);
+            this.RaisePropertyChanged(nameof(SyncButtonToolTip));
+        }
+    }
     public bool IsBusy { get => _isBusy; private set => this.RaiseAndSetIfChanged(ref _isBusy, value); }
 
     // ---- FTP and estimated TSS ----
@@ -684,6 +698,8 @@ public sealed partial class MainWindowViewModel : ReactiveObject
 
         IsBusy = true;
         _holdCheckpoints = true;
+        RingStart();
+        bool ok = false, more = false;
         // Progress messages arrive asynchronously; once the sync has finished (or failed) a late one mustn't
         // overwrite the result.
         bool reporting = true;
@@ -691,7 +707,8 @@ public sealed partial class MainWindowViewModel : ReactiveObject
         {
             var since = GarminSync.SyncStart(_settings, DateTime.Now);
             var progress = new Progress<string>(s => { if (reporting) StatusText = s; });
-            var everything = await GarminSync.FetchSinceAsync(_garmin.GetActivitiesAsync, since, progress, CancellationToken.None);
+            var fraction = new Progress<double?>(f => { if (reporting) RingReport(f); });
+            var everything = await GarminSync.FetchSinceAsync(_garmin.GetActivitiesAsync, since, progress, CancellationToken.None, fraction);
             reporting = false;
             var fetched = everything.Where(_settings.KeepFromGarmin).ToList(); // Settings → Garmin filters
             int leftOut = everything.Count - fetched.Count;
@@ -712,8 +729,10 @@ public sealed partial class MainWindowViewModel : ReactiveObject
             _holdCheckpoints = false;
             Checkpoint("Garmin sync");
             // Fetch power curves and GPS tracks for new activities, in the background.
-            if (ActivityDetailFetcher.Candidates(_store.All, _today()).Count > 0)
+            more = ActivityDetailFetcher.Candidates(_store.All, _today()).Count > 0;
+            if (more)
                 Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = FetchDetailsAsync());
+            ok = true;
 
             _settings.LastSyncUtc = DateTime.UtcNow;
             _autoSyncFailedUtc = null;
@@ -721,7 +740,7 @@ public sealed partial class MainWindowViewModel : ReactiveObject
 
             int estimated = fetched.Count(w => w.TssIsEstimated);
             int noTss = fetched.Count(w => w.EffectiveTss is null);
-            StatusText = (automatic ? $"Synced with Garmin automatically at {DateTime.Now:t}" : $"Garmin sync done (since {since:d})") +
+            StatusText = (automatic ? $"Synced with Garmin automatically at {DateTime.Now:t}" : (since == DateTime.MinValue ? "Garmin sync done (everything on Garmin)" : $"Garmin sync done (since {since:d})")) +
                          $": {merge.Added} new, {merge.Updated} updated" + LeftOutText(leftOut) +
                          (merge.SkippedDeleted > 0 ? $", {merge.SkippedDeleted} you'd removed left out" : "") +
                          (estimated > 0 ? $". TSS estimated from power and FTP for {estimated}" : "") +
@@ -743,6 +762,7 @@ public sealed partial class MainWindowViewModel : ReactiveObject
         {
             _holdCheckpoints = false;
             IsBusy = false;
+            RingFinish(ok, more);
         }
     }
 

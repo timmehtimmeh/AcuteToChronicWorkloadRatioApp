@@ -19,9 +19,11 @@ public static class GarminSync
         Func<int, int, CancellationToken, Task<GarminActivityPage>> fetchPage,
         DateTime since,
         IProgress<string>? progress,
-        CancellationToken ct)
+        CancellationToken ct,
+        IProgress<double?>? fraction = null)
     {
         var fetched = new List<Workout>();
+        var now = DateTime.Now;
         // Going back years (a first sync of everything) needs more pages than a routine sync.
         int maxPages = since < DateTime.Now.AddYears(-2) ? MaxPagesForRange : MaxPages;
         for (int page = 0; page < maxPages; page++)
@@ -33,11 +35,24 @@ public static class GarminSync
 
             var result = await fetchPage(page * PageSize, PageSize, ct).ConfigureAwait(false);
             fetched.AddRange(result.Items.Where(w => w.StartLocal >= since));
+            fraction?.Report(Covered(result, since, now));
 
             bool reachedSince = result.Items.Count > 0 && result.Items.Min(w => w.StartLocal) < since;
             if (result.RawCount < PageSize || reachedSince) break;
         }
         return fetched;
+    }
+
+    /// <summary>
+    /// How far paging (newest first) has got back from <paramref name="now"/> towards <paramref name="back"/>, as 0–1;
+    /// null when there's no start date to measure against (everything on Garmin).
+    /// </summary>
+    public static double? Covered(GarminActivityPage page, DateTime back, DateTime now)
+    {
+        if (back <= DateTime.MinValue.AddYears(1) || back >= now) return null;
+        if (page.Items.Count == 0) return 1;
+        var oldest = page.Items.Min(w => w.StartLocal);
+        return Math.Clamp((now - oldest).TotalSeconds / (now - back).TotalSeconds, 0, 1);
     }
 
     /// <summary>A longer stop for fetching an older period, which can mean paging past years of newer activities.</summary>
@@ -51,9 +66,11 @@ public static class GarminSync
         Func<int, int, CancellationToken, Task<GarminActivityPage>> fetchPage,
         DateTime from, DateTime to,
         IProgress<string>? progress,
-        CancellationToken ct)
+        CancellationToken ct,
+        IProgress<double?>? fraction = null)
     {
         var fetched = new List<Workout>();
+        var now = DateTime.Now;
         int seen = 0;
         for (int page = 0; page < MaxPagesForRange; page++)
         {
@@ -64,6 +81,7 @@ public static class GarminSync
             var result = await fetchPage(page * PageSize, PageSize, ct).ConfigureAwait(false);
             seen += result.Items.Count;
             fetched.AddRange(result.Items.Where(w => w.StartLocal >= from && w.StartLocal <= to));
+            fraction?.Report(Covered(result, from, now));
             bool pastStart = result.Items.Count > 0 && result.Items.Min(w => w.StartLocal) < from;
             if (result.RawCount < PageSize || pastStart) break;
         }
