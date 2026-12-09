@@ -55,6 +55,22 @@
         </ScrollViewer>
       </TabItem>
 
+      <TabItem Header="Ratio" FontSize="15">
+        <StackPanel Spacing="12" Margin="2,8,2,8" DataContext="{Binding Main}" x:DataType="vm:MainWindowViewModel">
+          <TextBlock Text="Which ratio methods to use" FontSize="15" FontWeight="SemiBold" />
+          <ComboBox ItemsSource="{Binding MethodChoiceNames}" SelectedIndex="{Binding MethodChoiceIndex}" HorizontalAlignment="Stretch" />
+          <TextBlock TextWrapping="Wrap" FontSize="13"
+                     Text="Show both: the day panel lists EWMA and rolling-average numbers side by side, and you pick which one the calendar, chart, plans and go / no-go use (the Method box under the calendar, or &quot;use this&quot; in the day panel)." />
+          <TextBlock TextWrapping="Wrap" FontSize="13"
+                     Text="One method only: the app always uses it, and the other one and the switches are hidden." />
+          <Separator />
+          <TextBlock TextWrapping="Wrap" FontSize="12" Classes="muted"
+                     Text="EWMA (exponentially weighted moving averages) counts recent days more than older ones, so the ratio responds smoothly and doesn't jump when a big day drops out of the window." />
+          <TextBlock TextWrapping="Wrap" FontSize="12" Classes="muted"
+                     Text="Rolling averages count every day in the window equally: simpler, but a big day changes the ratio again when it leaves the window." />
+        </StackPanel>
+      </TabItem>
+
       <TabItem Header="Reminders" FontSize="15">
         <StackPanel Spacing="12" Margin="2,8,2,8" DataContext="{Binding Main}" x:DataType="vm:MainWindowViewModel">
           <CheckBox Content="Remind me about planned rides that haven't been recorded" IsChecked="{Binding RemindersEnabled}" />

@@ -3,6 +3,15 @@ using System.Text.Json;
 namespace AcwrApp.Core;
 
 /// <summary>Your choices, saved between runs.</summary>
+/// <summary>Which ratio methods the app offers.</summary>
+public enum MethodChoice
+{
+    /// <summary>Show EWMA and rolling averages side by side and let you switch between them.</summary>
+    Both,
+    EwmaOnly,
+    RollingOnly,
+}
+
 public sealed class AppSettings
 {
     public AcwrMethod Method { get; set; } = AcwrMethod.Ewma;
@@ -69,7 +78,19 @@ public sealed class AppSettings
             p.SetValue(this, p.GetValue(other));
     }
 
-    public AcwrOptions ToOptions() => new AcwrOptions(AcuteDays, ChronicDays, Method, Uncoupled).Validated();
+    /// <summary>Offer both methods (and switch with <see cref="Method"/>), or just one.</summary>
+    public MethodChoice MethodChoice { get; set; } = MethodChoice.Both;
+
+    /// <summary>The method in use: <see cref="Method"/>, unless only one is offered.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public AcwrMethod EffectiveMethod => MethodChoice switch
+    {
+        MethodChoice.EwmaOnly => AcwrMethod.Ewma,
+        MethodChoice.RollingOnly => AcwrMethod.RollingAverage,
+        _ => Method,
+    };
+
+    public AcwrOptions ToOptions() => new AcwrOptions(AcuteDays, ChronicDays, EffectiveMethod, Uncoupled).Validated();
 
     public static AppSettings Load(string path)
     {

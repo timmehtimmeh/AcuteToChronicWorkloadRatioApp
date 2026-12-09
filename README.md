@@ -86,6 +86,10 @@ When an import overlaps something already in the app (same Garmin activity ID, o
 
 A workout without an RPE (or without a TSS) counts as zero for that ratio, and the ratio card says how many there are in the chronic window. **Show them** under that note highlights those workouts: their days get an amber outline and a *No RPE* or *No TSS* tag on the calendar, their cards in the day panel are outlined and opened, and a bar above the calendar lists them. Click one in the bar to jump to its day and fill it in. Each drops off the list as you fill it in, and once the last one is done the highlighting stops by itself (the status bar says so). **Stop highlighting** clears it any time.
 
+### One method, or both
+
+**Settings → Ratio** chooses whether the app offers both methods (EWMA and rolling averages, side by side in the day panel, switched with the Method box under the calendar or **use this** in the day panel) or just one. With one method, the app always uses it and the switches are hidden.
+
 ### Arranging the window
 
 The app opens maximized. Drag the borders between the calendar, the day panel and the ratio chart to give any of them more room; everything inside resizes to fit, and the sizes are remembered. Double-click a border to put it back.
@@ -121,8 +125,9 @@ Thinking about a particular ride? Pick the day and enter an expected TSS, or an 
 
 - **GO**: every ratio stays in the green zone.
 - **GO (on the easy side)**: nothing goes above 1.3, but a ratio stays under 0.8. It's safe, just lighter than you're used to, and the app says roughly how much would bring you into the green.
-- **NO GO**: a ratio would go above 1.3. The app shows the most load you can do that day and suggests the biggest ride that keeps you green, with **Plan this instead** to put it on the calendar. If even an easy spin is too much, it suggests a rest day.
-- If you enter only TSS (or only RPE and duration), the other number is estimated from your own history (your typical session-RPE load per TSS point), and marked as estimated.
+- **NO GO**: a ratio would go above 1.3. The app says which one and why, then gives the most you can do that day **in the terms you entered** (a TSS, or minutes at your RPE) that keeps *both* ratios at or under 1.3, and suggests the biggest ride that keeps you green, with **Plan this instead** to put it on the calendar. If even an easy spin is too much, it suggests a rest day.
+- If you enter only TSS (or only RPE and duration), the other number is estimated from your own history (your typical session-RPE load per TSS point), and marked as estimated. That estimate can be what decides it: a ride under your TSS limit can still be a no-go because of the session-RPE load a ride that size usually brings, and the limit the app gives already accounts for that.
+- The result stays up to date: switching between EWMA and rolling averages, changing the windows, or a sync re-runs the check for the same ride.
 - Rides already planned for the days before count towards the check; a planned ride on the same day is replaced by the one you're checking.
 
 ### Planned rides on the calendar

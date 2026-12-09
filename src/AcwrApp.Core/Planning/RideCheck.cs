@@ -26,13 +26,22 @@ public sealed record MetricCheck(
     double MaxLoad,
     double? MinLoad);
 
+/// <param name="LimitTss">The most TSS that day that keeps both ratios at or under 1.3, counting the session-RPE load a
+/// ride that size usually brings (when you entered a TSS).</param>
+/// <param name="LimitMinutes">The longest ride at your RPE that keeps both ratios at or under 1.3 (when you entered
+/// an RPE and a duration).</param>
+/// <param name="RpePerTss">Session-RPE load per TSS point in your recent rides: how one is estimated from the other.</param>
 public sealed record RideCheckResult(
     CheckVerdict Verdict,
     IReadOnlyList<MetricCheck> Metrics,
     RideOption? Alternative,
     double? AlternativeRpeRatio,
     double? AlternativeTssRatio,
-    string Summary);
+    string Summary,
+    double? LimitTss = null,
+    double? LimitMinutes = null,
+    int? Rpe = null,
+    double? RpePerTss = null);
 
 /// <summary>Go / no-go for a ride you're thinking of doing on a given day.</summary>
 public static class RideCheck
@@ -53,6 +62,8 @@ public static class RideCheck
         // the day is replaced by the one being checked.
         var recorded = all.Where(w => !w.IsDeleted && !w.IsPlanned && w.Date == date).ToList();
 
+        bool userTss = tss is not null;
+        bool userRpe = rpe is not null && minutes is > 0;
         double? srpe = rpe is { } r && minutes is { } m && m > 0 ? r * m : null;
         bool srpeEstimated = false, tssEstimated = false;
         if (srpe is null && tss is { } t && baseline.RpePerTss is { } k1) { srpe = t * k1; srpeEstimated = true; }
@@ -84,7 +95,30 @@ public static class RideCheck
             alt = FindAlternative(baseline, date, recorded, used, out altRpe, out altTss);
         }
 
-        return new RideCheckResult(verdict, metrics, alt, altRpe, altTss, Summarize(verdict, used, alt));
+        // One limit, in the terms you entered, that respects both ratios. Each metric's own maximum isn't enough on
+        // its own: a ride's session-RPE load comes with it, so a TSS under the TSS limit can still be too much for
+        // the session-RPE ratio.
+        var k = baseline.RpePerTss is > 0 ? baseline.RpePerTss : null;
+        var srpeCheck = metrics[0];
+        var tssCheck = metrics[1];
+        double? limitTss = null, limitMinutes = null;
+        if (userTss)
+        {
+            var caps = new List<double>();
+            if (tssCheck.Evaluated) caps.Add(tssCheck.MaxLoad);
+            if (!userRpe && srpeCheck.Evaluated && k is { } perTss) caps.Add(srpeCheck.MaxLoad / perTss);
+            if (caps.Count > 0) limitTss = caps.Min();
+        }
+        if (userRpe && rpe is { } rpeValue)
+        {
+            var caps = new List<double>();
+            if (srpeCheck.Evaluated) caps.Add(srpeCheck.MaxLoad);
+            if (!userTss && tssCheck.Evaluated && k is { } perTss2) caps.Add(tssCheck.MaxLoad * perTss2);
+            if (caps.Count > 0) limitMinutes = caps.Min() / rpeValue;
+        }
+
+        var result = new RideCheckResult(verdict, metrics, alt, altRpe, altTss, "", limitTss, limitMinutes, userRpe ? rpe : null, k);
+        return result with { Summary = Summarize(result, used, tss) };
     }
 
     private static MetricCheck Evaluate(Baseline b, LoadMetric metric, DateOnly date, List<Workout> recorded, double? load, bool estimated)
@@ -147,12 +181,12 @@ public static class RideCheck
         return pick.Option;
     }
 
-    private static string Summarize(CheckVerdict v, List<MetricCheck> used, RideOption? alt)
+    private static string Summarize(RideCheckResult r, List<MetricCheck> used, double? enteredTss)
     {
         string Name(LoadMetric m) => m == LoadMetric.Tss ? "TSS" : "session-RPE";
-        string Max(MetricCheck c) => c.Metric == LoadMetric.Tss ? $"{c.MaxLoad:0} TSS" : $"{c.MaxLoad:0} session-RPE load";
+        var alt = r.Alternative;
 
-        switch (v)
+        switch (r.Verdict)
         {
             case CheckVerdict.Go:
                 return "Go: this ride keeps your ratio in the green zone.";
@@ -162,12 +196,31 @@ public static class RideCheck
                 return $"Go: safe, but your {string.Join(" and ", low)} ratio{(low.Count() > 1 ? "s stay" : " stays")} under 0.8 (lighter than you're used to)." +
                        (min.Any() ? $" About {string.Join(" / ", min)} would bring it into the green." : "");
             default:
-                var high = used.Where(c => c.Ratio > AcwrCalculator.HighAbove).ToList();
-                var text = $"No go: your {string.Join(" and ", high.Select(c => Name(c.Metric)))} ratio{(high.Count > 1 ? "s" : "")} would go above 1.3. " +
-                           $"The most that day is about {string.Join(" / ", used.Select(Max))}.";
+                // Why: each ratio that goes over, and where an estimate is behind it, say so.
+                var reasons = used.Where(c => c.Ratio > AcwrCalculator.HighAbove).Select(c =>
+                    c.Metric == LoadMetric.SessionRpe && c.LoadEstimated && enteredTss is { } t
+                        ? $"a {t:0} TSS ride usually comes with about {c.Load:0} session-RPE load for you, which takes your session-RPE ratio to {c.Ratio:0.00}"
+                        : c.Metric == LoadMetric.Tss && c.LoadEstimated
+                            ? $"a ride like that usually comes with about {c.Load:0} TSS for you, which takes your TSS ratio to {c.Ratio:0.00}"
+                            : $"it takes your {Name(c.Metric)} ratio to {c.Ratio:0.00}");
+                var text = $"No go: {string.Join("; and ", reasons)} (above 1.3).";
+
+                // The most you can do that day, in the terms you entered, keeping both ratios in check.
+                var limits = new List<string>();
+                if (r.LimitTss is { } lt) limits.Add($"{Math.Floor(lt):0} TSS");
+                if (r.LimitMinutes is { } lm && r.Rpe is { } rpe) limits.Add($"{FormatMinutes(lm)} at RPE {rpe}");
+                if (limits.Count > 0 && (r.LimitTss ?? 1) >= 1 && (r.LimitMinutes ?? 1) >= 1)
+                    text += $" The most that keeps both ratios at or under 1.3 that day is about {string.Join(" and ", limits)}.";
+
                 if (alt is { IsRest: true }) text += " Even an easy spin would be too much; take a rest day.";
                 else if (alt is not null) text += $" Try {alt.Label} instead ({alt.Targets}).";
                 return text;
         }
+    }
+
+    private static string FormatMinutes(double minutes)
+    {
+        int m = (int)Math.Floor(minutes);
+        return m >= 60 ? $"{m / 60}:{m % 60:00}" : $"{m} min";
     }
 }

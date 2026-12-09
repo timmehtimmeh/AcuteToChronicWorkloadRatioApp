@@ -108,6 +108,20 @@ public class BackupTests
     }
 
     [Fact]
+    public void AFixedMethodChoiceAlwaysWins()
+    {
+        var s = new AppSettings { Method = AcwrMethod.RollingAverage };
+        Assert.Equal(AcwrMethod.RollingAverage, s.ToOptions().Method); // both offered: your pick
+        s.MethodChoice = MethodChoice.EwmaOnly;
+        Assert.Equal(AcwrMethod.Ewma, s.EffectiveMethod);
+        Assert.Equal(AcwrMethod.Ewma, s.ToOptions().Method);
+        s.MethodChoice = MethodChoice.RollingOnly;
+        s.Method = AcwrMethod.Ewma; // e.g. an undo putting an old value back
+        Assert.Equal(AcwrMethod.RollingAverage, s.ToOptions().Method);
+        Assert.Equal(MethodChoice.Both, new AppSettings().MethodChoice);
+    }
+
+    [Fact]
     public void SettingsCopyEverything()
     {
         var a = new AppSettings { Ftp = 300, PlanDays = 5, WeekStartsOn = DayOfWeek.Sunday, ReminderTime = "07:30" };

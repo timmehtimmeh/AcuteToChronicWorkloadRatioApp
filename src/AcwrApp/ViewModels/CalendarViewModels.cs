@@ -400,7 +400,9 @@ public sealed class LoadNumbersViewModel : ReactiveObject
 
     private ReactiveCommand<Unit, Unit>? _useEwma, _useRolling;
 
-    public void Update(DateOnly date, AcwrOptions opt, AcwrDay? ewmaRpe, AcwrDay? ewmaTss, AcwrDay? rollingRpe, AcwrDay? rollingTss)
+    /// <param name="showBoth">False when only one method is offered: then only that one is listed.</param>
+    public void Update(DateOnly date, AcwrOptions opt, AcwrDay? ewmaRpe, AcwrDay? ewmaTss, AcwrDay? rollingRpe, AcwrDay? rollingTss,
+        bool showBoth = true)
     {
         Title = $"Load on {date.ToString("ddd, MMM d", CultureInfo.CurrentCulture)}";
         var day = ewmaRpe ?? rollingRpe;
@@ -432,5 +434,6 @@ public sealed class LoadNumbersViewModel : ReactiveObject
                 Row("TSS", TssBrush, rollingTss),
             }, _useRolling),
         };
+        if (!showBoth) Sections = Sections.Where(x => x.IsActive).Select(x => x with { UseCommand = null }).ToList();
     }
 }

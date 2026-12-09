@@ -356,7 +356,7 @@ public sealed partial class MainWindowViewModel : ReactiveObject
 
     public int MethodIndex
     {
-        get => _settings.Method == AcwrMethod.Ewma ? 0 : 1;
+        get => _settings.EffectiveMethod == AcwrMethod.Ewma ? 0 : 1;
         set
         {
             var m = value == 1 ? AcwrMethod.RollingAverage : AcwrMethod.Ewma;
@@ -368,7 +368,33 @@ public sealed partial class MainWindowViewModel : ReactiveObject
         }
     }
 
-    public bool IsRolling => _settings.Method == AcwrMethod.RollingAverage;
+    public bool IsRolling => _settings.EffectiveMethod == AcwrMethod.RollingAverage;
+
+    /// <summary>Settings: offer both methods (0), EWMA only (1) or rolling averages only (2).</summary>
+    public int MethodChoiceIndex
+    {
+        get => (int)_settings.MethodChoice;
+        set
+        {
+            var choice = (MethodChoice)Math.Clamp(value, 0, 2);
+            if (choice == _settings.MethodChoice) return;
+            _settings.MethodChoice = choice;
+            if (choice != MethodChoice.Both) _settings.Method = _settings.EffectiveMethod;
+            foreach (var name in new[] { nameof(MethodChoiceIndex), nameof(MethodIndex), nameof(IsRolling),
+                         nameof(ShowMethodChoice), nameof(ShowUncoupled), nameof(MethodDescription) })
+                this.RaisePropertyChanged(name);
+            SettingsChanged();
+        }
+    }
+
+    public IReadOnlyList<string> MethodChoiceNames { get; } =
+        new[] { "Show both, and let me switch between them", "EWMA (weighted) only", "Rolling averages only" };
+
+    /// <summary>The Method box and "use this" only appear when both methods are offered.</summary>
+    public bool ShowMethodChoice => _settings.MethodChoice == MethodChoice.Both;
+
+    /// <summary>"Uncoupled" only matters for rolling averages.</summary>
+    public bool ShowUncoupled => _settings.MethodChoice != MethodChoice.EwmaOnly;
 
     public decimal? AcuteDays
     {
@@ -425,7 +451,7 @@ public sealed partial class MainWindowViewModel : ReactiveObject
     public bool ShowRpeSeries { get => _showRpeSeries; set => this.RaiseAndSetIfChanged(ref _showRpeSeries, value); }
     public bool ShowTssSeries { get => _showTssSeries; set => this.RaiseAndSetIfChanged(ref _showTssSeries, value); }
 
-    public string MethodDescription => _settings.Method == AcwrMethod.Ewma
+    public string MethodDescription => _settings.EffectiveMethod == AcwrMethod.Ewma
         ? $"EWMA, {_settings.AcuteDays}-day acute vs {_settings.ChronicDays}-day chronic"
         : $"Rolling {_settings.AcuteDays}-day ÷ {_settings.ChronicDays}-day average{(_settings.Uncoupled ? " (uncoupled)" : "")}";
 
@@ -468,6 +494,7 @@ public sealed partial class MainWindowViewModel : ReactiveObject
         this.RaisePropertyChanged(nameof(FtpStatus));
         UpdateTrayToolTip();
         Plan?.RefreshUpcoming();
+        Plan?.RefreshCheck(); // a go / no-go on screen follows method, window and data changes
         Power?.Refresh();
         UpdateSummaries();
         UpdateMissingHighlight();
@@ -492,7 +519,8 @@ public sealed partial class MainWindowViewModel : ReactiveObject
         }
         LoadNumbers.Update(_selectedDate, opt,
             _ewmaRpe.GetValueOrDefault(_selectedDate), _ewmaTss.GetValueOrDefault(_selectedDate),
-            _rollingRpe.GetValueOrDefault(_selectedDate), _rollingTss.GetValueOrDefault(_selectedDate));
+            _rollingRpe.GetValueOrDefault(_selectedDate), _rollingTss.GetValueOrDefault(_selectedDate),
+            showBoth: _settings.MethodChoice == MethodChoice.Both);
     }
 
     /// <summary>EWMA and rolling-average numbers for the selected day.</summary>

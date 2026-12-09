@@ -306,9 +306,17 @@ public sealed class PlanViewModel : ReactiveObject
     /// <summary>"TSS 140 → ratio 1.42 (most that day: 118)".</summary>
     public IReadOnlyList<string> MetricLines => _result?.Metrics.Where(m => m.Evaluated).Select(m =>
     {
-        var name = m.Metric == LoadMetric.Tss ? "TSS" : "Session RPE";
-        var est = m.LoadEstimated ? " (estimated from your history)" : "";
-        return $"{name} {m.Load:0}{est} → ratio {Format.Ratio(m.Ratio)}. Most that day: {m.MaxLoad:0}.";
+        var k = _result.RpePerTss;
+        var ratio = Format.Ratio(m.Ratio);
+        // An estimated load says how it was estimated, and its limit is also given in the units you entered.
+        if (m.LoadEstimated && k is { } perTss && m.Metric == LoadMetric.SessionRpe)
+            return $"Session RPE load ≈{m.Load:0} (your rides average {perTss:0.0} per TSS point) → ratio {ratio}. " +
+                   $"Most that day: {Math.Floor(m.MaxLoad):0} (≈{Math.Floor(m.MaxLoad / perTss):0} TSS).";
+        if (m.LoadEstimated && k is { } perTss2 && m.Metric == LoadMetric.Tss)
+            return $"TSS ≈{m.Load:0} (your rides average {perTss2:0.0} session-RPE load per TSS point) → ratio {ratio}. " +
+                   $"Most that day: {m.MaxLoad:0} TSS.";
+        var name = m.Metric == LoadMetric.Tss ? "TSS" : "Session RPE load";
+        return $"{name} {m.Load:0} → ratio {ratio}. Most that day: {m.MaxLoad:0}.";
     }).ToList() ?? new List<string>();
 
     public bool HasAlternative => _result?.Alternative is not null;
@@ -327,13 +335,31 @@ public sealed class PlanViewModel : ReactiveObject
 
     public bool CanAddChecked => _result?.Verdict is CheckVerdict.Go or CheckVerdict.GoEasy;
 
+    /// <summary>What the last check was for, so it can be run again when the numbers behind it change.</summary>
+    private (int DayIndex, double? Tss, int? Rpe, double? Minutes)? _lastCheck;
+
     public void Check()
     {
-        var today = _host.TodayDate;
-        _checkedDate = today.AddDays(Math.Clamp(CheckDayIndex, 0, 7));
         double? tss = double.TryParse(CheckTssText, NumberStyles.Float, CultureInfo.CurrentCulture, out var t) && t >= 0 ? t : null;
-        _result = RideCheck.Check(_host.AllWorkouts, today, _checkedDate, tss, CheckRpe is { } r ? (int)r : null,
-            CheckMinutes is { } m ? (double)m : null, _host.Options);
+        _lastCheck = (Math.Clamp(CheckDayIndex, 0, 7), tss, CheckRpe is { } r ? (int)r : null, CheckMinutes is { } m ? (double)m : null);
+        RunCheck();
+    }
+
+    /// <summary>
+    /// Runs the last check again (same ride, same day) against the current numbers: called whenever the ratios are
+    /// recalculated, e.g. after switching between EWMA and rolling averages, changing the windows, or a sync.
+    /// </summary>
+    public void RefreshCheck()
+    {
+        if (_lastCheck != null && _result != null) RunCheck();
+    }
+
+    private void RunCheck()
+    {
+        if (_lastCheck is not { } c) return;
+        var today = _host.TodayDate;
+        _checkedDate = today.AddDays(c.DayIndex);
+        _result = RideCheck.Check(_host.AllWorkouts, today, _checkedDate, c.Tss, c.Rpe, c.Minutes, _host.Options);
         RaiseResult();
     }
 

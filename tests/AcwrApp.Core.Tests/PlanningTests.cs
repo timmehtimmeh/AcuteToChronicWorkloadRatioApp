@@ -185,6 +185,57 @@ public class RideCheckTests
         Assert.True(r.Alternative.Tss <= tss.MaxLoad);
     }
 
+    /// <summary>
+    /// The case from the app: a TSS under the TSS limit, but the session-RPE load such a ride brings would push the
+    /// session-RPE ratio over. The message's limit has to account for both, and checking that limit has to be a go.
+    /// </summary>
+    [Fact]
+    public void TheStatedLimitAccountsForBothRatiosAndPasses()
+    {
+        // A month of steady 100 TSS / RPE 5 hours, then a week that felt harder than its TSS (RPE 6.5).
+        var all = Enumerable.Range(1, 42).Select(i => new Workout
+        {
+            Source = WorkoutSource.Garmin,
+            StartLocal = Today.AddDays(-i).ToDateTime(new TimeOnly(8, 0)),
+            DurationSeconds = 3600,
+            Tss = 100,
+            Rpe = i <= 7 ? 7 : 5,
+        }).ToList();
+        var opt = new AcwrOptions();
+        var day = Today.AddDays(1);
+
+        var tssMax = RideCheck.Check(all, Today, day, tss: 1000, rpe: null, minutes: null, opt)
+            .Metrics.Single(m => m.Metric == LoadMetric.Tss).MaxLoad;
+        // Just under the TSS-only limit: the TSS ratio is fine, the estimated session-RPE ratio isn't.
+        var r = RideCheck.Check(all, Today, day, tss: Math.Floor(tssMax) - 1, rpe: null, minutes: null, opt);
+        Assert.Equal(CheckVerdict.NoGo, r.Verdict);
+        Assert.True(r.Metrics.Single(m => m.Metric == LoadMetric.Tss).Ratio <= 1.3);
+        Assert.True(r.Metrics.Single(m => m.Metric == LoadMetric.SessionRpe).Ratio > 1.3);
+        Assert.NotNull(r.LimitTss);
+        Assert.True(r.LimitTss < tssMax - 5, $"limit {r.LimitTss} vs TSS-only {tssMax}");
+        Assert.Contains("usually comes with about", r.Summary);
+        Assert.Contains($"about {Math.Floor(r.LimitTss!.Value):0} TSS", r.Summary);
+
+        // What the message says is the most really is a go, and a bit more isn't.
+        Assert.NotEqual(CheckVerdict.NoGo, RideCheck.Check(all, Today, day, tss: Math.Floor(r.LimitTss.Value), rpe: null, minutes: null, opt).Verdict);
+        Assert.Equal(CheckVerdict.NoGo, RideCheck.Check(all, Today, day, tss: Math.Floor(r.LimitTss.Value) + 3, rpe: null, minutes: null, opt).Verdict);
+    }
+
+    [Fact]
+    public void WithAnRpeTheLimitIsInMinutesAndPasses()
+    {
+        var all = Steady();
+        var opt = new AcwrOptions();
+        var day = Today.AddDays(1);
+        var r = RideCheck.Check(all, Today, day, tss: null, rpe: 8, minutes: 300, opt);
+        Assert.Equal(CheckVerdict.NoGo, r.Verdict);
+        Assert.NotNull(r.LimitMinutes);
+        Assert.Contains("at RPE 8", r.Summary);
+        int ok = (int)Math.Floor(r.LimitMinutes!.Value);
+        Assert.NotEqual(CheckVerdict.NoGo, RideCheck.Check(all, Today, day, tss: null, rpe: 8, minutes: ok, opt).Verdict);
+        Assert.Equal(CheckVerdict.NoGo, RideCheck.Check(all, Today, day, tss: null, rpe: 8, minutes: ok + 5, opt).Verdict);
+    }
+
     [Fact]
     public void MaxLoadLandsExactlyOnTheLimit()
     {
