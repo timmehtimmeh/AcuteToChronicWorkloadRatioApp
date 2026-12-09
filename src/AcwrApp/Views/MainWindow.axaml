@@ -423,9 +423,14 @@
         <Viewbox Grid.Column="1" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Right" Margin="8,0,16,0">
         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
           <TextBlock Text="FTP" FontWeight="SemiBold" VerticalAlignment="Center" />
-          <NumericUpDown Value="{Binding Ftp}" Minimum="50" Maximum="700" Increment="5" FormatString="0" Width="108"
-                         Watermark="watts" ToolTip.Tip="{Binding FtpStatus}" />
-          <TextBlock Text="W" VerticalAlignment="Center" />
+          <!-- No spinner buttons (they left no room for the number); ↑ / ↓ and the scroll wheel still step by 5 W. -->
+          <NumericUpDown x:Name="FtpBox" Value="{Binding Ftp}" Minimum="50" Maximum="700" Increment="5" FormatString="0"
+                         Width="84" ShowButtonSpinner="False" AllowSpin="True" HorizontalContentAlignment="Right"
+                         Watermark="watts" ToolTip.Tip="{Binding FtpStatus}">
+            <NumericUpDown.InnerRightContent>
+              <TextBlock Text="W" Classes="muted" VerticalAlignment="Center" Margin="0,0,10,0" />
+            </NumericUpDown.InnerRightContent>
+          </NumericUpDown>
           <Button Content="From Garmin" Command="{Binding FetchFtpCommand}"
                   ToolTip.Tip="Read your cycling FTP from Garmin Connect" />
           <Border Width="20" Height="20" CornerRadius="10" BorderBrush="{DynamicResource MutedTextBrush}" BorderThickness="1"
