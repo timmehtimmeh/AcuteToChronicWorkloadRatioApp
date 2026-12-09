@@ -15,6 +15,13 @@ public sealed partial class MainWindowViewModel
 
     internal IReadOnlyList<Workout> LiveWorkouts => _store.Live.ToList();
 
+    private string _detailsStatus = "";
+
+    /// <summary>Progress of the Garmin details download, for the heatmap window.</summary>
+    public string DetailsStatus { get => _detailsStatus; private set => this.RaiseAndSetIfChanged(ref _detailsStatus, value); }
+
+    public bool IsFetchingDetails => Power.IsFetching;
+
     /// <summary>Opens the Power tab with this ride on the curve.</summary>
     public void ShowOnPowerCurve(Workout ride)
     {
@@ -23,29 +30,37 @@ public sealed partial class MainWindowViewModel
         RightTabIndex = 2;
     }
 
+    /// <summary>GPS tracks, one small file per activity.</summary>
+    public TrackStore Tracks { get; }
+
     /// <summary>
-    /// Downloads the detailed file of each synced ride with power that doesn't have a power curve yet (once per
-    /// ride), then refreshes the curve and the FTP estimate.
+    /// Downloads, once per activity, the file of each synced activity that still needs its power curve or GPS track,
+    /// then refreshes the power curve, the FTP estimate and the map data.
     /// </summary>
-    public async Task FetchPowerDataAsync()
+    public async Task FetchDetailsAsync()
     {
         if (Power.IsFetching) return;
+        DetailsStatus = "";
         if (!_garmin.HasKey)
         {
-            Power.FetchStatus = "Add your Garmin key in Settings to download detailed power data.";
+            Power.FetchStatus = "Add your Garmin key in Settings to download ride details.";
             StatusText = Power.FetchStatus;
             return;
         }
-        var rides = PowerDataFetcher.Candidates(_store.All, _today());
+        var rides = ActivityDetailFetcher.Candidates(_store.All, _today());
         if (rides.Count == 0) return;
 
         Power.IsFetching = true;
         try
         {
             var progress = new Progress<(int Done, int Total)>(p =>
-                Power.FetchStatus = $"Downloading power data from Garmin: {p.Done} of {p.Total} rides…");
-            int got = await PowerDataFetcher.FetchAsync(_garmin, rides, progress, CancellationToken.None);
-            StatusText = $"Power data downloaded for {got} of {rides.Count} rides.";
+            {
+                Power.FetchStatus = $"Downloading ride details from Garmin: {p.Done} of {p.Total}…";
+                DetailsStatus = Power.FetchStatus;
+            });
+            int got = await ActivityDetailFetcher.FetchAsync(_garmin, rides, progress, CancellationToken.None,
+                w => Tracks.SavePending(new[] { w }));
+            StatusText = $"Power and GPS data downloaded for {got} of {rides.Count} activities.";
         }
         catch (Core.Garmin.GarminException ex)
         {
@@ -59,6 +74,8 @@ public sealed partial class MainWindowViewModel
         {
             Power.IsFetching = false;
             Power.FetchStatus = "";
+            DetailsStatus = "";
+            Tracks.SavePending(_store.All);
             TssEstimator.Apply(_store.All, _settings.Ftp); // NP may have been filled in
             SaveNow();
             AcceptWithoutUndo(); // fetched data isn't an edit to undo

@@ -57,6 +57,7 @@ public sealed class WorkoutViewModel : ReactiveObject
         ToggleCommand = ReactiveCommand.Create(() => { IsExpanded = !IsExpanded; });
         ConfirmCommand = ReactiveCommand.Create(() => confirm?.Invoke(Model));
         ShowPowerCommand = ReactiveCommand.Create(() => ShowPower?.Invoke(Model));
+        ShowMapCommand = ReactiveCommand.Create(() => ShowMap?.Invoke(Model));
         SwapCommand = ReactiveCommand.Create(() => { if (_alternative != null) _swap?.Invoke(Model, _alternative); });
         SkipCommand = ReactiveCommand.Create(() => skip?.Invoke(Model));
         _tssText = model.TssOverride is { } t ? t.ToString("0.#", CultureInfo.CurrentCulture) : "";
@@ -143,6 +144,11 @@ public sealed class WorkoutViewModel : ReactiveObject
                               && Model.Date <= DateOnly.FromDateTime(DateTime.Now);
 
     public ReactiveCommand<Unit, Unit> ConfirmCommand { get; }
+
+    /// <summary>Opens the ride's GPS track on a map.</summary>
+    public Action<Workout>? ShowMap { get; init; }
+    public bool HasMap => ShowMap != null && (Model.HasTrack || Model.HasGps);
+    public ReactiveCommand<Unit, Unit> ShowMapCommand { get; private set; } = null!;
 
     /// <summary>Opens the Power tab with this ride on the curve.</summary>
     public Action<Workout>? ShowPower { get; init; }

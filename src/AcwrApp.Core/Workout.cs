@@ -60,6 +60,29 @@ public sealed class Workout
     /// <summary>The ride's detailed file was already fetched from Garmin (so a ride without power isn't fetched again).</summary>
     public bool PowerDataFetched { get; set; }
 
+    /// <summary>Recorded with GPS (Garmin reports a start position, or the file has positions).</summary>
+    public bool HasGps { get; set; }
+
+    /// <summary>The GPS track is saved (in the tracks folder, see <see cref="TrackStore"/>).</summary>
+    public bool HasTrack { get; set; }
+
+    /// <summary>The ride's file was already fetched from Garmin for its GPS track.</summary>
+    public bool TrackFetched { get; set; }
+
+    /// <summary>A track just read from a file, waiting to be saved by <see cref="TrackStore.SavePending"/>.</summary>
+    [JsonIgnore] public List<GeoPoint>? PendingTrack { get; set; }
+
+    /// <summary>A bike ride of any kind (road, track, gravel, mountain, indoor, virtual…).</summary>
+    [JsonIgnore]
+    public bool IsRide
+    {
+        get
+        {
+            var k = TypeKey.ToLowerInvariant();
+            return k.Contains("cycl") || k.Contains("bik") || k.Contains("ride") || k.Contains("spin");
+        }
+    }
+
     /// <summary>Has power data, so a power curve can be worked out for it.</summary>
     [JsonIgnore] public bool HasPower => AveragePower is not null || NormalizedPower is not null || PowerCurve is not null;
 
@@ -154,6 +177,9 @@ public sealed class Workout
         GarminRpe = other.GarminRpe ?? GarminRpe;
         PowerCurve = other.PowerCurve ?? PowerCurve;
         PowerDataFetched |= other.PowerDataFetched;
+        HasGps |= other.HasGps;
+        TrackFetched |= other.TrackFetched;
+        if (other.PendingTrack is { Count: > 1 }) PendingTrack = other.PendingTrack;
         // A Garmin sync is the most complete source, so it wins over a file import.
         if (other.Source == WorkoutSource.Garmin) Source = WorkoutSource.Garmin;
     }

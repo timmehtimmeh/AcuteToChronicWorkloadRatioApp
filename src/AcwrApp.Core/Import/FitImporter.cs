@@ -83,6 +83,7 @@ public static partial class FitImporter
             double? avgPower = Positive(s.GetAvgPower());
             var samples = PowerSamples(msgs, startUtc.Value, s.GetTotalElapsedTime() ?? s.GetTotalTimerTime() ?? 0);
             Dictionary<int, double>? curve = null;
+            var track = TrackPoints(msgs, startUtc.Value, s.GetTotalElapsedTime() ?? s.GetTotalTimerTime() ?? 0);
             if (samples.Count > 0 && samples.Any(x => x.Watts > 0))
             {
                 np ??= TssEstimator.NormalizedPower(samples);
@@ -108,9 +109,27 @@ public static partial class FitImporter
                 GarminRpe = GarminActivityParser.ToRpe(s.GetWorkoutRpe()),
                 PowerCurve = curve,
                 PowerDataFetched = true,
+                PendingTrack = track,
+                HasGps = track is { Count: > 1 },
+                TrackFetched = true,
             });
         }
         return result;
+    }
+
+    /// <summary>The session's GPS track, cleaned of glitches and simplified; null without positions.</summary>
+    private static List<GeoPoint>? TrackPoints(FitMessages msgs, DateTime startUtc, double elapsedSeconds)
+    {
+        var end = elapsedSeconds > 0 ? startUtc.AddSeconds(elapsedSeconds + 1) : DateTime.MaxValue;
+        var raw = new List<(DateTime, GeoPoint)>();
+        foreach (var r in msgs.RecordMesgs)
+        {
+            if (r.GetPositionLat() is not { } lat || r.GetPositionLong() is not { } lon) continue;
+            if (r.GetTimestamp()?.GetDateTime() is not { } t || t < startUtc || t > end) continue;
+            raw.Add((t, new GeoPoint(Track.FromSemicircles(lat), Track.FromSemicircles(lon))));
+        }
+        var clean = Track.Clean(raw);
+        return clean.Count > 1 ? Track.Simplify(clean) : null;
     }
 
     /// <summary>Power from the record messages that fall inside a session.</summary>

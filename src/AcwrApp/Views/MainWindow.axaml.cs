@@ -14,9 +14,32 @@ public partial class MainWindow : Window
         AddHandler(DragDrop.DropEvent, OnDrop);
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
         Closing += (_, _) => Vm?.SaveNow();
+        DataContextChanged += (_, _) =>
+        {
+            if (Vm is { } vm) vm.RideMapRequested += ShowRideMap;
+        };
     }
 
     private MainWindowViewModel? Vm => DataContext as MainWindowViewModel;
+    private RideMapWindow? _rideMap;
+
+    /// <summary>One map window, reused: clicking another ride's "Show map" swaps the ride in it.</summary>
+    private void ShowRideMap(RideMapViewModel map)
+    {
+        if (_rideMap == null)
+        {
+            _rideMap = new RideMapWindow();
+            _rideMap.Closed += (_, _) => _rideMap = null;
+            _rideMap.ViewChanged += b => { if (Vm is { } vm) vm.LastMapView = b; };
+            _rideMap.DataContext = map;
+            _rideMap.Show(this);
+        }
+        else
+        {
+            _rideMap.DataContext = map;
+            _rideMap.Activate();
+        }
+    }
 
     /// <summary>
     /// Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z too; ⌘ on macOS). A text box that's being edited gets the keys first and
@@ -43,6 +66,12 @@ public partial class MainWindow : Window
             if (!vm.HasGarminKey) return;
         }
         await vm.SyncGarminAsync();
+    }
+
+    private void OnHeatmapClick(object? sender, RoutedEventArgs e)
+    {
+        if (Vm is not { } vm) return;
+        new HeatmapWindow { DataContext = new HeatmapViewModel(vm) }.Show(this);
     }
 
     private async void OnSettingsClick(object? sender, RoutedEventArgs e)

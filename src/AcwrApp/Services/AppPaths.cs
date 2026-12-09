@@ -11,6 +11,8 @@ public static class AppPaths
     public static string WorkoutsFile => Path.Combine(DataDir, "workouts.json");
     public static string SettingsFile => Path.Combine(DataDir, "settings.json");
     public static string GarminKeyFile => Path.Combine(DataDir, "garmin-api-key.dat");
+    public static string TracksDir => Path.Combine(DataDir, "tracks");
+    public static string TilesDir => Path.Combine(DataDir, "map-tiles");
 
     private static string ResolveDataDir()
     {

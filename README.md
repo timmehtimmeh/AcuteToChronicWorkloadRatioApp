@@ -8,6 +8,8 @@ An Avalonia desktop app that works out your **acute:chronic workload ratio (ACWR
 
 ![Power tab: power curve, FTP estimate and a ride compared](docs/screenshot-power.png)
 
+![A heatmap export](docs/heatmap-example.png)
+
 ## Requirements
 
 - The .NET 8 SDK, with Visual Studio 2022 (17.8 or newer), Rider or VS Code
@@ -165,7 +167,33 @@ The **Power** tab in the right-hand panel shows your power curve: the best avera
   - Your current FTP is a dashed green line. Hovering shows your best, the curve and the selected ride at any duration.
 - **Use … W as my FTP** copies the estimate into the FTP box (Ctrl+Z undoes it), and every TSS estimate updates.
 - **Comparing a ride:** select a day in the calendar and the Power tab draws that day's ride (orange) over your best curve. The table shows 5 s, 1 min, 5 min, 20 min and 1 h: your best with its date, this ride, and the ride as a percentage of your best. Hover the chart to read any duration. A ride with power also has **Show on power curve** on its card in the day panel, which opens the tab on that ride.
-- **Where the data comes from:** the curve needs second-by-second power. FIT files you import include it. Garmin's activity list only has summaries, so after each sync the app downloads, in the background, the original file of each new ride with power from the last year. It does this once per ride, keeps only the curve, and discards the file. Rides synced before this feature show up as *N synced rides with power don't have their detailed power data yet* with a **Download** button.
+- **Where the data comes from:** the curve needs second-by-second power. FIT files you import include it. Garmin's activity list only has summaries, so after each sync the app downloads, in the background, the original file of each new activity with power (from the last year) or GPS (any date). It does this once per activity, keeps only the power curve and the GPS track, and discards the file. Rides synced before this feature show up as *N synced rides with power don't have their detailed power data yet* with a **Download** button.
+
+## Ride maps and heatmaps
+
+**Show map** on a ride's card in the day panel opens the ride's GPS track on a map. Drag to move around, scroll or use − / + to zoom, and **Fit ride** to see the whole ride again. The map can be the standard street map, a light grey one or a dark one.
+
+![A ride on the dark map](docs/screenshot-map.png)
+
+**Heatmap…** in the toolbar exports a PNG of everywhere you've ridden. Roads you've ridden more often glow hotter. Each ride counts once per spot, so 80 laps of the velodrome count as one visit, not 80. The pull-downs (defaults in bold):
+
+| Option | Choices |
+|---|---|
+| Which rides | Last 30 days, last 90 days, **last 365 days**, last 50 rides, last 200 rides, all rides |
+| Activities | **Rides only**, or every activity with GPS (runs, hikes…) |
+| Map area | **Where I ride most** (the busiest area, ignoring one-off trips more than 40 km away), fit every ride, or the same area you're looking at in the ride map |
+| Background | **Dark map**, light map, street map, plain black, or transparent (for putting over something else) |
+| Heat colours | **Fire**, Ice, Sunset, Neon green, Viridis, White, Ink (dark lines for light maps) |
+| Image size | **1920 × 1080**, 3840 × 2160 (4K), 2048 × 2048 (square), 1290 × 2796 (phone wallpaper) |
+| Caption | **On**: number of rides, the date span and the distance |
+
+**Preview** draws a small version in the window; **Export…** saves the full size. **Export all rides…** is a shortcut that uses every ride with GPS and fits the map to all of them, with the colours and size you've picked.
+
+Notes:
+
+- **Tracks** come from FIT files you import, or from Garmin: after a sync the app fetches the file of each new activity with GPS, keeps a simplified track (points every few metres where the road bends) and discards the file. Activities synced before this feature are counted in the heatmap window with a **Download tracks** button. Opening a ride's map fetches that ride's track straight away if it's missing.
+- **Older rides:** a heatmap of *all* rides only includes what's been synced. To go back further, raise **First sync fetches the last … days** in Settings (up to 7300 days, 20 years), press **Fetch everything again on the next sync**, then sync. The tracks for those older activities download in the background afterwards; a few thousand activities take a while, and you can keep using the app.
+- **Maps** are © OpenStreetMap contributors and every map and export says so; keep that credit if you share a heatmap. Tiles are downloaded from openstreetmap.org (identifying the app, as its [tile usage policy](https://operations.osmfoundation.org/policies/tiles/) asks), at most two at a time, and kept for 30 days so each is fetched once. The dark and light styles are made from the same tiles on your computer, so there are no other map services or API keys. Plain black and transparent backgrounds need no download at all.
 
 ## FTP and estimated TSS
 
@@ -229,6 +257,8 @@ Acute and chronic loads are shown per day, like ATL and CTL in TrainingPeaks. Ra
 | `workouts.json` | Every workout, with your RPE, TSS overrides and notes |
 | `settings.json` | Method, windows, FTP, sync position, reminder and plan settings |
 | `garmin-api-key.dat` | Your Garmin key (see above) |
+| `tracks/` | One simplified GPS track per activity (Google encoded polyline) |
+| `map-tiles/` | Cached map tiles; safe to delete |
 
 The folder is `%LOCALAPPDATA%\AcwrApp` on Windows, `~/.local/share/AcwrApp` on Linux and `~/Library/Application Support/AcwrApp` on macOS. Set `ACWRAPP_DATA_DIR` to use another folder. Files are written atomically, and if `workouts.json` can't be read the app won't save over it.
 
@@ -239,7 +269,10 @@ The folder is `%LOCALAPPDATA%\AcwrApp` on Windows, `~/.local/share/AcwrApp` on L
 | Workout model, session RPE | `src/AcwrApp.Core/Workout.cs` |
 | ACWR (EWMA, rolling, zones) | `src/AcwrApp.Core/AcwrCalculator.cs` |
 | TSS estimate, normalized power | `src/AcwrApp.Core/TssEstimator.cs` |
-| Power curve, fitted model (OmPD), FTP estimate, Garmin power download | `src/AcwrApp.Core/Power/` (`PowerCurve`, `PowerModel`, `FtpEstimator`, `PowerDataFetcher`) |
+| Power curve, fitted model (OmPD), FTP estimate, Garmin power download | `src/AcwrApp.Core/Power/` (`PowerCurve`, `PowerModel`, `FtpEstimator`, `ActivityDetailFetcher`) |
+| GPS tracks, map maths, heatmap ride and area selection | `src/AcwrApp.Core/Maps/` (`Track`, `TrackStore`, `WebMercator`, `HeatmapSelection`) |
+| Map tiles, heatmap drawing | `src/AcwrApp/Services/Maps/` (`TileCache`, `HeatmapRenderer`) |
+| Ride map and heatmap windows | `src/AcwrApp/Controls/TileMapControl.cs`, `src/AcwrApp/Views/RideMapWindow.axaml`, `src/AcwrApp/Views/HeatmapWindow.axaml` |
 | Power tab and chart | `src/AcwrApp/ViewModels/PowerViewModel.cs`, `src/AcwrApp/Controls/PowerCurveChart.cs` |
 | Storage and merging | `src/AcwrApp.Core/WorkoutStore.cs` |
 | Garmin Personal API | `src/AcwrApp.Core/Garmin/` (`GarminConnectService`, `GarminActivityParser`, `GarminFtpParser`, `GarminSync`) |

@@ -85,7 +85,7 @@ public class PowerCurveTests
             AveragePower = power ? 200 : null, PowerCurve = curve ? new() { [5] = 600 } : null, PowerDataFetched = fetched,
         };
         var list = new[] { Ride(1, true), Ride(2, false), Ride(3, true, curve: true), Ride(4, true, fetched: true), Ride(400, true) };
-        var c = PowerDataFetcher.Candidates(list, today);
+        var c = ActivityDetailFetcher.PowerCandidates(list, today);
         Assert.Single(c);
         Assert.Equal(101, c[0].GarminActivityId);
     }

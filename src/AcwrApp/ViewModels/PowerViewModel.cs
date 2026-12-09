@@ -40,7 +40,7 @@ public sealed class PowerViewModel : ReactiveObject
             if (_estimate?.Ftp is { } f) _host.Ftp = f;
         });
         var canFetch = this.WhenAnyValue(x => x.IsFetching, x => x.MissingCount, (busy, n) => !busy && n > 0);
-        FetchCommand = ReactiveCommand.CreateFromTask(() => _host.FetchPowerDataAsync(), canFetch);
+        FetchCommand = ReactiveCommand.CreateFromTask(() => _host.FetchDetailsAsync(), canFetch);
     }
 
     // ---- Window ----
@@ -174,7 +174,7 @@ public sealed class PowerViewModel : ReactiveObject
         BestCurve = PowerCurve.Best(rides);
         _estimate = BestCurve.Count > 0 ? FtpEstimator.Estimate(BestCurve) : null;
         _model = PowerModel.Fit(BestCurve);
-        MissingCount = PowerDataFetcher.Candidates(_host.LiveWorkouts, today).Count;
+        MissingCount = ActivityDetailFetcher.PowerCandidates(_host.LiveWorkouts, today).Count;
         RefreshDay(keepRide: true);
         RaiseAll();
     }

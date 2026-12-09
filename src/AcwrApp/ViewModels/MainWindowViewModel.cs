@@ -58,6 +58,7 @@ public sealed partial class MainWindowViewModel : ReactiveObject
         _settingsPath = settingsPath ?? (saveEnabled ? AppPaths.SettingsFile : null);
 
         _notifier = notifier;
+        Tracks = new TrackStore(AppPaths.TracksDir);
         _openUrl = openUrl ?? (_ => { });
         Update = new UpdateViewModel(updates ?? new UpdateService(), _openUrl);
         RpeSummary = new AcwrSummaryViewModel("Session RPE", () => Palette.RpeSeries);
@@ -286,7 +287,11 @@ public sealed partial class MainWindowViewModel : ReactiveObject
         var plans = _store.PlannedOn(date).ToList();
         bool expand = done.Count + plans.Count <= 1; // several on a day start collapsed
         foreach (var w in done)
-            SelectedWorkouts.Add(new WorkoutViewModel(w, OnWorkoutChanged, expanded: expand) { ShowPower = ShowOnPowerCurve });
+            SelectedWorkouts.Add(new WorkoutViewModel(w, OnWorkoutChanged, expanded: expand)
+            {
+                ShowPower = ShowOnPowerCurve,
+                ShowMap = r => _ = ShowRideMapAsync(r),
+            });
         foreach (var p in plans)
         {
             var vm = new WorkoutViewModel(p, OnWorkoutChanged, _store.StatusOf(p, today),
@@ -620,9 +625,9 @@ public sealed partial class MainWindowViewModel : ReactiveObject
             Select(_selectedDate);
             _holdCheckpoints = false;
             Checkpoint("Garmin sync");
-            // Fetch detailed power for new rides with a power meter, in the background.
-            if (PowerDataFetcher.Candidates(_store.All, _today()).Count > 0)
-                Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = FetchPowerDataAsync());
+            // Fetch power curves and GPS tracks for new activities, in the background.
+            if (ActivityDetailFetcher.Candidates(_store.All, _today()).Count > 0)
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = FetchDetailsAsync());
 
             int estimated = fetched.Count(w => w.TssIsEstimated);
             int noTss = fetched.Count(w => w.EffectiveTss is null);
@@ -658,6 +663,7 @@ public sealed partial class MainWindowViewModel : ReactiveObject
             var (workouts, problems) = await Task.Run(() => ReadFiles(paths));
 
             var merge = _store.Merge(workouts);
+            Tracks.SavePending(_store.All);
             TssEstimator.Apply(_store.All, _settings.Ftp);
             SaveNow();
             Checkpoint(paths.Count == 1 ? $"import {Path.GetFileName(paths[0])}" : $"import {paths.Count} files");

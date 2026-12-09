@@ -63,6 +63,7 @@ public static class GarminActivityParser
             Tss = Positive(Num("trainingStressScore")),
             GarminTrainingLoad = Positive(Num("activityTrainingLoad")),
             GarminRpe = ToRpe(Num("directWorkoutRpe", "workoutRpe")),
+            HasGps = Num("startLatitude") is { } lat && Math.Abs(lat) > 1e-6,
         };
     }
 

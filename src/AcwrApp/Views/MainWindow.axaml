@@ -156,7 +156,10 @@
             <TextBlock Text="{Binding MoreText}" IsVisible="{Binding HasMore}" FontSize="10.5" Classes="muted" />
           </StackPanel>
 
-          <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="3" IsVisible="{Binding ShowRatios}">
+          <!-- Shrinks (never grows) so both pills always fit, however narrow the day is -->
+          <Viewbox Grid.Row="2" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left"
+                   IsVisible="{Binding ShowRatios}">
+          <StackPanel Orientation="Horizontal" Spacing="3">
             <Border Background="{Binding RpePillBackground}" BorderBrush="{Binding RpeRatioBrush}" BorderThickness="1"
                     CornerRadius="3" Padding="3,0">
               <TextBlock Text="{Binding RpeRatioText}" FontSize="10" Foreground="{Binding RpePillForeground}" FontWeight="SemiBold" />
@@ -166,6 +169,7 @@
               <TextBlock Text="{Binding TssRatioText}" FontSize="10" Foreground="{Binding TssPillForeground}" FontWeight="SemiBold" />
             </Border>
           </StackPanel>
+          </Viewbox>
         </Grid>
       </Button>
     </DataTemplate>
@@ -332,9 +336,13 @@
             </StackPanel>
 
             <TextBox Text="{Binding Notes}" Watermark="Notes" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="48" />
-            <Button Content="Show on power curve" Command="{Binding ShowPowerCommand}" Classes="link" HorizontalAlignment="Left"
-                    IsVisible="{Binding HasPowerCurve}" Margin="0,0,0,-30"
-                    ToolTip.Tip="Open the Power tab with this ride drawn over your best power curve" />
+            <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Left" Margin="0,0,0,-30">
+              <Button Content="Show map" Command="{Binding ShowMapCommand}" Classes="link" IsVisible="{Binding HasMap}"
+                      ToolTip.Tip="Show this ride's GPS track on a map" />
+              <Button Content="Show on power curve" Command="{Binding ShowPowerCommand}" Classes="link"
+                      IsVisible="{Binding HasPowerCurve}"
+                      ToolTip.Tip="Open the Power tab with this ride drawn over your best power curve" />
+            </StackPanel>
             <Button Content="Remove" Command="{Binding RemoveCommand}" Classes="link" HorizontalAlignment="Right"
                     ToolTip.Tip="Take this off the calendar. A Garmin re-sync won't bring it back." />
           </StackPanel>
@@ -397,7 +405,7 @@
         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
           <Button Content="‹" Command="{Binding PreviousMonthCommand}" Width="36" HorizontalContentAlignment="Center"
                   ToolTip.Tip="Previous month" />
-          <TextBlock Text="{Binding MonthTitle}" FontSize="20" FontWeight="SemiBold" MinWidth="200"
+          <TextBlock Text="{Binding MonthTitle}" FontSize="20" FontWeight="SemiBold" MinWidth="176"
                      TextAlignment="Center" VerticalAlignment="Center" />
           <Button Content="›" Command="{Binding NextMonthCommand}" Width="36" HorizontalContentAlignment="Center"
                   ToolTip.Tip="Next month" />
@@ -411,10 +419,11 @@
                   Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round" />
           </Button>
         </StackPanel>
-        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right"
-                    VerticalAlignment="Center" Margin="0,0,20,0">
+        <!-- Shrinks rather than overlapping the buttons when the window is narrow. -->
+        <Viewbox Grid.Column="1" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Right" Margin="8,0,16,0">
+        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
           <TextBlock Text="FTP" FontWeight="SemiBold" VerticalAlignment="Center" />
-          <NumericUpDown Value="{Binding Ftp}" Minimum="50" Maximum="700" Increment="5" FormatString="0" Width="120"
+          <NumericUpDown Value="{Binding Ftp}" Minimum="50" Maximum="700" Increment="5" FormatString="0" Width="108"
                          Watermark="watts" ToolTip.Tip="{Binding FtpStatus}" />
           <TextBlock Text="W" VerticalAlignment="Center" />
           <Button Content="From Garmin" Command="{Binding FetchFtpCommand}"
@@ -425,11 +434,14 @@
                        HorizontalAlignment="Center" VerticalAlignment="Center" />
           </Border>
         </StackPanel>
+        </Viewbox>
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
           <Button Content="Sync Garmin" Classes="accent" Click="OnSyncClick" IsEnabled="{Binding !IsBusy}"
                   ToolTip.Tip="Pull new activities (with TSS) from Garmin Connect" />
-          <Button Content="Import files…" Click="OnImportClick" IsEnabled="{Binding !IsBusy}"
-                  ToolTip.Tip="FIT files, ZIPs from Garmin's Export Original, or Garmin's activities CSV. You can also drop files on the window." />
+          <Button Content="Import…" Click="OnImportClick" IsEnabled="{Binding !IsBusy}"
+                  ToolTip.Tip="Import files: FIT files, ZIPs from Garmin's Export Original, or Garmin's activities CSV. You can also drop files on the window." />
+          <Button Content="Heatmap…" Click="OnHeatmapClick"
+                  ToolTip.Tip="Export a heatmap image of the rides you've done" />
           <Button Content="Settings…" Click="OnSettingsClick"
                   ToolTip.Tip="Garmin key, reminders and notifications, updates" />
         </StackPanel>

@@ -38,7 +38,8 @@ public sealed class WorkoutChipViewModel
                 PlanStatus.Skipped => "– ",
                 _ => "",
             };
-            Text = w.IsRestDay ? $"{mark}Plan: rest" : $"{mark}Plan: {Format.Duration(w.DurationSeconds)} {Title}";
+            // Italics and the outline mark it as planned, so no "Plan:" prefix eating the space.
+            Text = w.IsRestDay ? $"{mark}Rest day" : $"{mark}{Format.Duration(w.DurationSeconds)} {Title}";
             Opacity = status == PlanStatus.Upcoming ? 1.0 : 0.5;
             if (risk != null && status == PlanStatus.Upcoming)
             {
@@ -169,9 +170,11 @@ public sealed class DayCellViewModel : ReactiveObject
     /// <summary>True when the pills show a projection (future day, planned rides assumed done).</summary>
     public bool IsProjected { get; private set; }
 
-    public string RpeRatioText => (IsProjected ? "RPE ≈" : "RPE ") + Format.Ratio(_rpe?.Ratio);
+    // Projected pills are drawn as outlines rather than marked with "≈", which keeps them short enough to read in
+    // a narrow day.
+    public string RpeRatioText => "RPE " + Format.Ratio(_rpe?.Ratio);
     public IBrush RpeRatioBrush => BrushFor(_rpe);
-    public string TssRatioText => (IsProjected ? "TSS ≈" : "TSS ") + Format.Ratio(_tss?.Ratio);
+    public string TssRatioText => "TSS " + Format.Ratio(_tss?.Ratio);
     public IBrush TssRatioBrush => BrushFor(_tss);
 
     // Projected pills are outlined; recorded ones are filled.
