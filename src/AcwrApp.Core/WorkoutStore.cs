@@ -35,11 +35,24 @@ public sealed class WorkoutStore
     /// <summary>Every workout, including ones you removed (check <see cref="Workout.IsDeleted"/>).</summary>
     public IReadOnlyList<Workout> All => _workouts;
 
-    /// <summary>Workouts you haven't removed.</summary>
-    public IEnumerable<Workout> Live => _workouts.Where(w => !w.IsDeleted);
+    /// <summary>Workouts you've done (not planned) and haven't removed.</summary>
+    public IEnumerable<Workout> Live => _workouts.Where(w => !w.IsDeleted && !w.IsPlanned);
 
+    /// <summary>Planned rides you haven't removed, done or not.</summary>
+    public IEnumerable<Workout> Planned => _workouts.Where(w => !w.IsDeleted && w.IsPlanned);
+
+    /// <summary>Workouts done on a day.</summary>
     public IEnumerable<Workout> On(DateOnly date) =>
         Live.Where(w => w.Date == date).OrderBy(w => w.StartLocal);
+
+    /// <summary>Planned rides on a day.</summary>
+    public IEnumerable<Workout> PlannedOn(DateOnly date) =>
+        Planned.Where(w => w.Date == date).OrderBy(w => w.StartLocal);
+
+    /// <summary>A planned ride counts as done once any real workout is recorded on its day.</summary>
+    public bool IsDone(Workout plan) => Live.Any(w => w.Date == plan.Date);
+
+    public PlanStatus StatusOf(Workout plan, DateOnly today) => PlanRules.Status(plan, IsDone(plan), today);
 
     public void Load()
     {
@@ -71,6 +84,7 @@ public sealed class WorkoutStore
         int added = 0, updated = 0, skipped = 0;
         foreach (var w in incoming)
         {
+            if (w.IsPlanned) continue;
             var match = FindMatch(w);
             if (match == null)
             {
@@ -100,7 +114,7 @@ public sealed class WorkoutStore
 
         // A FIT or CSV export of an activity that's also synced from Garmin (or imported twice).
         return _workouts
-            .Where(x => x.Source != WorkoutSource.Manual)
+            .Where(x => x.Source is not (WorkoutSource.Manual or WorkoutSource.Planned))
             .Where(x => x.GarminActivityId is null || w.GarminActivityId is null)
             .Where(x => (x.StartLocal - w.StartLocal).Duration() <= SameStartTolerance)
             .Where(x => SimilarDuration(x.DurationSeconds, w.DurationSeconds))

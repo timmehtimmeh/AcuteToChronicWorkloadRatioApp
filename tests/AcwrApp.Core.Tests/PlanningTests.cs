@@ -1,0 +1,287 @@
+using AcwrApp.Core;
+
+namespace AcwrApp.Core.Tests;
+
+public class PlanningTests
+{
+    private static readonly DateOnly Today = new(2026, 12, 8);
+
+    /// <summary>Six weeks of one ride a day: 60 min, RPE 5 (session RPE 300), 100 TSS. Ratios sit at 1.0.</summary>
+    private static List<Workout> SteadyHistory(int days = 42, double tss = 100, int rpe = 5) =>
+        Enumerable.Range(1, days).Select(i => new Workout
+        {
+            Source = WorkoutSource.Garmin,
+            StartLocal = Today.AddDays(-i).ToDateTime(new TimeOnly(8, 0)),
+            DurationSeconds = 3600,
+            Tss = tss,
+            Rpe = rpe,
+        }).ToList();
+
+    private static Workout Plan(DateOnly date, double tss, int rpe, int minutes = 60) => new()
+    {
+        Source = WorkoutSource.Planned,
+        StartLocal = date.ToDateTime(new TimeOnly(8, 0)),
+        DurationSeconds = minutes * 60,
+        TssOverride = tss,
+        Rpe = rpe,
+        Name = "Planned",
+        TypeKey = "road_biking",
+    };
+
+    [Fact]
+    public void PlannedRidesDontCountTowardsTheRatio()
+    {
+        var all = SteadyHistory();
+        var before = AcwrCalculator.Compute(all, LoadMetric.Tss, new AcwrOptions(), Today);
+        all.Add(Plan(Today, 500, 9));
+        all.Add(Plan(Today.AddDays(-3), 500, 9)); // even a planned ride in the past
+        var after = AcwrCalculator.Compute(all, LoadMetric.Tss, new AcwrOptions(), Today);
+        Assert.Equal(before[^1].Ratio, after[^1].Ratio);
+    }
+
+    [Fact]
+    public void ProjectionIncludesPlansPassedAsExtra()
+    {
+        var all = SteadyHistory();
+        var plan = Plan(Today, 300, 8);
+        var projected = AcwrCalculator.Compute(all, LoadMetric.Tss, new AcwrOptions(), Today, extra: new[] { plan });
+        Assert.True(projected[^1].Ratio > 1.3);
+    }
+
+    [Fact]
+    public void StoreKeepsPlansApartAndMarksThemDone()
+    {
+        var store = new WorkoutStore(Path.GetTempFileName());
+        var plan = Plan(Today, 100, 5);
+        store.Add(plan);
+        Assert.Empty(store.Live);
+        Assert.Single(store.Planned);
+        Assert.Equal(PlanStatus.Upcoming, store.StatusOf(plan, Today));
+        Assert.Equal(PlanStatus.Missed, store.StatusOf(plan, Today.AddDays(1)));
+
+        // A sync bringing in a ride at the same time must not merge into the plan.
+        store.Merge(new[] { new Workout { Source = WorkoutSource.Garmin, GarminActivityId = 5, StartLocal = plan.StartLocal, DurationSeconds = 3600 } });
+        Assert.Single(store.Live);
+        Assert.Single(store.Planned);
+        Assert.Equal(PlanStatus.Done, store.StatusOf(plan, Today.AddDays(1)));
+
+        plan.PlanSkipped = true;
+        Assert.Equal(PlanStatus.Done, store.StatusOf(plan, Today)); // done wins over skipped
+    }
+
+    [Fact]
+    public void PlanKeepsBothRatiosGreenAndAvoidsThreeHardDays()
+    {
+        var all = SteadyHistory();
+        var plan = RidePlanner.Suggest(all, Today, new PlanRequest(Today.AddDays(1), 7), new AcwrOptions());
+
+        Assert.Equal(7, plan.Days.Count);
+        Assert.All(plan.Days, d =>
+        {
+            Assert.NotNull(d.Suggestion);
+            Assert.InRange(d.RpeRatio!.Value, 0.8, 1.3);
+            Assert.InRange(d.TssRatio!.Value, 0.8, 1.3);
+        });
+        for (int i = 2; i < 7; i++)
+            Assert.False(plan.Days[i].Suggestion!.IsHard && plan.Days[i - 1].Suggestion!.IsHard && plan.Days[i - 2].Suggestion!.IsHard);
+    }
+
+    [Fact]
+    public void AWeekPlanIncludesARestDayAndAtMostThreeHardDays()
+    {
+        // The history rides every single day, so the plan has to bring in a day off.
+        var plan = RidePlanner.Suggest(SteadyHistory(), Today, new PlanRequest(Today.AddDays(1), 7), new AcwrOptions());
+        Assert.Contains(plan.Days, d => d.Suggestion!.IsRest);
+        Assert.True(plan.Days.Count(d => d.Suggestion!.IsHard) <= 3);
+    }
+
+    [Fact]
+    public void PlanWorksWithRollingAveragesToo()
+    {
+        var plan = RidePlanner.Suggest(SteadyHistory(), Today, new PlanRequest(Today, 5),
+            new AcwrOptions(Method: AcwrMethod.RollingAverage));
+        Assert.All(plan.Days, d => Assert.InRange(d.TssRatio!.Value, 0.8, 1.3));
+    }
+
+    [Fact]
+    public void AfterABigBlockThePlanEasesOff()
+    {
+        var all = SteadyHistory();
+        // Last 5 days were very hard.
+        foreach (var w in all.Where(w => w.Date >= Today.AddDays(-5))) { w.Tss = 220; w.Rpe = 8; w.DurationSeconds = 7200; }
+        var plan = RidePlanner.Suggest(all, Today, new PlanRequest(Today, 3), new AcwrOptions());
+        var first = plan.Days[0].Suggestion!;
+        Assert.True(first.IsRest || first.Tss < 60, $"suggested {first.Label}");
+    }
+
+    [Fact]
+    public void DaysWithAPlannedRideKeepIt()
+    {
+        var all = SteadyHistory();
+        all.Add(Plan(Today.AddDays(2), 120, 7, 90));
+        var plan = RidePlanner.Suggest(all, Today, new PlanRequest(Today.AddDays(1), 3), new AcwrOptions());
+
+        Assert.Null(plan.Days[1].Suggestion);
+        Assert.Single(plan.Days[1].AlreadyPlanned);
+        Assert.NotNull(plan.Days[0].Suggestion);
+    }
+
+    [Fact]
+    public void NoHistoryGivesANote()
+    {
+        var plan = RidePlanner.Suggest(Array.Empty<Workout>(), Today, new PlanRequest(Today, 3), new AcwrOptions());
+        Assert.NotEmpty(plan.Notes);
+    }
+
+    [Fact]
+    public void CatalogTssFollowsIntensityFactor()
+    {
+        var endurance90 = RideCatalog.All.Single(o => o.Name == "Endurance" && o.Minutes == 90);
+        Assert.Equal(1.5 * 0.68 * 0.68 * 100, endurance90.Tss, 6);
+        Assert.Equal(270, endurance90.SessionRpe);
+        var w = endurance90.ToPlannedWorkout(Today);
+        Assert.True(w.IsPlanned);
+        Assert.Equal(69, w.EffectiveTss);
+        Assert.Equal(270, w.SessionRpeLoad);
+    }
+}
+
+public class RideCheckTests
+{
+    private static readonly DateOnly Today = new(2026, 12, 8);
+
+    private static List<Workout> Steady() =>
+        Enumerable.Range(1, 42).Select(i => new Workout
+        {
+            Source = WorkoutSource.Garmin,
+            StartLocal = Today.AddDays(-i).ToDateTime(new TimeOnly(8, 0)),
+            DurationSeconds = 3600,
+            Tss = 100,
+            Rpe = 5,
+        }).ToList();
+
+    [Fact]
+    public void ANormalRideIsAGo()
+    {
+        var r = RideCheck.Check(Steady(), Today, Today.AddDays(1), tss: 110, rpe: 5, minutes: 65, new AcwrOptions());
+        Assert.Equal(CheckVerdict.Go, r.Verdict);
+        Assert.Null(r.Alternative);
+    }
+
+    [Fact]
+    public void ABigRideIsANoGoWithAGreenAlternative()
+    {
+        var r = RideCheck.Check(Steady(), Today, Today.AddDays(1), tss: 400, rpe: 9, minutes: 240, new AcwrOptions());
+        Assert.Equal(CheckVerdict.NoGo, r.Verdict);
+        Assert.NotNull(r.Alternative);
+        Assert.False(r.Alternative!.IsRest);
+        Assert.InRange(r.AlternativeTssRatio!.Value, 0.8, 1.3);
+        Assert.InRange(r.AlternativeRpeRatio!.Value, 0.8, 1.3);
+        Assert.Contains("No go", r.Summary);
+
+        var tss = r.Metrics.Single(m => m.Metric == LoadMetric.Tss);
+        Assert.True(tss.Ratio > 1.3);
+        Assert.True(tss.MaxLoad > 100 && tss.MaxLoad < 400);
+        Assert.True(r.Alternative.Tss <= tss.MaxLoad);
+    }
+
+    [Fact]
+    public void MaxLoadLandsExactlyOnTheLimit()
+    {
+        var all = Steady();
+        var r = RideCheck.Check(all, Today, Today.AddDays(1), tss: 400, rpe: null, minutes: null, new AcwrOptions());
+        var max = r.Metrics.Single(m => m.Metric == LoadMetric.Tss).MaxLoad;
+        var atMax = RideCheck.Check(all, Today, Today.AddDays(1), tss: max, rpe: null, minutes: null, new AcwrOptions());
+        Assert.Equal(1.3, atMax.Metrics.Single(m => m.Metric == LoadMetric.Tss).Ratio!.Value, 3);
+    }
+
+    [Fact]
+    public void FillsInTheMissingMetricFromHistory()
+    {
+        // History: 300 session-RPE per 100 TSS, so 120 TSS ≈ 360 session RPE.
+        var r = RideCheck.Check(Steady(), Today, Today.AddDays(1), tss: 120, rpe: null, minutes: null, new AcwrOptions());
+        var srpe = r.Metrics.Single(m => m.Metric == LoadMetric.SessionRpe);
+        Assert.True(srpe.Evaluated);
+        Assert.True(srpe.LoadEstimated);
+        Assert.Equal(360, srpe.Load, 6);
+    }
+
+    [Fact]
+    public void ARecoverySpinAfterAWeekOffIsGoEasy()
+    {
+        var all = Steady().Where(w => w.Date < Today.AddDays(-7)).ToList();
+        var r = RideCheck.Check(all, Today, Today, tss: 20, rpe: 2, minutes: 40, new AcwrOptions());
+        Assert.Equal(CheckVerdict.GoEasy, r.Verdict);
+    }
+
+    [Fact]
+    public void PlannedRidesBeforeTheDayCount()
+    {
+        var all = Steady();
+        var normal = RideCheck.Check(all, Today, Today.AddDays(2), tss: 130, rpe: 6, minutes: 75, new AcwrOptions());
+        Assert.Equal(CheckVerdict.Go, normal.Verdict);
+
+        // With two big planned days just before, the same ride goes red.
+        all.Add(RideCatalog.All.Single(o => o.Name == "Long endurance" && o.Minutes == 240).ToPlannedWorkout(Today));
+        all.Add(RideCatalog.All.Single(o => o.Name == "Hard group ride" && o.Minutes == 150).ToPlannedWorkout(Today.AddDays(1)));
+        var after = RideCheck.Check(all, Today, Today.AddDays(2), tss: 130, rpe: 6, minutes: 75, new AcwrOptions());
+        Assert.NotEqual(CheckVerdict.Go, after.Verdict);
+    }
+
+    [Fact]
+    public void NothingEnteredAsksForNumbers()
+    {
+        var r = RideCheck.Check(Steady(), Today, Today.AddDays(1), null, null, null, new AcwrOptions());
+        Assert.Equal(CheckVerdict.NotEnoughData, r.Verdict);
+    }
+}
+
+public class ReminderTests
+{
+    private static readonly DateOnly Day = new(2026, 12, 9);
+    private static readonly TimeOnly Evening = new(19, 0);
+
+    private static Workout Plan(string type = "road_biking") => new()
+    {
+        Source = WorkoutSource.Planned,
+        StartLocal = Day.ToDateTime(new TimeOnly(8, 0)),
+        DurationSeconds = 3600,
+        Rpe = 5,
+        TypeKey = type,
+    };
+
+    [Fact]
+    public void RemindsOnTheEveningThenNextMorningThenStops()
+    {
+        var plan = Plan();
+        var all = new List<Workout> { plan };
+
+        Assert.Empty(ReminderRules.Due(all, Day.ToDateTime(new TimeOnly(18, 0)), Evening));
+
+        var evening = Assert.Single(ReminderRules.Due(all, Day.ToDateTime(new TimeOnly(19, 5)), Evening));
+        Assert.Equal(ReminderKind.SameDay, evening.Kind);
+        ReminderRules.MarkSent(evening);
+        Assert.Empty(ReminderRules.Due(all, Day.ToDateTime(new TimeOnly(22, 0)), Evening));
+
+        Assert.Empty(ReminderRules.Due(all, Day.AddDays(1).ToDateTime(new TimeOnly(7, 0)), Evening));
+        var morning = Assert.Single(ReminderRules.Due(all, Day.AddDays(1).ToDateTime(new TimeOnly(9, 30)), Evening));
+        Assert.Equal(ReminderKind.NextMorning, morning.Kind);
+        ReminderRules.MarkSent(morning);
+        Assert.Empty(ReminderRules.Due(all, Day.AddDays(1).ToDateTime(new TimeOnly(20, 0)), Evening));
+        Assert.Empty(ReminderRules.Due(all, Day.AddDays(2).ToDateTime(new TimeOnly(10, 0)), Evening));
+    }
+
+    [Fact]
+    public void NoRemindersOnceDoneSkippedOrForRestDays()
+    {
+        var at = Day.ToDateTime(new TimeOnly(20, 0));
+        var done = new List<Workout> { Plan(), new() { Source = WorkoutSource.Garmin, StartLocal = Day.ToDateTime(new TimeOnly(17, 0)), DurationSeconds = 3600 } };
+        Assert.Empty(ReminderRules.Due(done, at, Evening));
+
+        var skipped = Plan();
+        skipped.PlanSkipped = true;
+        Assert.Empty(ReminderRules.Due(new[] { skipped }, at, Evening));
+
+        Assert.Empty(ReminderRules.Due(new[] { Plan("rest") }, at, Evening));
+    }
+}

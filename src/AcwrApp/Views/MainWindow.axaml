@@ -11,14 +11,14 @@
         Title="Acute:Chronic Workload Ratio"
         Width="1480" Height="960" MinWidth="1100" MinHeight="760"
         WindowStartupLocation="CenterScreen"
-        Background="{StaticResource PageBrush}"
+        Background="{DynamicResource PageBrush}"
         DragDrop.AllowDrop="True">
 
   <Window.Styles>
     <!-- Calendar day cells -->
     <Style Selector="Button.day">
-      <Setter Property="Background" Value="White" />
-      <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+      <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="6" />
       <Setter Property="Padding" Value="6,4" />
@@ -29,24 +29,40 @@
       <Setter Property="VerticalContentAlignment" Value="Stretch" />
     </Style>
     <Style Selector="Button.day:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="#F5F8FF" />
-      <Setter Property="BorderBrush" Value="#BFD0F5" />
+      <Setter Property="Background" Value="{DynamicResource DayHoverBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource DayHoverBorderBrush}" />
     </Style>
     <Style Selector="Button.day:pressed /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="#EAF0FF" />
+      <Setter Property="Background" Value="{DynamicResource DayPressedBrush}" />
     </Style>
     <Style Selector="Button.day.selected /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
       <Setter Property="BorderThickness" Value="2" />
     </Style>
     <Style Selector="Border.todayBadge">
       <Setter Property="Background" Value="Transparent" />
     </Style>
     <Style Selector="Border.todayBadge.today">
-      <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+      <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
     </Style>
     <Style Selector="Border.todayBadge.today > TextBlock">
       <Setter Property="Foreground" Value="White" />
+    </Style>
+
+    <!-- Collapsible workout card headers -->
+    <Style Selector="Button.cardHeader">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="12,10" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="Button.cardHeader:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource HeaderHoverBrush}" />
+    </Style>
+    <Style Selector="Button.cardHeader:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource HeaderHoverBrush}" />
     </Style>
 
     <!-- RPE 1–10 buttons -->
@@ -77,13 +93,18 @@
     </Style>
     <Style Selector="Border.rpechip.selected">
       <Setter Property="Opacity" Value="1" />
-      <Setter Property="BorderBrush" Value="#1F2937" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
     </Style>
 
-    <Style Selector="Button.link">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
-      <Setter Property="Padding" Value="4,2" />
+    <!-- Planned chips in the calendar get a thin outline -->
+    <Style Selector="Border.chip">
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="Border.chip.planned">
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Border.chip.planned TextBlock.chipText">
+      <Setter Property="FontStyle" Value="Italic" />
     </Style>
   </Window.Styles>
 
@@ -112,10 +133,14 @@
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="vm:WorkoutChipViewModel">
-                  <Border Background="{Binding Background}" CornerRadius="4" Padding="4,1,2,1" ToolTip.Tip="{Binding ToolTip}">
+                  <Border Classes="chip" Classes.planned="{Binding IsPlanned}"
+                          Background="{Binding Background}" BorderBrush="{Binding BorderBrush}"
+                          Opacity="{Binding Opacity}" CornerRadius="4" Padding="4,1,2,1" ToolTip.Tip="{Binding ToolTip}">
                     <Grid ColumnDefinitions="*,Auto">
-                      <TextBlock Text="{Binding Text}" FontSize="11" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                      <Border Grid.Column="1" Background="{Binding RpeBrush}" CornerRadius="3" MinWidth="16" Padding="3,0" Margin="3,0,0,0">
+                      <TextBlock Classes="chipText" Text="{Binding Text}" FontSize="11" TextTrimming="CharacterEllipsis"
+                                 VerticalAlignment="Center" />
+                      <Border Grid.Column="1" Background="{Binding RpeBrush}" CornerRadius="3" MinWidth="16" Padding="3,0"
+                              Margin="3,0,0,0" IsVisible="{Binding ShowRpe}">
                         <TextBlock Text="{Binding RpeText}" FontSize="10" FontWeight="Bold" Foreground="White"
                                    HorizontalAlignment="Center" />
                       </Border>
@@ -128,11 +153,13 @@
           </StackPanel>
 
           <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="3" IsVisible="{Binding ShowRatios}">
-            <Border Background="{Binding RpeRatioBrush}" CornerRadius="3" Padding="4,0">
-              <TextBlock Text="{Binding RpeRatioText}" FontSize="10" Foreground="White" FontWeight="SemiBold" />
+            <Border Background="{Binding RpePillBackground}" BorderBrush="{Binding RpeRatioBrush}" BorderThickness="1"
+                    CornerRadius="3" Padding="3,0">
+              <TextBlock Text="{Binding RpeRatioText}" FontSize="10" Foreground="{Binding RpePillForeground}" FontWeight="SemiBold" />
             </Border>
-            <Border Background="{Binding TssRatioBrush}" CornerRadius="3" Padding="4,0">
-              <TextBlock Text="{Binding TssRatioText}" FontSize="10" Foreground="White" FontWeight="SemiBold" />
+            <Border Background="{Binding TssPillBackground}" BorderBrush="{Binding TssRatioBrush}" BorderThickness="1"
+                    CornerRadius="3" Padding="3,0">
+              <TextBlock Text="{Binding TssRatioText}" FontSize="10" Foreground="{Binding TssPillForeground}" FontWeight="SemiBold" />
             </Border>
           </StackPanel>
         </Grid>
@@ -141,19 +168,19 @@
 
     <!-- Weekly totals at the end of each row -->
     <DataTemplate DataType="vm:WeekSummaryViewModel">
-      <Border Background="#E9ECF1" CornerRadius="6" Margin="2" Padding="8,6">
+      <Border Background="{DynamicResource WeekBrush}" CornerRadius="6" Margin="2" Padding="8,6">
         <StackPanel Spacing="1">
           <TextBlock Text="{Binding Hours}" FontWeight="SemiBold" FontSize="13" IsVisible="{Binding HasWorkouts}" />
-          <TextBlock Text="{Binding Count}" FontSize="11" Classes="muted" />
-          <TextBlock Text="{Binding RpeLoad}" FontSize="11" Foreground="{StaticResource RpeSeriesBrush}" IsVisible="{Binding HasWorkouts}" />
-          <TextBlock Text="{Binding Tss}" FontSize="11" Foreground="{StaticResource TssSeriesBrush}" IsVisible="{Binding HasWorkouts}" />
+          <TextBlock Text="{Binding Count}" FontSize="11" Classes="muted" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding RpeLoad}" FontSize="11" Foreground="{DynamicResource RpeSeriesBrush}" IsVisible="{Binding HasWorkouts}" />
+          <TextBlock Text="{Binding Tss}" FontSize="11" Foreground="{DynamicResource TssSeriesBrush}" IsVisible="{Binding HasWorkouts}" />
         </StackPanel>
       </Border>
     </DataTemplate>
 
     <!-- Ratio card in the day panel -->
     <DataTemplate DataType="vm:AcwrSummaryViewModel">
-      <Border Background="#F8F9FB" CornerRadius="6" Padding="10,8">
+      <Border Classes="subtle">
         <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
           <StackPanel Spacing="1">
             <StackPanel Orientation="Horizontal" Spacing="6">
@@ -165,14 +192,14 @@
           <TextBlock Grid.Column="1" Text="{Binding Ratio}" FontSize="26" FontWeight="Bold"
                      Foreground="{Binding RatioBrush}" VerticalAlignment="Center" Margin="10,0,0,0" />
           <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding Note}" IsVisible="{Binding HasNote}"
-                     FontSize="11.5" Foreground="#B45309" TextWrapping="Wrap" Margin="0,4,0,0" />
+                     FontSize="11.5" Classes="warning" TextWrapping="Wrap" Margin="0,4,0,0" />
         </Grid>
       </Border>
     </DataTemplate>
 
     <!-- EWMA and rolling-average numbers for the selected day -->
     <DataTemplate DataType="vm:LoadNumbersViewModel">
-      <Border Background="#F8F9FB" CornerRadius="6" Padding="10,8">
+      <Border Classes="subtle">
         <StackPanel Spacing="3">
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
@@ -189,7 +216,7 @@
                 <StackPanel Margin="0,2,0,2">
                   <StackPanel Orientation="Horizontal" Spacing="6">
                     <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" />
-                    <Border IsVisible="{Binding IsActive}" Background="{StaticResource AccentBrush}" CornerRadius="3"
+                    <Border IsVisible="{Binding IsActive}" Background="{DynamicResource AccentBrush}" CornerRadius="3"
                             Padding="5,0" VerticalAlignment="Center"
                             ToolTip.Tip="The method the calendar and chart are using">
                       <TextBlock Text="in use" FontSize="10" Foreground="White" />
@@ -217,73 +244,139 @@
       </Border>
     </DataTemplate>
 
-    <!-- A workout in the day panel -->
+    <!-- A workout (or planned ride) in the day panel; collapsible when the day has several -->
     <DataTemplate DataType="vm:WorkoutViewModel">
-      <Border Classes="card" Margin="0,0,0,10">
-        <StackPanel Spacing="8">
-          <Grid ColumnDefinitions="*,Auto">
-            <StackPanel Spacing="2">
-              <TextBlock Text="{Binding Title}" Classes="h2" IsVisible="{Binding IsNotManual}" TextTrimming="CharacterEllipsis" />
-              <TextBox Text="{Binding Name}" IsVisible="{Binding IsManual}" Watermark="Workout name" />
-              <TextBlock Text="{Binding Subtitle}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
-              <TextBlock Text="{Binding Details}" Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding HasDetails}" />
+      <Border Classes="card" Margin="0,0,0,10" Padding="0">
+        <StackPanel>
+          <Button Classes="cardHeader" Command="{Binding ToggleCommand}" ToolTip.Tip="Show or hide the details">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <TextBlock Text="{Binding ChevronText}" Classes="muted" Width="16" FontSize="13" VerticalAlignment="Center" />
+              <StackPanel Grid.Column="1" Spacing="1">
+                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding CollapsedSummary}" Classes="muted" FontSize="12" IsVisible="{Binding IsCollapsed}" />
+                <TextBlock Text="{Binding PlanStatusText}" FontSize="11.5" Foreground="{DynamicResource AccentBrush}"
+                           IsVisible="{Binding IsPlanned}" TextWrapping="Wrap" />
+              </StackPanel>
+              <Border Grid.Column="2" Background="{Binding CollapsedRpeBrush}" CornerRadius="4" Padding="6,1"
+                      VerticalAlignment="Center" Margin="8,0,0,0" IsVisible="{Binding ShowCollapsedRpe}">
+                <TextBlock Text="{Binding CollapsedRpeText}" FontSize="11" FontWeight="Bold" Foreground="White" />
+              </Border>
+            </Grid>
+          </Button>
+
+          <StackPanel IsVisible="{Binding IsExpanded}" Spacing="8" Margin="12,0,12,12">
+            <TextBox Text="{Binding Name}" IsVisible="{Binding IsEditable}" Watermark="Name" />
+            <TextBlock Text="{Binding Subtitle}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding Details}" Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding HasDetails}" />
+
+            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding CanConfirm}">
+              <Button Content="I did it" Classes="accent" Command="{Binding ConfirmCommand}"
+                      ToolTip.Tip="Sync with Garmin to find this workout" />
+              <Button Content="Skip" Command="{Binding SkipCommand}" />
             </StackPanel>
-            <Button Grid.Column="1" Content="Remove" Command="{Binding RemoveCommand}" Classes="link"
-                    VerticalAlignment="Top" Margin="6,0,0,0"
-                    ToolTip.Tip="Leave this workout out of the calendar and the ratio. A Garmin re-sync won't bring it back." />
-          </Grid>
 
-          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsManual}">
-            <TextBlock Text="Duration (min)" VerticalAlignment="Center" />
-            <NumericUpDown Value="{Binding DurationMinutes}" Minimum="0" Maximum="1440" Increment="5"
-                           FormatString="0" Width="140" />
+            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsEditable}">
+              <TextBlock Text="Duration (min)" VerticalAlignment="Center" />
+              <NumericUpDown Value="{Binding DurationMinutes}" Minimum="0" Maximum="1440" Increment="5"
+                             FormatString="0" Width="140" />
+            </StackPanel>
+
+            <StackPanel Spacing="8" IsVisible="{Binding ShowRpeAndTss}">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding RpeHeading}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Content="Clear" Command="{Binding ClearRpeCommand}" Classes="link" />
+              </Grid>
+              <ItemsControl ItemsSource="{Binding RpeOptions}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <UniformGrid Columns="10" Rows="1" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:RpeOptionViewModel">
+                    <Button Classes="rpe" Command="{Binding SelectCommand}" ToolTip.Tip="{Binding ToolTip}">
+                      <Border Classes="rpechip" Classes.selected="{Binding IsSelected}" Background="{Binding Brush}">
+                        <TextBlock Text="{Binding Value}" Foreground="White" FontWeight="Bold"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                      </Border>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Text="{Binding RpeText}" FontSize="13" />
+              <TextBlock Text="{Binding SessionRpeText}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
+
+              <Separator Margin="0,2" />
+
+              <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+                <TextBlock Text="{Binding TssHeading}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />
+                <TextBox Grid.Column="1" Text="{Binding TssText}" Watermark="{Binding TssWatermark}"
+                         Width="170" HorizontalAlignment="Left"
+                         ToolTip.Tip="Leave empty to use the imported or estimated TSS. Type a number to use your own." />
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding GarminTssText}" Classes="muted" FontSize="12"
+                           TextWrapping="Wrap" Margin="0,4,0,0" IsVisible="{Binding ShowImportedTss}" />
+              </Grid>
+            </StackPanel>
+
+            <TextBox Text="{Binding Notes}" Watermark="Notes" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="48" />
+            <Button Content="Remove" Command="{Binding RemoveCommand}" Classes="link" HorizontalAlignment="Right"
+                    ToolTip.Tip="Take this off the calendar. A Garmin re-sync won't bring it back." />
           </StackPanel>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
 
-          <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Text="Perceived effort (RPE)" FontWeight="SemiBold" VerticalAlignment="Center" />
-            <Button Grid.Column="1" Content="Clear" Command="{Binding ClearRpeCommand}" Classes="link" />
-          </Grid>
-          <ItemsControl ItemsSource="{Binding RpeOptions}">
+    <!-- A day in a suggested plan -->
+    <DataTemplate DataType="vm:PlanDayViewModel">
+      <Border Classes="subtle" Margin="0,0,0,6">
+        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto">
+          <TextBlock Text="{Binding DateText}" FontWeight="SemiBold" />
+          <ItemsControl Grid.Column="1" ItemsSource="{Binding Pills}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
-                <UniformGrid Columns="10" Rows="1" />
+                <StackPanel Orientation="Horizontal" Spacing="3" />
               </ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
-              <DataTemplate DataType="vm:RpeOptionViewModel">
-                <Button Classes="rpe" Command="{Binding SelectCommand}" ToolTip.Tip="{Binding ToolTip}">
-                  <Border Classes="rpechip" Classes.selected="{Binding IsSelected}" Background="{Binding Brush}">
-                    <TextBlock Text="{Binding Value}" Foreground="White" FontWeight="Bold"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" />
-                  </Border>
-                </Button>
+              <DataTemplate DataType="vm:RatioPill">
+                <Border Background="{Binding Brush}" CornerRadius="3" Padding="4,0">
+                  <TextBlock Text="{Binding Text}" FontSize="10.5" Foreground="White" FontWeight="SemiBold" />
+                </Border>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <TextBlock Text="{Binding RpeText}" FontSize="13" />
-          <TextBlock Text="{Binding SessionRpeText}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
-
-          <Separator Margin="0,2" />
-
-          <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
-            <TextBlock Text="TSS" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />
-            <TextBox Grid.Column="1" Text="{Binding TssText}" Watermark="{Binding TssWatermark}"
-                     Width="170" HorizontalAlignment="Left"
-                     ToolTip.Tip="Leave empty to use Garmin's TSS. Type a number to use your own instead." />
-            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding GarminTssText}" Classes="muted" FontSize="12"
-                       TextWrapping="Wrap" Margin="0,4,0,0" />
-          </Grid>
-
-          <TextBox Text="{Binding Notes}" Watermark="Notes" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="48" />
-        </StackPanel>
+          <TextBlock Grid.Row="1" Text="{Binding Title}" FontSize="13.5" TextWrapping="Wrap" />
+          <TextBlock Grid.Row="2" Text="{Binding Targets}" Classes="muted" FontSize="12" />
+          <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Text="{Binding Description}" Classes="muted" FontSize="11.5" TextWrapping="Wrap"
+                     IsVisible="{Binding HasDescription}" />
+          <Button Grid.Row="1" Grid.Column="1" Grid.RowSpan="2" Content="Add" Command="{Binding AddCommand}"
+                  IsVisible="{Binding CanAdd}" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="8,0,0,0" />
+          <TextBlock Grid.Row="1" Grid.Column="1" Grid.RowSpan="2" Text="On calendar ✓" Classes="muted" FontSize="11.5"
+                     IsVisible="{Binding IsAdded}" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="8,0,0,0" />
+        </Grid>
       </Border>
+    </DataTemplate>
+
+    <!-- A planned ride waiting for confirmation (bar under the toolbar) -->
+    <DataTemplate DataType="vm:ReminderItemViewModel">
+      <Grid ColumnDefinitions="*,Auto" Margin="0,2">
+        <TextBlock Text="{Binding Text}" VerticalAlignment="Center" TextWrapping="Wrap" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="10,0,0,0">
+          <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsChecking}" Width="60" VerticalAlignment="Center" />
+          <Button Content="I did it" Classes="accent" Command="{Binding ConfirmCommand}" IsVisible="{Binding IsIdle}"
+                  ToolTip.Tip="Sync with Garmin to find the workout" />
+          <Button Content="Log it from the plan" Command="{Binding LogCommand}" IsVisible="{Binding OfferLog}" />
+          <Button Content="Skip" Command="{Binding SkipCommand}" IsVisible="{Binding IsIdle}" />
+          <Button Content="Show" Command="{Binding OpenCommand}" Classes="link" />
+        </StackPanel>
+      </Grid>
     </DataTemplate>
   </Window.DataTemplates>
 
   <DockPanel>
     <!-- Toolbar -->
-    <Border DockPanel.Dock="Top" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1"
-            Padding="14,10">
+    <Border DockPanel.Dock="Top" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource LineBrush}"
+            BorderThickness="0,0,0,1" Padding="14,10">
       <Grid ColumnDefinitions="Auto,*,Auto">
         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
           <Button Content="‹" Command="{Binding PreviousMonthCommand}" Width="36" HorizontalContentAlignment="Center"
@@ -302,33 +395,63 @@
           <TextBlock Text="W" VerticalAlignment="Center" />
           <Button Content="From Garmin" Command="{Binding FetchFtpCommand}"
                   ToolTip.Tip="Read your cycling FTP from Garmin Connect" />
-          <Border Width="20" Height="20" CornerRadius="10" BorderBrush="{StaticResource MutedTextBrush}" BorderThickness="1"
+          <Border Width="20" Height="20" CornerRadius="10" BorderBrush="{DynamicResource MutedTextBrush}" BorderThickness="1"
                   VerticalAlignment="Center" Background="Transparent" ToolTip.Tip="{Binding FtpStatus}">
-            <TextBlock Text="i" FontSize="12" FontWeight="Bold" Foreground="{StaticResource MutedTextBrush}"
+            <TextBlock Text="i" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource MutedTextBrush}"
                        HorizontalAlignment="Center" VerticalAlignment="Center" />
           </Border>
         </StackPanel>
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
           <Button Content="Sync Garmin" Classes="accent" Click="OnSyncClick" IsEnabled="{Binding !IsBusy}"
                   ToolTip.Tip="Pull new activities (with TSS) from Garmin Connect" />
-          <Button Content="Garmin settings…" Click="OnGarminSettingsClick" />
           <Button Content="Import files…" Click="OnImportClick" IsEnabled="{Binding !IsBusy}"
                   ToolTip.Tip="FIT files, ZIPs from Garmin's Export Original, or Garmin's activities CSV. You can also drop files on the window." />
+          <Button Content="Settings…" Click="OnSettingsClick"
+                  ToolTip.Tip="Garmin key, reminders and notifications, updates" />
         </StackPanel>
       </Grid>
     </Border>
 
-    <!-- Status bar -->
-    <Border DockPanel.Dock="Bottom" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0"
-            Padding="14,5">
-      <Grid ColumnDefinitions="Auto,*">
-        <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Width="80" Margin="0,0,10,0" VerticalAlignment="Center" />
-        <TextBlock Grid.Column="1" Text="{Binding StatusText}" FontSize="12" Classes="muted" TextTrimming="CharacterEllipsis"
-                   ToolTip.Tip="{Binding StatusText}" />
+    <!-- Update available -->
+    <Border DockPanel.Dock="Top" Background="{DynamicResource UpdateBarBrush}" BorderBrush="{DynamicResource UpdateBarBorderBrush}"
+            BorderThickness="0,0,0,1" Padding="14,6" IsVisible="{Binding Update.ShowBar}">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Text="{Binding Update.BarText}" VerticalAlignment="Center" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+          <Button Content="What's new" Command="{Binding Update.WhatsNewCommand}" Classes="link" />
+          <Button Content="Download" Classes="accent" Command="{Binding Update.DownloadCommand}" IsVisible="{Binding Update.IsAvailable}" />
+          <ProgressBar Minimum="0" Maximum="100" Value="{Binding Update.Progress}" Width="160" VerticalAlignment="Center"
+                       IsVisible="{Binding Update.IsDownloading}" />
+          <Button Content="Restart and install" Classes="accent" Command="{Binding Update.RestartCommand}" IsVisible="{Binding Update.IsReady}" />
+          <Button Content="Install when I quit" Command="{Binding Update.InstallOnExitCommand}" IsVisible="{Binding Update.IsReady}" />
+          <Button Content="Not now" Command="{Binding Update.DismissCommand}" />
+        </StackPanel>
       </Grid>
     </Border>
 
-    <Grid ColumnDefinitions="*,410" Margin="10">
+    <!-- Planned rides waiting for "I did it" -->
+    <Border DockPanel.Dock="Top" Background="{DynamicResource ReminderBarBrush}" BorderBrush="{DynamicResource ReminderBarBorderBrush}"
+            BorderThickness="0,0,0,1" Padding="14,6" IsVisible="{Binding HasReminders}">
+      <ItemsControl ItemsSource="{Binding Reminders}" />
+    </Border>
+
+    <!-- Status bar -->
+    <Border DockPanel.Dock="Bottom" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource LineBrush}"
+            BorderThickness="0,1,0,0" Padding="14,3">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Width="80" Margin="0,0,10,0" VerticalAlignment="Center" />
+        <TextBlock Grid.Column="1" Text="{Binding StatusText}" FontSize="12" Classes="muted" TextTrimming="CharacterEllipsis"
+                   VerticalAlignment="Center" ToolTip.Tip="{Binding StatusText}" />
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" Margin="12,0,0,0">
+          <TextBlock Text="{Binding Update.Message}" FontSize="12" Classes="muted" VerticalAlignment="Center" MaxWidth="420"
+                     TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Update.Message}" />
+          <TextBlock Text="{Binding Update.VersionText}" FontSize="12" Classes="muted" VerticalAlignment="Center" Margin="8,0,0,0" />
+          <Button Content="Check for updates" Command="{Binding CheckUpdatesCommand}" Classes="link" FontSize="12" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <Grid ColumnDefinitions="*,420" Margin="10">
       <!-- Calendar and chart -->
       <Grid RowDefinitions="Auto,*,Auto">
         <ItemsControl ItemsSource="{Binding WeekdayHeaders}">
@@ -362,16 +485,17 @@
               <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="14">
                 <CheckBox IsChecked="{Binding ShowRpeSeries}">
                   <StackPanel Orientation="Horizontal" Spacing="5">
-                    <Border Width="14" Height="3" Background="{StaticResource RpeSeriesBrush}" VerticalAlignment="Center" />
+                    <Border Width="14" Height="3" Background="{DynamicResource RpeSeriesBrush}" VerticalAlignment="Center" />
                     <TextBlock Text="Session RPE" />
                   </StackPanel>
                 </CheckBox>
                 <CheckBox IsChecked="{Binding ShowTssSeries}">
                   <StackPanel Orientation="Horizontal" Spacing="5">
-                    <Border Width="14" Height="3" Background="{StaticResource TssSeriesBrush}" VerticalAlignment="Center" />
+                    <Border Width="14" Height="3" Background="{DynamicResource TssSeriesBrush}" VerticalAlignment="Center" />
                     <TextBlock Text="TSS" />
                   </StackPanel>
                 </CheckBox>
+                <TextBlock Text="dashed = with planned rides" Classes="muted" FontSize="11.5" VerticalAlignment="Center" />
               </StackPanel>
             </Grid>
 
@@ -390,6 +514,7 @@
 
             <c:AcwrChart Height="170"
                          RpeSeries="{Binding RpeSeries}" TssSeries="{Binding TssSeries}"
+                         ProjectedRpeSeries="{Binding ProjectedRpeSeries}" ProjectedTssSeries="{Binding ProjectedTssSeries}"
                          ShowRpe="{Binding ShowRpeSeries}" ShowTss="{Binding ShowTssSeries}"
                          From="{Binding ChartFrom}" To="{Binding ChartTo}" Today="{Binding Today}"
                          SelectedDate="{Binding SelectedDate}"
@@ -398,29 +523,117 @@
         </Border>
       </Grid>
 
-      <!-- Selected day -->
+      <!-- Right-hand panel: the selected day, or planning -->
       <Border Grid.Column="1" Classes="card" Margin="10,0,0,0" Padding="0">
-        <DockPanel>
-          <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="14,12,14,8">
-            <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Text="{Binding SelectedDateTitle}" Classes="h2" FontSize="17" VerticalAlignment="Center"
-                         TextTrimming="CharacterEllipsis" />
-              <Button Grid.Column="1" Content="+ Add workout" Command="{Binding AddWorkoutCommand}"
-                      ToolTip.Tip="Add a session that isn't on Garmin, e.g. gym work" />
-            </Grid>
-            <ContentControl Content="{Binding RpeSummary}" />
-            <ContentControl Content="{Binding TssSummary}" />
-            <ContentControl Content="{Binding LoadNumbers}" />
-          </StackPanel>
+        <TabControl Padding="0" Margin="6,2,6,0">
+          <TabItem Header="Day" FontSize="15">
+            <DockPanel>
+              <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="8,4,8,8">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="{Binding SelectedDateTitle}" Classes="h2" FontSize="17" VerticalAlignment="Center"
+                             TextTrimming="CharacterEllipsis" />
+                  <Button Grid.Column="1" Content="{Binding AddButtonText}" Command="{Binding AddWorkoutCommand}"
+                          ToolTip.Tip="Add a session that isn't on Garmin, or plan a ride on a future day" />
+                </Grid>
+                <ContentControl Content="{Binding RpeSummary}" />
+                <ContentControl Content="{Binding TssSummary}" />
+                <ContentControl Content="{Binding LoadNumbers}" />
+              </StackPanel>
 
-          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Margin="14,4,14,10">
-              <TextBlock Text="No workouts on this day." Classes="muted" IsVisible="{Binding HasNoSelectedWorkouts}"
-                         Margin="0,8" />
-              <ItemsControl ItemsSource="{Binding SelectedWorkouts}" />
-            </StackPanel>
-          </ScrollViewer>
-        </DockPanel>
+              <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="8,0,8,10">
+                  <TextBlock Text="No workouts on this day." Classes="muted" IsVisible="{Binding HasNoSelectedWorkouts}"
+                             Margin="0,8" />
+                  <ItemsControl ItemsSource="{Binding SelectedWorkouts}" />
+                </StackPanel>
+              </ScrollViewer>
+            </DockPanel>
+          </TabItem>
+
+          <TabItem Header="Plan ahead" FontSize="15">
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+              <StackPanel Spacing="10" Margin="8,4,8,12" DataContext="{Binding Plan}" x:DataType="vm:PlanViewModel">
+                <TextBlock Text="Suggest rides" Classes="h2" FontSize="16" />
+                <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                           Text="Rides or rest days that keep both ratios in the green zone (0.8–1.3). Days you've already planned are kept. Planned rides never count towards your ratio until they're recorded." />
+                <WrapPanel>
+                  <TextBlock Text="From" VerticalAlignment="Center" Margin="0,0,6,6" />
+                  <ComboBox ItemsSource="{Binding StartOptions}" SelectedIndex="{Binding StartIndex}" Width="120" Margin="0,0,12,6" />
+                  <TextBlock Text="Days" VerticalAlignment="Center" Margin="0,0,6,6" />
+                  <NumericUpDown Value="{Binding Days}" Minimum="1" Maximum="14" Increment="1" FormatString="0" Width="105" Margin="0,0,12,6" />
+                  <TextBlock Text="Aim for" VerticalAlignment="Center" Margin="0,0,6,6" />
+                  <NumericUpDown Value="{Binding Target}" Minimum="0.9" Maximum="1.25" Increment="0.05" FormatString="0.00" Width="115"
+                                 Margin="0,0,0,6"
+                                 ToolTip.Tip="1.0 holds your fitness steady; up to about 1.2 builds it while staying green." />
+                </WrapPanel>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Content="Suggest" Classes="accent" Command="{Binding SuggestCommand}" />
+                  <Button Content="Add all to calendar" Command="{Binding AddAllCommand}" IsVisible="{Binding CanAddAll}" />
+                </StackPanel>
+                <TextBlock Text="{Binding Notes}" IsVisible="{Binding HasNotes}" Classes="warning" FontSize="12" TextWrapping="Wrap" />
+                <ItemsControl ItemsSource="{Binding SuggestedDays}" IsVisible="{Binding HasSuggestion}" />
+
+                <Separator Margin="0,4" />
+
+                <TextBlock Text="Go / no-go" Classes="h2" FontSize="16" />
+                <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                           Text="Thinking about a ride? Enter what you expect (a TSS, or an RPE and a duration, or both) and see whether it keeps you in the green." />
+                <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto">
+                  <TextBlock Text="Day" VerticalAlignment="Center" Margin="0,0,10,6" />
+                  <ComboBox Grid.Column="1" ItemsSource="{Binding CheckDayOptions}" SelectedIndex="{Binding CheckDayIndex}"
+                            Width="170" Margin="0,0,0,6" />
+                  <TextBlock Grid.Row="1" Text="Expected TSS" VerticalAlignment="Center" Margin="0,0,10,6" />
+                  <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding CheckTssText}" Watermark="e.g. 120" Width="170"
+                           HorizontalAlignment="Left" Margin="0,0,0,6" />
+                  <TextBlock Grid.Row="2" Text="RPE (1–10)" VerticalAlignment="Center" Margin="0,0,10,6" />
+                  <NumericUpDown Grid.Row="2" Grid.Column="1" Value="{Binding CheckRpe}" Minimum="1" Maximum="10" Increment="1"
+                                 FormatString="0" Width="170" HorizontalAlignment="Left" Margin="0,0,0,6" Watermark="optional" />
+                  <TextBlock Grid.Row="3" Text="Duration (min)" VerticalAlignment="Center" Margin="0,0,10,0" />
+                  <NumericUpDown Grid.Row="3" Grid.Column="1" Value="{Binding CheckMinutes}" Minimum="5" Maximum="600" Increment="15"
+                                 FormatString="0" Width="170" HorizontalAlignment="Left" Watermark="with RPE" />
+                </Grid>
+                <Button Content="Check" Classes="accent" Command="{Binding CheckCommand}" />
+
+                <Border Classes="subtle" IsVisible="{Binding HasResult}">
+                  <StackPanel Spacing="6">
+                    <TextBlock Text="{Binding VerdictText}" FontSize="24" FontWeight="Bold" Foreground="{Binding VerdictBrush}" />
+                    <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" FontSize="13" />
+                    <ItemsControl ItemsSource="{Binding MetricLines}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                          <TextBlock Text="{Binding}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Content="Add to calendar as planned" Command="{Binding AddCheckedCommand}" IsVisible="{Binding CanAddChecked}" />
+
+                    <Border Classes="card" IsVisible="{Binding HasAlternative}" Margin="0,4,0,0">
+                      <StackPanel Spacing="4">
+                        <TextBlock Text="{Binding AlternativeTitle}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding AlternativeTargets}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
+                        <ItemsControl ItemsSource="{Binding AlternativePills}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                              <StackPanel Orientation="Horizontal" Spacing="3" />
+                            </ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:RatioPill">
+                              <Border Background="{Binding Brush}" CornerRadius="3" Padding="4,0">
+                                <TextBlock Text="{Binding Text}" FontSize="10.5" Foreground="White" FontWeight="SemiBold" />
+                              </Border>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Content="Plan this instead" Classes="accent" Command="{Binding AddAlternativeCommand}" Margin="0,4,0,0" />
+                      </StackPanel>
+                    </Border>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+            </ScrollViewer>
+          </TabItem>
+        </TabControl>
       </Border>
     </Grid>
   </DockPanel>

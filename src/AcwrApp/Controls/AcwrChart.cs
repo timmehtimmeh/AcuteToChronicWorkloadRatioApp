@@ -19,6 +19,10 @@ public sealed class AcwrChart : Control
         AvaloniaProperty.Register<AcwrChart, IReadOnlyList<AcwrDay>?>(nameof(RpeSeries));
     public static readonly StyledProperty<IReadOnlyList<AcwrDay>?> TssSeriesProperty =
         AvaloniaProperty.Register<AcwrChart, IReadOnlyList<AcwrDay>?>(nameof(TssSeries));
+    public static readonly StyledProperty<IReadOnlyList<AcwrDay>?> ProjectedRpeSeriesProperty =
+        AvaloniaProperty.Register<AcwrChart, IReadOnlyList<AcwrDay>?>(nameof(ProjectedRpeSeries));
+    public static readonly StyledProperty<IReadOnlyList<AcwrDay>?> ProjectedTssSeriesProperty =
+        AvaloniaProperty.Register<AcwrChart, IReadOnlyList<AcwrDay>?>(nameof(ProjectedTssSeries));
     public static readonly StyledProperty<bool> ShowRpeProperty = AvaloniaProperty.Register<AcwrChart, bool>(nameof(ShowRpe), true);
     public static readonly StyledProperty<bool> ShowTssProperty = AvaloniaProperty.Register<AcwrChart, bool>(nameof(ShowTss), true);
     public static readonly StyledProperty<DateOnly> FromProperty = AvaloniaProperty.Register<AcwrChart, DateOnly>(nameof(From));
@@ -30,6 +34,9 @@ public sealed class AcwrChart : Control
 
     public IReadOnlyList<AcwrDay>? RpeSeries { get => GetValue(RpeSeriesProperty); set => SetValue(RpeSeriesProperty, value); }
     public IReadOnlyList<AcwrDay>? TssSeries { get => GetValue(TssSeriesProperty); set => SetValue(TssSeriesProperty, value); }
+    /// <summary>Projection from today on with planned rides assumed done; drawn dashed.</summary>
+    public IReadOnlyList<AcwrDay>? ProjectedRpeSeries { get => GetValue(ProjectedRpeSeriesProperty); set => SetValue(ProjectedRpeSeriesProperty, value); }
+    public IReadOnlyList<AcwrDay>? ProjectedTssSeries { get => GetValue(ProjectedTssSeriesProperty); set => SetValue(ProjectedTssSeriesProperty, value); }
     public bool ShowRpe { get => GetValue(ShowRpeProperty); set => SetValue(ShowRpeProperty, value); }
     public bool ShowTss { get => GetValue(ShowTssProperty); set => SetValue(ShowTssProperty, value); }
     public DateOnly From { get => GetValue(FromProperty); set => SetValue(FromProperty, value); }
@@ -41,17 +48,22 @@ public sealed class AcwrChart : Control
     private const double YMax = 2.0;
     private const double LeftPad = 34, RightPad = 12, TopPad = 10, BottomPad = 22;
 
-    private static readonly IBrush TextBrush = new SolidColorBrush(Color.Parse("#6B7280"));
-    private static readonly IPen GridPen = new Pen(new SolidColorBrush(Color.Parse("#E5E7EB")), 1);
-    private static readonly IPen OnePen = new Pen(new SolidColorBrush(Color.Parse("#9CA3AF")), 1, new DashStyle(new double[] { 4, 3 }, 0));
-    private static readonly IPen TodayPen = new Pen(new SolidColorBrush(Color.Parse("#9CA3AF")), 1, new DashStyle(new double[] { 2, 2 }, 0));
-    private static readonly IPen SelectedPen = new Pen(new SolidColorBrush(Color.Parse("#2563EB")), 1.5);
+    // Theme-dependent colours, picked per render from the control's current light/dark variant.
+    private bool Dark => ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark;
+    private IBrush Background => Dark ? new SolidColorBrush(Color.Parse("#212429")) : Brushes.White;
+    private IBrush TextBrush => new SolidColorBrush(Color.Parse(Dark ? "#9CA3AF" : "#6B7280"));
+    private IPen GridPen => new Pen(new SolidColorBrush(Color.Parse(Dark ? "#363B43" : "#E5E7EB")), 1);
+    private IPen OnePen => new Pen(new SolidColorBrush(Color.Parse(Dark ? "#6B7280" : "#9CA3AF")), 1, new DashStyle(new double[] { 4, 3 }, 0));
+    private IPen TodayPen => new Pen(new SolidColorBrush(Color.Parse(Dark ? "#6B7280" : "#9CA3AF")), 1, new DashStyle(new double[] { 2, 2 }, 0));
+    private IPen SelectedPen => new Pen(new SolidColorBrush(Color.Parse(Dark ? "#4F86F7" : "#2563EB")), 1.5);
+    private double BandBoost => Dark ? 1.6 : 1.0;
 
     private DateOnly? _hover;
 
     static AcwrChart()
     {
-        AffectsRender<AcwrChart>(RpeSeriesProperty, TssSeriesProperty, ShowRpeProperty, ShowTssProperty,
+        AffectsRender<AcwrChart>(RpeSeriesProperty, TssSeriesProperty, ProjectedRpeSeriesProperty, ProjectedTssSeriesProperty,
+            ShowRpeProperty, ShowTssProperty,
             FromProperty, ToProperty, TodayProperty, SelectedDateProperty);
     }
 
@@ -88,7 +100,7 @@ public sealed class AcwrChart : Control
     public override void Render(DrawingContext ctx)
     {
         var p = Plot;
-        ctx.FillRectangle(Brushes.White, new Rect(Bounds.Size));
+        ctx.FillRectangle(Background, new Rect(Bounds.Size));
 
         // Zone bands
         Band(ctx, 0, AcwrCalculator.LowBelow, Palette.ZoneLow, 0.10);
@@ -123,6 +135,8 @@ public sealed class AcwrChart : Control
 
         using (ctx.PushClip(p.Inflate(new Thickness(0, 4))))
         {
+            if (ShowTss) DrawProjection(ctx, ProjectedTssSeries, Palette.TssSeries);
+            if (ShowRpe) DrawProjection(ctx, ProjectedRpeSeries, Palette.RpeSeries);
             if (ShowTss) DrawSeries(ctx, TssSeries, Palette.TssSeries);
             if (ShowRpe) DrawSeries(ctx, RpeSeries, Palette.RpeSeries);
         }
@@ -133,7 +147,7 @@ public sealed class AcwrChart : Control
         {
             var t = Text("The ratio appears here once you have workouts with RPE or TSS.", 13);
             var at = new Point(p.Center.X - t.Width / 2, p.Center.Y - t.Height / 2);
-            ctx.FillRectangle(Brushes.White, new Rect(at.X - 10, at.Y - 4, t.Width + 20, t.Height + 8), 4);
+            ctx.FillRectangle(Background, new Rect(at.X - 10, at.Y - 4, t.Width + 20, t.Height + 8), 4);
             ctx.DrawText(t, at);
         }
     }
@@ -142,7 +156,7 @@ public sealed class AcwrChart : Control
     {
         var p = Plot;
         var color = ((ISolidColorBrush)brush).Color;
-        var fill = new SolidColorBrush(color, opacity);
+        var fill = new SolidColorBrush(color, opacity * BandBoost);
         ctx.FillRectangle(fill, new Rect(p.X, Y(to), p.Width, Y(from) - Y(to)));
     }
 
@@ -167,15 +181,40 @@ public sealed class AcwrChart : Control
         // Dot on the selected day
         var sel = series.FirstOrDefault(x => x.Date == SelectedDate);
         if (sel?.Ratio is { } sr && SelectedDate >= From && SelectedDate <= To)
-            ctx.DrawEllipse(new SolidColorBrush(color), new Pen(Brushes.White, 1.5), new Point(X(SelectedDate), Y(sr)), 4, 4);
+            ctx.DrawEllipse(new SolidColorBrush(color), new Pen(Background, 1.5), new Point(X(SelectedDate), Y(sr)), 4, 4);
+    }
+
+    /// <summary>Planned days: a dashed line from today on, as if the planned rides happen.</summary>
+    private void DrawProjection(DrawingContext ctx, IReadOnlyList<AcwrDay>? series, Color color)
+    {
+        if (series is null || series.Count < 2) return;
+        var pen = new Pen(new SolidColorBrush(color, 0.8), 2, new DashStyle(new double[] { 2, 2 }, 0), lineJoin: PenLineJoin.Round);
+        Point? prev = null;
+        foreach (var d in series)
+        {
+            if (d.Date < From || d.Date > To || d.Ratio is not { } r) { prev = null; continue; }
+            var pt = new Point(X(d.Date), Y(r));
+            if (prev is { } pp) ctx.DrawLine(pen, pp, pt);
+            prev = pt;
+        }
+        var sel = series.FirstOrDefault(x => x.Date == SelectedDate && x.Date > Today);
+        if (sel?.Ratio is { } sr && SelectedDate >= From && SelectedDate <= To)
+            ctx.DrawEllipse(Background, new Pen(new SolidColorBrush(color), 2), new Point(X(SelectedDate), Y(sr)), 4, 4);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == ThemeVariantScope.ActualThemeVariantProperty) InvalidateVisual();
     }
 
     private void DrawHover(DrawingContext ctx)
     {
         if (_hover is not { } h) return;
-        var rpe = RpeSeries?.FirstOrDefault(d => d.Date == h);
-        var tss = TssSeries?.FirstOrDefault(d => d.Date == h);
-        var parts = new List<string> { h.ToString("ddd MMM d", CultureInfo.CurrentCulture) };
+        bool future = h > Today;
+        var rpe = (future ? ProjectedRpeSeries : RpeSeries)?.FirstOrDefault(d => d.Date == h);
+        var tss = (future ? ProjectedTssSeries : TssSeries)?.FirstOrDefault(d => d.Date == h);
+        var parts = new List<string> { h.ToString("ddd MMM d", CultureInfo.CurrentCulture) + (future && (rpe != null || tss != null) ? " (planned)" : "") };
         if (ShowRpe) parts.Add("RPE " + (rpe?.Ratio is { } a ? a.ToString("0.00", CultureInfo.CurrentCulture) : "–"));
         if (ShowTss) parts.Add("TSS " + (tss?.Ratio is { } b ? b.ToString("0.00", CultureInfo.CurrentCulture) : "–"));
         var t = new FormattedText(string.Join("   ", parts), CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
@@ -189,7 +228,7 @@ public sealed class AcwrChart : Control
         ctx.DrawLine(GridPen, new Point(X(h), box.Bottom), new Point(X(h), p.Bottom));
     }
 
-    private static FormattedText Text(string s, double size = 11) =>
+    private FormattedText Text(string s, double size = 11) =>
         new(s, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Typeface.Default, size, TextBrush);
 
     protected override void OnPointerMoved(PointerEventArgs e)

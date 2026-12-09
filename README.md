@@ -1,16 +1,30 @@
 # Acute:Chronic Workload Ratio
 
-An Avalonia desktop app that works out your **acute:chronic workload ratio (ACWR)** from your training. It pulls your workouts from Garmin Connect, including **TSS**. You enter a **perceived effort (RPE, 1–10)** for each session. The app then shows two ratios side by side, one from session RPE and one from TSS, on a month calendar and a 120-day chart.
+An Avalonia desktop app that works out your **acute:chronic workload ratio (ACWR)** from your training, and helps you plan the next few days so it stays in the green zone. It pulls your workouts from Garmin Connect, including **TSS**. You enter a **perceived effort (RPE, 1–10)** for each session. The app then shows two ratios side by side, one from session RPE and one from TSS, on a month calendar and a 120-day chart.
 
 ![Main window](docs/screenshot.png)
+
+![Plan ahead tab, dark theme](docs/screenshot-dark-plan.png)
 
 ## Requirements
 
 - The .NET 8 SDK, with Visual Studio 2022 (17.8 or newer), Rider or VS Code
-- Windows, macOS or Linux (the project targets plain `net8.0`)
+- Windows, macOS or Linux. Windows builds target `net8.0-windows10.0.17763.0` (for toast notifications with buttons); macOS and Linux target `net8.0`. Visual Studio picks the right one automatically.
 - Avalonia 11.3.x (it stays on the MIT-licensed 11.3 line), ReactiveUI for the view models
 
-## Getting started
+## Installing
+
+Download the installer for your computer from the [Releases page](https://github.com/timmehtimmeh/AcuteToChronicWorkloadRatioApp/releases):
+
+| | File | Notes |
+|---|---|---|
+| Windows 10/11 | `AcwrApp-win-Setup.exe` | Installs per user, no admin rights needed. Windows SmartScreen may warn because the installer isn't code-signed: *More info → Run anyway*. |
+| macOS (Apple silicon) | `AcwrApp-osx-Setup.pkg` | Not signed or notarized, so macOS blocks it at first: right-click the installer (and the app, the first time) and choose *Open*, or allow it under *System Settings → Privacy & Security*. |
+| Linux (x64) | `AcwrApp.AppImage` | `chmod +x AcwrApp.AppImage` and run it. |
+
+An installed copy updates itself (see *Updates* below). A copy you build yourself doesn't.
+
+## Building from source
 
 1. Open `AcuteToChronicWorkloadRatioApp.sln`.
 2. Set **AcwrApp** as the startup project and run it. NuGet restores Avalonia, ReactiveUI and Garmin's FIT SDK on the first build.
@@ -27,14 +41,14 @@ From a terminal: `dotnet run --project src/AcwrApp`.
 One-time setup:
 
 1. Sign in to Garmin Connect on the **website** (connect.garmin.com), not the phone app.
-2. Open **Settings → Personal API Key** (or press **Open Garmin's key page** in the app's *Garmin settings…* window).
+2. Open **Settings → Personal API Key** (or press **Open Garmin's key page** on the *Garmin* tab of the app's **Settings…** window).
 3. Press **Create Key**, accept the terms and pick how long it lasts.
 4. **Copy the key right away**, because Garmin only shows it once.
-5. In the app, open **Garmin settings…**, paste the key and press **Save key**. The app checks the key with Garmin before saving it.
+5. In the app, open **Settings…**, paste the key on the *Garmin* tab and press **Save key**. The app checks the key with Garmin before saving it.
 
 How syncing works:
 
-- The first sync fetches the last 120 days, which you can change in *Garmin settings…*. The ratio needs at least 28 days of history.
+- The first sync fetches the last 120 days, which you can change in **Settings…** on the *Garmin* tab. The ratio needs at least 28 days of history.
 - Each later sync starts a week before the newest activity it has already seen. That way, changes made on Garmin after the fact (a TSS that appears once you set your FTP, say) still come through. **Fetch everything again on the next sync** re-reads the whole window.
 - From each activity the app takes the start time, duration, distance, average HR, average power, NP, IF, **TSS**, Garmin's own training load, and the **perceived effort your watch asked for** after the workout, when there is one.
 - Garmin only calculates TSS for activities with power data and an FTP set. For activities with power but no TSS (or a TSS of 0), the app estimates one from your FTP (see *FTP and estimated TSS* below). Activities without power have no TSS until you type one in.
@@ -54,6 +68,7 @@ When an import overlaps something already in the app (same Garmin activity ID, o
 ## Using it
 
 - **Calendar.** Each day shows its workouts (duration, name and RPE badge; a brown **?** means no RPE yet), the day's total TSS, and that day's ratios as two coloured pills (**RPE** and **TSS**). The last column holds weekly totals: hours, number of workouts, session RPE load and TSS. Click a day to open it in the right-hand panel.
+- **Several workouts on a day.** Each one starts collapsed to a single line: name, duration, TSS and an RPE badge. The badge reads **RPE needed** (in orange) when there's no effort yet. Click a line to expand it.
 - **Entering RPE.** In the day panel, click 1–10 on a workout. Hover a number to see its description, from *Very easy* to *Maximal*. If your watch recorded an effort, that's used until you pick your own. **Clear** removes your entry.
 - **TSS override.** Type a TSS for a session without one, or to replace Garmin's number. Leave the box empty to use Garmin's TSS.
 - **+ Add workout** adds a session that isn't on Garmin (gym, yoga…) with a name, duration, RPE and optional TSS.
@@ -61,6 +76,67 @@ When an import overlaps something already in the app (same Garmin activity ID, o
 - **Load numbers.** Below the two ratio cards, a table shows the selected day's acute load, chronic load and ratio by **both** methods (EWMA and rolling averages), for session RPE and TSS. It also shows that day's own load. The method the calendar and chart are using is marked *in use*. All loads are per day.
 - **Chart.** Shows the last 120 days ending at the end of the month on screen, with the zone bands behind the lines. Hover to read the values and click to jump to a day. Days before a full chronic window of history are drawn faded.
 - **Method.** Switch between EWMA and rolling averages, change the acute/chronic window lengths, and, for rolling averages, choose *Uncoupled*.
+
+## Planning ahead
+
+Open the **Plan ahead** tab in the right-hand panel.
+
+### Suggest rides
+
+Pick where to start (today or tomorrow), how many days (1–14) and what ratio to aim for (1.0 holds fitness steady; up to about 1.2 builds it), then press **Suggest**. For each day you get a ride or a rest day, its target TSS, RPE and duration, a short description, and the projected session-RPE and TSS ratios if you follow the plan.
+
+- The planner keeps **both** ratios in the green zone (0.8–1.3) and aims for your target. It also follows a few training rules: no more than two hard days (RPE 7+) in a row, at most three hard days in any week, and at least one day off a week. These carry over from what you actually did in the past week.
+- It picks from recovery spins, endurance, long endurance, tempo, threshold and VO2 intervals, track sessions and hard group rides, each in a few lengths. A ride's TSS comes from its length and intensity factor, so it doesn't depend on your FTP.
+- Days you've already planned (by hand or from an earlier suggestion) are kept as they are, and the rest of the plan works around them.
+- **Add** puts one day on the calendar; **Add all to calendar** adds them all.
+
+### Go / no-go
+
+Thinking about a particular ride? Pick the day and enter an expected TSS, or an RPE and a duration, or both, then press **Check**.
+
+- **GO**: every ratio stays in the green zone.
+- **GO (on the easy side)**: nothing goes above 1.3, but a ratio stays under 0.8. It's safe, just lighter than you're used to, and the app says roughly how much would bring you into the green.
+- **NO GO**: a ratio would go above 1.3. The app shows the most load you can do that day and suggests the biggest ride that keeps you green, with **Plan this instead** to put it on the calendar. If even an easy spin is too much, it suggests a rest day.
+- If you enter only TSS (or only RPE and duration), the other number is estimated from your own history (your typical session-RPE load per TSS point), and marked as estimated.
+- Rides already planned for the days before count towards the check; a planned ride on the same day is replaced by the one you're checking.
+
+### Planned rides on the calendar
+
+- Planned rides appear in the calendar in *italics* with a thin outline and a "Plan:" prefix. Once a workout is recorded that day they get a ✓; days that pass with nothing recorded get a ✗.
+- **Planned rides never count towards your ratio.** Future days with planned rides show *projected* ratios as outlined pills (e.g. *RPE ≈1.08*). The chart draws the projection as dashed lines.
+- On a future day, **+ Plan a ride** adds a planned ride you can rename and set the duration, RPE and TSS for.
+
+## Reminders and notifications
+
+On the day of a planned ride, at your reminder time (7 pm unless you change it), if nothing has been recorded the app sends a system notification asking whether you did it. If there's still nothing the next morning, it sends one more at 9:00. Rest days don't get reminders.
+
+- **I did it** syncs with Garmin to find the workout. If your watch hasn't synced yet, it checks again every 10 minutes, up to 4 times. After that it offers **Log it from the plan**, which records the ride using the planned duration, RPE and TSS. Without a Garmin key, *I did it* logs it from the plan straight away.
+- **Skip** marks the plan as skipped, and you get no more reminders for it.
+- The same buttons appear in a yellow bar under the toolbar for anything planned today or yesterday that's still waiting, and on the planned ride in the day panel.
+- **Windows:** toast notifications with *I did it* and *Skip* buttons. Pressing a button works even if the app was closed.
+- **Linux:** desktop notifications with the same buttons (GNOME, KDE and others). The buttons work while the app is running.
+- **macOS:** a Notification Center banner without buttons, because an unsigned app can't add them; use the bar in the app window.
+
+Reminders only go out while the app is running. By default, closing the window keeps the app running in the tray (menu bar on macOS); quit it from the tray icon's menu. In **Settings… → Reminders** you can turn reminders off, change the time, stop the app from running in the tray, and have it start when you sign in (in the tray, without opening the window). Starting the app while it's already running brings the existing window back. On Linux, the tray icon needs a desktop with AppIndicator support (Ubuntu has it).
+
+## Light and dark
+
+The app follows your system's light or dark setting and switches as soon as you change it.
+
+## Updates
+
+An installed copy checks the GitHub Releases page 10 seconds after it starts and then every 12 hours. When there's a newer version, a blue bar asks whether to **Download** it (**What's new** opens the release notes). Once it's downloaded, choose **Restart and install** or **Install when I quit**. Nothing is downloaded or installed without your OK. **Settings… → Updates**, or *Check for updates* in the status bar, checks straight away.
+
+Updates are read from this repository's public releases, so **the repository has to be public** for updates to work.
+
+### Publishing a release
+
+Releases are built by GitHub Actions (`.github/workflows/release.yml`) with [Velopack](https://velopack.io). The workflow runs **only** when you ask for a release, never on ordinary pushes:
+
+- push a version tag: `git tag v1.1.0 && git push origin v1.1.0`, or
+- on GitHub, go to *Actions → Release → Run workflow* and enter the version (e.g. `1.1.0`).
+
+The workflow runs the tests, then builds the Windows and Linux packages on Linux and the macOS package on a Mac, and publishes them all as release `v1.1.0` with notes generated from the commits. If the macOS build fails, the release still goes out for Windows and Linux. The version number in `AcwrApp.csproj` is only used for local builds; releases take theirs from the tag.
 
 ## FTP and estimated TSS
 
@@ -122,7 +198,7 @@ Acute and chronic loads are shown per day, like ATL and CTL in TrainingPeaks. Ra
 | File | What |
 |---|---|
 | `workouts.json` | Every workout, with your RPE, TSS overrides and notes |
-| `settings.json` | Method, windows, FTP, sync position |
+| `settings.json` | Method, windows, FTP, sync position, reminder and plan settings |
 | `garmin-api-key.dat` | Your Garmin key (see above) |
 
 The folder is `%LOCALAPPDATA%\AcwrApp` on Windows, `~/.local/share/AcwrApp` on Linux and `~/Library/Application Support/AcwrApp` on macOS. Set `ACWRAPP_DATA_DIR` to use another folder. Files are written atomically, and if `workouts.json` can't be read the app won't save over it.
@@ -138,7 +214,13 @@ The folder is `%LOCALAPPDATA%\AcwrApp` on Windows, `~/.local/share/AcwrApp` on L
 | Garmin Personal API | `src/AcwrApp.Core/Garmin/` (`GarminConnectService`, `GarminActivityParser`, `GarminFtpParser`, `GarminSync`) |
 | FIT / CSV import | `src/AcwrApp.Core/Import/` |
 | Window, calendar, day panel | `src/AcwrApp/Views/MainWindow.axaml`, `src/AcwrApp/ViewModels/` |
-| Ratio chart | `src/AcwrApp/Controls/AcwrChart.cs` |
+| Ratio chart (with dashed projection) | `src/AcwrApp/Controls/AcwrChart.cs` |
+| Planner, go / no-go, reminder rules | `src/AcwrApp.Core/Planning/` (`RidePlanner`, `RideCheck`, `RideCatalog`, `Baseline`, `ReminderRules`, `PlanRules`), `src/AcwrApp.Core/LoadProjector.cs` |
+| Plan tab | `src/AcwrApp/ViewModels/PlanViewModel.cs` |
+| Reminders and "I did it" | `src/AcwrApp/ViewModels/MainWindowViewModel.Reminders.cs` |
+| Notifications | `src/AcwrApp/Services/Notifications/` (Windows toasts, Linux D-Bus, macOS banners) |
+| Tray, single instance, start at sign-in | `src/AcwrApp/App.axaml.cs`, `src/AcwrApp/Services/SingleInstance.cs`, `src/AcwrApp/Services/AutoStart.cs` |
+| Updates | `src/AcwrApp/Services/UpdateService.cs`, `src/AcwrApp/ViewModels/UpdateViewModel.cs`, `.github/workflows/release.yml` |
 | Icon | `src/AcwrApp/Assets/`: `icon.svg` (48 px and up) and `icon-small.svg` (16–32 px) are the editable sources for `app.ico` and `logo.png` |
 | Tests | `tests/AcwrApp.Core.Tests/` |
 

@@ -1,0 +1,279 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.Reactive;
+using AcwrApp.Core;
+using Avalonia.Media;
+using ReactiveUI;
+
+namespace AcwrApp.ViewModels;
+
+/// <summary>A projected ratio shown as a small coloured pill.</summary>
+public sealed record RatioPill(string Text, IBrush Brush)
+{
+    public static RatioPill For(string label, double? ratio) =>
+        new($"{label} {Format.Ratio(ratio)}", Palette.For(AcwrCalculator.Classify(ratio)));
+}
+
+/// <summary>One day of a suggested plan.</summary>
+public sealed class PlanDayViewModel : ReactiveObject
+{
+    private bool _isAdded;
+
+    public PlanDayViewModel(PlanDay day, DateOnly today, Action<PlanDayViewModel> add)
+    {
+        Day = day;
+        DateText = day.Date == today ? "Today"
+            : day.Date == today.AddDays(1) ? "Tomorrow"
+            : day.Date.ToString("ddd, MMM d", CultureInfo.CurrentCulture);
+        if (day.Suggestion is { } s)
+        {
+            Title = s.Label;
+            Targets = s.Targets;
+            Description = s.Description;
+        }
+        else
+        {
+            var names = day.AlreadyPlanned.Count > 0 ? string.Join(", ", day.AlreadyPlanned.Select(p => p.Name)) : "a recorded workout";
+            Title = $"Keeping {names}";
+            var tss = day.AlreadyPlanned.Sum(p => p.EffectiveTss ?? 0);
+            var rpe = day.AlreadyPlanned.Select(p => p.EffectiveRpe).Where(r => r is not null).DefaultIfEmpty(null).Max();
+            Targets = day.AlreadyPlanned.All(p => p.IsRestDay) ? "No riding"
+                : $"≈{tss:0} TSS" + (rpe is { } r ? $" · RPE {r}" : "");
+            Description = "";
+            _isAdded = true;
+        }
+        var pills = new List<RatioPill>();
+        if (day.RpeRatio is not null) pills.Add(RatioPill.For("RPE", day.RpeRatio));
+        if (day.TssRatio is not null) pills.Add(RatioPill.For("TSS", day.TssRatio));
+        Pills = pills;
+        AddCommand = ReactiveCommand.Create(() => add(this));
+    }
+
+    public PlanDay Day { get; }
+    public string DateText { get; }
+    public string Title { get; }
+    public string Targets { get; }
+    public string Description { get; }
+    public bool HasDescription => Description.Length > 0;
+    public IReadOnlyList<RatioPill> Pills { get; }
+    public ReactiveCommand<Unit, Unit> AddCommand { get; }
+
+    public bool IsAdded
+    {
+        get => _isAdded;
+        set { this.RaiseAndSetIfChanged(ref _isAdded, value); this.RaisePropertyChanged(nameof(CanAdd)); }
+    }
+
+    public bool CanAdd => !IsAdded && Day.Suggestion is not null;
+}
+
+/// <summary>
+/// The Plan tab: suggests rides for the next few days that keep both ratios green, and answers "can I do this ride
+/// on that day?" with go / no-go and an alternative.
+/// </summary>
+public sealed class PlanViewModel : ReactiveObject
+{
+    private readonly MainWindowViewModel _host;
+    private int _startIndex = 1;
+    private decimal? _days;
+    private decimal? _target;
+    private string _notes = "";
+
+    private int _checkDayIndex = 1;
+    private string _checkTssText = "";
+    private decimal? _checkRpe;
+    private decimal? _checkMinutes;
+    private RideCheckResult? _result;
+    private DateOnly _checkedDate;
+
+    public PlanViewModel(MainWindowViewModel host)
+    {
+        _host = host;
+        _days = host.Settings.PlanDays;
+        _target = (decimal)host.Settings.PlanTarget;
+        SuggestCommand = ReactiveCommand.Create(Suggest);
+        AddAllCommand = ReactiveCommand.Create(AddAll);
+        CheckCommand = ReactiveCommand.Create(Check);
+        AddCheckedCommand = ReactiveCommand.Create(AddChecked);
+        AddAlternativeCommand = ReactiveCommand.Create(AddAlternative);
+    }
+
+    // ---- Suggest a plan ----
+
+    public IReadOnlyList<string> StartOptions { get; } = new[] { "Today", "Tomorrow" };
+    public int StartIndex { get => _startIndex; set => this.RaiseAndSetIfChanged(ref _startIndex, value); }
+
+    public decimal? Days
+    {
+        get => _days;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _days, value);
+            if (value is { } v) { _host.Settings.PlanDays = (int)v; _host.SaveSettings(); }
+        }
+    }
+
+    /// <summary>Where to aim inside the green zone.</summary>
+    public decimal? Target
+    {
+        get => _target;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _target, value);
+            if (value is { } v) { _host.Settings.PlanTarget = (double)v; _host.SaveSettings(); }
+        }
+    }
+
+    public ObservableCollection<PlanDayViewModel> SuggestedDays { get; } = new();
+    public bool HasSuggestion => SuggestedDays.Count > 0;
+    public bool CanAddAll => SuggestedDays.Any(d => d.CanAdd);
+
+    public string Notes { get => _notes; private set { this.RaiseAndSetIfChanged(ref _notes, value); this.RaisePropertyChanged(nameof(HasNotes)); } }
+    public bool HasNotes => Notes.Length > 0;
+
+    public ReactiveCommand<Unit, Unit> SuggestCommand { get; }
+    public ReactiveCommand<Unit, Unit> AddAllCommand { get; }
+
+    public void Suggest()
+    {
+        var today = _host.TodayDate;
+        var start = StartIndex == 0 ? today : today.AddDays(1);
+        var request = new PlanRequest(start, (int)(Days ?? 3), (double)(Target ?? 1.1m));
+        var plan = RidePlanner.Suggest(_host.AllWorkouts, today, request, _host.Options);
+
+        SuggestedDays.Clear();
+        foreach (var d in plan.Days) SuggestedDays.Add(new PlanDayViewModel(d, today, AddDay));
+        Notes = string.Join("\n", plan.Notes);
+        this.RaisePropertyChanged(nameof(HasSuggestion));
+        this.RaisePropertyChanged(nameof(CanAddAll));
+    }
+
+    private void AddDay(PlanDayViewModel d)
+    {
+        if (!d.CanAdd) return;
+        _host.AddPlanned(new[] { d.Day.Suggestion!.ToPlannedWorkout(d.Day.Date) });
+        d.IsAdded = true;
+        this.RaisePropertyChanged(nameof(CanAddAll));
+    }
+
+    private void AddAll()
+    {
+        var toAdd = SuggestedDays.Where(d => d.CanAdd).ToList();
+        _host.AddPlanned(toAdd.Select(d => d.Day.Suggestion!.ToPlannedWorkout(d.Day.Date)));
+        foreach (var d in toAdd) d.IsAdded = true;
+        this.RaisePropertyChanged(nameof(CanAddAll));
+    }
+
+    // ---- Go / no-go ----
+
+    /// <summary>Today and the next week.</summary>
+    public IReadOnlyList<string> CheckDayOptions
+    {
+        get
+        {
+            var today = _host.TodayDate;
+            return Enumerable.Range(0, 8).Select(i => i switch
+            {
+                0 => "Today",
+                1 => "Tomorrow",
+                _ => today.AddDays(i).ToString("ddd, MMM d", CultureInfo.CurrentCulture),
+            }).ToList();
+        }
+    }
+
+    public int CheckDayIndex { get => _checkDayIndex; set => this.RaiseAndSetIfChanged(ref _checkDayIndex, value); }
+    public string CheckTssText { get => _checkTssText; set => this.RaiseAndSetIfChanged(ref _checkTssText, value); }
+    public decimal? CheckRpe { get => _checkRpe; set => this.RaiseAndSetIfChanged(ref _checkRpe, value); }
+    public decimal? CheckMinutes { get => _checkMinutes; set => this.RaiseAndSetIfChanged(ref _checkMinutes, value); }
+
+    public ReactiveCommand<Unit, Unit> CheckCommand { get; }
+    public ReactiveCommand<Unit, Unit> AddCheckedCommand { get; }
+    public ReactiveCommand<Unit, Unit> AddAlternativeCommand { get; }
+
+    public bool HasResult => _result is not null;
+    public string VerdictText => _result?.Verdict switch
+    {
+        CheckVerdict.Go => "GO",
+        CheckVerdict.GoEasy => "GO (on the easy side)",
+        CheckVerdict.NoGo => "NO GO",
+        CheckVerdict.NotEnoughData => "Can't tell yet",
+        _ => "",
+    };
+
+    public IBrush VerdictBrush => _result?.Verdict switch
+    {
+        CheckVerdict.Go => Palette.ZoneOptimal,
+        CheckVerdict.GoEasy => Palette.ZoneLow,
+        CheckVerdict.NoGo => Palette.ZoneVeryHigh,
+        _ => Palette.Muted,
+    };
+
+    public string Summary => _result?.Summary ?? "";
+
+    /// <summary>"TSS 140 → ratio 1.42 (most that day: 118)".</summary>
+    public IReadOnlyList<string> MetricLines => _result?.Metrics.Where(m => m.Evaluated).Select(m =>
+    {
+        var name = m.Metric == LoadMetric.Tss ? "TSS" : "Session RPE";
+        var est = m.LoadEstimated ? " (estimated from your history)" : "";
+        return $"{name} {m.Load:0}{est} → ratio {Format.Ratio(m.Ratio)}. Most that day: {m.MaxLoad:0}.";
+    }).ToList() ?? new List<string>();
+
+    public bool HasAlternative => _result?.Alternative is not null;
+    public string AlternativeTitle => _result?.Alternative is { } a ? $"Try instead: {a.Label}" : "";
+    public string AlternativeTargets => _result?.Alternative is { } a ? $"{a.Targets}. {a.Description}" : "";
+    public IReadOnlyList<RatioPill> AlternativePills
+    {
+        get
+        {
+            var list = new List<RatioPill>();
+            if (_result?.AlternativeRpeRatio is not null) list.Add(RatioPill.For("RPE", _result.AlternativeRpeRatio));
+            if (_result?.AlternativeTssRatio is not null) list.Add(RatioPill.For("TSS", _result.AlternativeTssRatio));
+            return list;
+        }
+    }
+
+    public bool CanAddChecked => _result?.Verdict is CheckVerdict.Go or CheckVerdict.GoEasy;
+
+    public void Check()
+    {
+        var today = _host.TodayDate;
+        _checkedDate = today.AddDays(Math.Clamp(CheckDayIndex, 0, 7));
+        double? tss = double.TryParse(CheckTssText, NumberStyles.Float, CultureInfo.CurrentCulture, out var t) && t >= 0 ? t : null;
+        _result = RideCheck.Check(_host.AllWorkouts, today, _checkedDate, tss, CheckRpe is { } r ? (int)r : null,
+            CheckMinutes is { } m ? (double)m : null, _host.Options);
+        RaiseResult();
+    }
+
+    private void AddChecked()
+    {
+        if (_result == null) return;
+        var tssMetric = _result.Metrics.First(x => x.Metric == LoadMetric.Tss);
+        int minutes = (int)(CheckMinutes ?? 60);
+        _host.AddPlanned(new[]
+        {
+            new Workout
+            {
+                Source = WorkoutSource.Planned,
+                StartLocal = _checkedDate.ToDateTime(new TimeOnly(8, 0)),
+                Name = "Planned ride",
+                TypeKey = "road_biking",
+                DurationSeconds = minutes * 60,
+                Rpe = CheckRpe is { } r ? (int)r : null,
+                TssOverride = tssMetric.Load > 0 ? Math.Round(tssMetric.Load) : null,
+            },
+        });
+    }
+
+    private void AddAlternative()
+    {
+        if (_result?.Alternative is not { } alt) return;
+        _host.AddPlanned(new[] { alt.ToPlannedWorkout(_checkedDate) });
+    }
+
+    private void RaiseResult()
+    {
+        foreach (var name in new[] { nameof(HasResult), nameof(VerdictText), nameof(VerdictBrush), nameof(Summary), nameof(MetricLines),
+                     nameof(HasAlternative), nameof(AlternativeTitle), nameof(AlternativeTargets), nameof(AlternativePills), nameof(CanAddChecked) })
+            this.RaisePropertyChanged(name);
+    }
+}

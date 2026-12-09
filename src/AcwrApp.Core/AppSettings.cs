@@ -19,6 +19,25 @@ public sealed class AppSettings
     /// <summary>When <see cref="Ftp"/> was last set or fetched.</summary>
     public DateTime? FtpUpdated { get; set; }
 
+    /// <summary>Remind me about planned rides that haven't been recorded.</summary>
+    public bool RemindersEnabled { get; set; } = true;
+
+    /// <summary>When on the planned day to send the reminder, "HH:mm".</summary>
+    public string ReminderTime { get; set; } = "19:00";
+
+    /// <summary>Closing the window keeps the app running in the tray so reminders can still go out.</summary>
+    public bool KeepRunningInTray { get; set; } = true;
+
+    /// <summary>Plan tab: how many days to plan.</summary>
+    public int PlanDays { get; set; } = 3;
+
+    /// <summary>Plan tab: the ratio to aim for inside the green zone.</summary>
+    public double PlanTarget { get; set; } = 1.1;
+
+    public TimeOnly ReminderTimeOfDay =>
+        TimeOnly.TryParseExact(ReminderTime, "HH:mm", System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.None, out var t) ? t : new TimeOnly(19, 0);
+
     /// <summary>First column of the calendar.</summary>
     public DayOfWeek WeekStartsOn { get; set; } = DayOfWeek.Monday;
 

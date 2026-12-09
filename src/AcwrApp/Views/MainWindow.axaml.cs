@@ -23,20 +23,20 @@ public partial class MainWindow : Window
         if (Vm is not { } vm) return;
         if (!vm.HasGarminKey)
         {
-            await ShowGarminDialogAsync(vm);
+            await ShowSettingsAsync(vm, startTab: 0);
             if (!vm.HasGarminKey) return;
         }
         await vm.SyncGarminAsync();
     }
 
-    private async void OnGarminSettingsClick(object? sender, RoutedEventArgs e)
+    private async void OnSettingsClick(object? sender, RoutedEventArgs e)
     {
-        if (Vm is { } vm) await ShowGarminDialogAsync(vm);
+        if (Vm is { } vm) await ShowSettingsAsync(vm, startTab: 0);
     }
 
-    private async Task ShowGarminDialogAsync(MainWindowViewModel vm)
+    private async Task ShowSettingsAsync(MainWindowViewModel vm, int startTab)
     {
-        var dialog = new GarminDialog { DataContext = vm.CreateGarminDialogViewModel() };
+        var dialog = new SettingsDialog { DataContext = new SettingsViewModel(vm.CreateGarminDialogViewModel(), vm, startTab) };
         await dialog.ShowDialog(this);
     }
 

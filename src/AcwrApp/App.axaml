@@ -1,43 +1,92 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="AcwrApp.App"
-             RequestedThemeVariant="Light">
+             RequestedThemeVariant="Default">
+  <!-- "Default" follows the system's light/dark setting and switches live when it changes. -->
 
   <Application.Resources>
-    <!-- Ratio zones -->
-    <SolidColorBrush x:Key="ZoneLowBrush" Color="#4C7FE0" />
-    <SolidColorBrush x:Key="ZoneOptimalBrush" Color="#2F9E55" />
-    <SolidColorBrush x:Key="ZoneHighBrush" Color="#E08A12" />
-    <SolidColorBrush x:Key="ZoneVeryHighBrush" Color="#D93A3F" />
-    <SolidColorBrush x:Key="ZoneNoneBrush" Color="#9AA0A6" />
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="PageBrush" Color="#F4F5F7" />
+          <SolidColorBrush x:Key="CardBrush" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="SubtleBrush" Color="#F8F9FB" />
+          <SolidColorBrush x:Key="WeekBrush" Color="#E9ECF1" />
+          <SolidColorBrush x:Key="LineBrush" Color="#E2E4E8" />
+          <SolidColorBrush x:Key="MutedTextBrush" Color="#6B7280" />
+          <SolidColorBrush x:Key="WarningTextBrush" Color="#B45309" />
+          <SolidColorBrush x:Key="DayHoverBrush" Color="#F5F8FF" />
+          <SolidColorBrush x:Key="DayHoverBorderBrush" Color="#BFD0F5" />
+          <SolidColorBrush x:Key="DayPressedBrush" Color="#EAF0FF" />
+          <SolidColorBrush x:Key="HeaderHoverBrush" Color="#F3F4F6" />
+          <SolidColorBrush x:Key="ReminderBarBrush" Color="#FFF7E6" />
+          <SolidColorBrush x:Key="ReminderBarBorderBrush" Color="#F5C26B" />
+          <SolidColorBrush x:Key="UpdateBarBrush" Color="#EAF2FF" />
+          <SolidColorBrush x:Key="UpdateBarBorderBrush" Color="#9DBBF2" />
+          <SolidColorBrush x:Key="RpeSeriesBrush" Color="#7C3AED" />
+          <SolidColorBrush x:Key="TssSeriesBrush" Color="#0284C7" />
+          <SolidColorBrush x:Key="AccentBrush" Color="#2563EB" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="PageBrush" Color="#16181C" />
+          <SolidColorBrush x:Key="CardBrush" Color="#212429" />
+          <SolidColorBrush x:Key="SubtleBrush" Color="#292D33" />
+          <SolidColorBrush x:Key="WeekBrush" Color="#292D33" />
+          <SolidColorBrush x:Key="LineBrush" Color="#363B43" />
+          <SolidColorBrush x:Key="MutedTextBrush" Color="#9CA3AF" />
+          <SolidColorBrush x:Key="WarningTextBrush" Color="#F5A524" />
+          <SolidColorBrush x:Key="DayHoverBrush" Color="#262D3B" />
+          <SolidColorBrush x:Key="DayHoverBorderBrush" Color="#3C5182" />
+          <SolidColorBrush x:Key="DayPressedBrush" Color="#2C3650" />
+          <SolidColorBrush x:Key="HeaderHoverBrush" Color="#2B2F36" />
+          <SolidColorBrush x:Key="ReminderBarBrush" Color="#3A2F17" />
+          <SolidColorBrush x:Key="ReminderBarBorderBrush" Color="#7A5B1E" />
+          <SolidColorBrush x:Key="UpdateBarBrush" Color="#1D2A42" />
+          <SolidColorBrush x:Key="UpdateBarBorderBrush" Color="#355189" />
+          <SolidColorBrush x:Key="RpeSeriesBrush" Color="#A78BFA" />
+          <SolidColorBrush x:Key="TssSeriesBrush" Color="#38BDF8" />
+          <SolidColorBrush x:Key="AccentBrush" Color="#4F86F7" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
 
-    <!-- Series -->
-    <SolidColorBrush x:Key="RpeSeriesBrush" Color="#7C3AED" />
-    <SolidColorBrush x:Key="TssSeriesBrush" Color="#0284C7" />
-
-    <SolidColorBrush x:Key="PageBrush" Color="#F4F5F7" />
-    <SolidColorBrush x:Key="CardBrush" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="LineBrush" Color="#E2E4E8" />
-    <SolidColorBrush x:Key="MutedTextBrush" Color="#6B7280" />
-    <SolidColorBrush x:Key="AccentBrush" Color="#2563EB" />
+      <!-- Ratio zones (the same in both themes) -->
+      <SolidColorBrush x:Key="ZoneLowBrush" Color="#4C7FE0" />
+      <SolidColorBrush x:Key="ZoneOptimalBrush" Color="#2F9E55" />
+      <SolidColorBrush x:Key="ZoneHighBrush" Color="#E08A12" />
+      <SolidColorBrush x:Key="ZoneVeryHighBrush" Color="#D93A3F" />
+      <SolidColorBrush x:Key="ZoneNoneBrush" Color="#9AA0A6" />
+    </ResourceDictionary>
   </Application.Resources>
 
   <Application.Styles>
     <FluentTheme />
 
     <Style Selector="TextBlock.muted">
-      <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+    </Style>
+    <Style Selector="TextBlock.warning">
+      <Setter Property="Foreground" Value="{DynamicResource WarningTextBrush}" />
     </Style>
     <Style Selector="TextBlock.h2">
       <Setter Property="FontSize" Value="15" />
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
     <Style Selector="Border.card">
-      <Setter Property="Background" Value="{StaticResource CardBrush}" />
-      <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+      <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="8" />
       <Setter Property="Padding" Value="12" />
+    </Style>
+    <Style Selector="Border.subtle">
+      <Setter Property="Background" Value="{DynamicResource SubtleBrush}" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="10,8" />
+    </Style>
+    <Style Selector="Button.link">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+      <Setter Property="Padding" Value="4,2" />
     </Style>
   </Application.Styles>
 </Application>

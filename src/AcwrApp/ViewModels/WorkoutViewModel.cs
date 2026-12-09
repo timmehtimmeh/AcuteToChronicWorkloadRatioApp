@@ -39,12 +39,24 @@ public sealed class WorkoutViewModel : ReactiveObject
     private string _notes;
     private string _name;
     private decimal? _durationMinutes;
+    private bool _isExpanded;
+    private PlanStatus? _planStatus;
 
     /// <param name="changed">Called after an edit; the flag says whether the load changed (vs. just notes).</param>
-    public WorkoutViewModel(Workout model, Action<WorkoutViewModel, bool> changed)
+    /// <param name="planStatus">For planned rides: done, missed, skipped or still to come.</param>
+    /// <param name="confirm">"I did it" on a planned ride.</param>
+    /// <param name="skip">"Skip" on a planned ride.</param>
+    /// <param name="expanded">Start expanded (one workout on the day) or collapsed to a summary line.</param>
+    public WorkoutViewModel(Workout model, Action<WorkoutViewModel, bool> changed, PlanStatus? planStatus = null,
+        Action<Workout>? confirm = null, Action<Workout>? skip = null, bool expanded = true)
     {
         Model = model;
         _changed = changed;
+        _planStatus = planStatus;
+        _isExpanded = expanded;
+        ToggleCommand = ReactiveCommand.Create(() => { IsExpanded = !IsExpanded; });
+        ConfirmCommand = ReactiveCommand.Create(() => confirm?.Invoke(Model));
+        SkipCommand = ReactiveCommand.Create(() => skip?.Invoke(Model));
         _tssText = model.TssOverride is { } t ? t.ToString("0.#", CultureInfo.CurrentCulture) : "";
         _notes = model.Notes;
         _name = model.Name;
@@ -65,12 +77,81 @@ public sealed class WorkoutViewModel : ReactiveObject
     public bool IsManual => Model.Source == WorkoutSource.Manual;
     public bool IsNotManual => !IsManual;
 
+    // ---- Collapsing ----
+
+    public ReactiveCommand<Unit, Unit> ToggleCommand { get; }
+
+    /// <summary>Collapsed cards show just <see cref="CollapsedSummary"/>; click the header to expand.</summary>
+    public bool IsExpanded
+    {
+        get => _isExpanded;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _isExpanded, value);
+            this.RaisePropertyChanged(nameof(IsCollapsed));
+            this.RaisePropertyChanged(nameof(ChevronText));
+        }
+    }
+
+    public bool IsCollapsed => !IsExpanded;
+    public string ChevronText => IsExpanded ? "▾" : "▸";
+
+    /// <summary>"1:21 · 61 TSS" for the collapsed header.</summary>
+    public string CollapsedSummary
+    {
+        get
+        {
+            if (Model.IsRestDay) return "Rest day";
+            var parts = new List<string> { Format.Duration(Model.DurationSeconds) };
+            if (Model.EffectiveTss is { } t) parts.Add($"{(Model.TssIsEstimated ? "≈" : "")}{t:0} TSS");
+            if (Model.StartLocal.TimeOfDay != TimeSpan.Zero && !IsPlanned) parts.Add(Model.StartLocal.ToString("t", CultureInfo.CurrentCulture));
+            return string.Join(" · ", parts);
+        }
+    }
+
+    /// <summary>The badge on the collapsed header: the RPE, or a prompt when it's missing.</summary>
+    public string CollapsedRpeText => Model.EffectiveRpe is { } r ? $"RPE {r}" : Model.IsRestDay ? "" : "RPE needed";
+    public IBrush CollapsedRpeBrush => Model.EffectiveRpe is { } r ? Palette.ForRpe(r) : Palette.Warning;
+    public bool ShowCollapsedRpe => CollapsedRpeText.Length > 0;
+
+    // ---- Planned rides ----
+
+    public bool IsPlanned => Model.IsPlanned;
+
+    /// <summary>Name and duration can be edited for workouts you added and for planned rides.</summary>
+    public bool IsEditable => IsManual || IsPlanned;
+    public bool IsNotEditable => !IsEditable;
+
+    public PlanStatus? PlanStatus => _planStatus;
+
+    public string PlanStatusText => _planStatus switch
+    {
+        Core.PlanStatus.Done => "Planned · done ✓",
+        Core.PlanStatus.Missed => "Planned · not recorded",
+        Core.PlanStatus.Skipped => "Planned · skipped",
+        Core.PlanStatus.Upcoming => "Planned · not done yet (doesn't count towards the ratio)",
+        _ => "",
+    };
+
+    /// <summary>"I did it" / "Skip" show on planned rides from today or earlier that aren't recorded yet.</summary>
+    public bool CanConfirm => IsPlanned && !Model.IsRestDay && _planStatus is Core.PlanStatus.Upcoming or Core.PlanStatus.Missed
+                              && Model.Date <= DateOnly.FromDateTime(DateTime.Now);
+
+    public ReactiveCommand<Unit, Unit> ConfirmCommand { get; }
+    public ReactiveCommand<Unit, Unit> SkipCommand { get; }
+
+    public string RpeHeading => IsPlanned ? "Planned effort (RPE)" : "Perceived effort (RPE)";
+    public string TssHeading => IsPlanned ? "Planned TSS" : "TSS";
+    public bool ShowImportedTss => !IsPlanned;
+    public bool ShowRpeAndTss => !Model.IsRestDay;
+
     public string Title => Model.Name.Length > 0 ? Model.Name : Model.TypeLabel;
 
     public string Subtitle
     {
         get
         {
+            if (IsPlanned) return Model.IsRestDay ? "Rest day" : $"{Model.TypeLabel} · {Format.Duration(Model.DurationSeconds)}";
             var source = Model.Source switch
             {
                 WorkoutSource.Garmin => "Garmin Connect",
@@ -217,6 +298,10 @@ public sealed class WorkoutViewModel : ReactiveObject
 
     private void RaiseLoadProperties()
     {
+        this.RaisePropertyChanged(nameof(CollapsedSummary));
+        this.RaisePropertyChanged(nameof(CollapsedRpeText));
+        this.RaisePropertyChanged(nameof(CollapsedRpeBrush));
+        this.RaisePropertyChanged(nameof(ShowCollapsedRpe));
         this.RaisePropertyChanged(nameof(Rpe));
         this.RaisePropertyChanged(nameof(RpeText));
         this.RaisePropertyChanged(nameof(SessionRpeText));

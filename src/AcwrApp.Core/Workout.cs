@@ -9,6 +9,9 @@ public enum WorkoutSource
     Garmin,
     FitFile,
     Csv,
+
+    /// <summary>A ride you've planned but not done yet. Never counts towards the ratio.</summary>
+    Planned,
 }
 
 /// <summary>
@@ -64,6 +67,19 @@ public sealed class Workout
     /// <summary>Removed by you. Kept as a marker so a Garmin re-sync doesn't bring it back.</summary>
     public bool IsDeleted { get; set; }
 
+    // ---- Planned rides ----
+
+    /// <summary>Planned ride you said you skipped. No more reminders for it.</summary>
+    public bool PlanSkipped { get; set; }
+
+    /// <summary>0 = no reminder yet, 1 = the evening reminder went out, 2 = the next-morning one too.</summary>
+    public int PlanRemindersSent { get; set; }
+
+    [JsonIgnore] public bool IsPlanned => Source == WorkoutSource.Planned;
+
+    /// <summary>A planned rest day (no load).</summary>
+    [JsonIgnore] public bool IsRestDay => IsPlanned && TypeKey == "rest";
+
     // ---- Derived ----
 
     /// <summary>
@@ -102,6 +118,7 @@ public sealed class Workout
         get
         {
             if (TypeKey.Length == 0) return "Workout";
+        if (TypeKey == "rest") return "Rest day";
             var s = TypeKey.Replace('_', ' ');
             return char.ToUpperInvariant(s[0]) + s[1..];
         }

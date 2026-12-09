@@ -9,7 +9,9 @@ namespace AcwrApp.ViewModels;
 /// <summary>A compact workout line inside a calendar day.</summary>
 public sealed class WorkoutChipViewModel
 {
-    public WorkoutChipViewModel(Workout w)
+    private static readonly IBrush NoBorder = Brushes.Transparent;
+
+    public WorkoutChipViewModel(Workout w, PlanStatus? planStatus = null)
     {
         Title = w.Name.Length > 0 ? w.Name : w.TypeLabel;
         var parts = new List<string> { Format.Duration(w.DurationSeconds) };
@@ -19,9 +21,39 @@ public sealed class WorkoutChipViewModel
         RpeText = w.EffectiveRpe is { } r ? r.ToString(CultureInfo.CurrentCulture) : "?";
         RpeBrush = w.EffectiveRpe is { } r2 ? Palette.ForRpe(r2) : Palette.Warning;
         Background = Palette.ForType(w.TypeKey);
+        BorderBrush = NoBorder;
         ToolTip = $"{Title}\n{w.TypeLabel}, {w.StartLocal.ToString("t", CultureInfo.CurrentCulture)}\n{Line}\n" +
                   (w.EffectiveRpe is { } r3 ? $"RPE {r3} – {Format.Rpe(r3)}" : "No RPE yet: click the day to enter it");
+
+        if (planStatus is { } status)
+        {
+            IsPlanned = true;
+            Background = Palette.Card;
+            BorderBrush = Palette.PlannedBorder;
+            ShowRpe = !w.IsRestDay;
+            var mark = status switch
+            {
+                PlanStatus.Done => "✓ ",
+                PlanStatus.Missed => "✗ ",
+                PlanStatus.Skipped => "– ",
+                _ => "",
+            };
+            Text = w.IsRestDay ? $"{mark}Plan: rest" : $"{mark}Plan: {Format.Duration(w.DurationSeconds)} {Title}";
+            Opacity = status == PlanStatus.Upcoming ? 1.0 : 0.5;
+            ToolTip = $"Planned: {Title}\n" + (w.IsRestDay ? "Rest day" : $"{Line} · RPE {w.EffectiveRpe}") + "\n" + status switch
+            {
+                PlanStatus.Done => "Done: a workout was recorded that day.",
+                PlanStatus.Missed => "Nothing was recorded that day.",
+                PlanStatus.Skipped => "You skipped this one.",
+                _ => "Not done yet. Planned rides don't count towards the ratio.",
+            };
+        }
     }
+
+    public bool IsPlanned { get; }
+    public bool ShowRpe { get; } = true;
+    public double Opacity { get; } = 1.0;
+    public IBrush BorderBrush { get; }
 
     public string Title { get; }
     public string Line { get; }
@@ -85,10 +117,16 @@ public sealed class DayCellViewModel : ReactiveObject
 
     public bool HasMore => MoreText.Length > 0;
 
-    public void SetWorkouts(IReadOnlyList<Workout> workouts)
+    public void SetWorkouts(IReadOnlyList<Workout> workouts, IReadOnlyList<(Workout Plan, PlanStatus Status)>? planned = null)
     {
-        Chips = workouts.Take(MaxChips).Select(w => new WorkoutChipViewModel(w)).ToList();
-        MoreText = workouts.Count > MaxChips ? $"+{workouts.Count - MaxChips} more" : "";
+        planned ??= Array.Empty<(Workout, PlanStatus)>();
+        // Recorded workouts first; plans that are done drop to the end.
+        var chips = workouts.Select(w => new WorkoutChipViewModel(w))
+            .Concat(planned.OrderBy(p => p.Status == PlanStatus.Done).Select(p => new WorkoutChipViewModel(p.Plan, p.Status)))
+            .ToList();
+        int total = chips.Count;
+        Chips = chips.Take(MaxChips).ToList();
+        MoreText = total > MaxChips ? $"+{total - MaxChips} more" : "";
         var tss = workouts.Sum(w => w.EffectiveTss ?? 0);
         // "≈" when part of the day's TSS is estimated from power and FTP.
         DayTssText = tss > 0 ? $"{(workouts.Any(w => w.TssIsEstimated) ? "≈" : "")}{tss:0} TSS" : "";
@@ -98,10 +136,16 @@ public sealed class DayCellViewModel : ReactiveObject
     /// <summary>The day's total TSS, shown next to the date.</summary>
     public string DayTssText { get; private set; } = "";
 
-    public void SetRatios(AcwrDay? rpe, AcwrDay? tss)
+    /// <summary>Recorded ratios (<paramref name="projected"/> false), or projected ones for future days with planned rides.</summary>
+    public void SetRatios(AcwrDay? rpe, AcwrDay? tss, bool projected = false)
     {
         _rpe = rpe;
         _tss = tss;
+        IsProjected = projected;
+        this.RaisePropertyChanged(nameof(RpePillBackground));
+        this.RaisePropertyChanged(nameof(RpePillForeground));
+        this.RaisePropertyChanged(nameof(TssPillBackground));
+        this.RaisePropertyChanged(nameof(TssPillForeground));
         this.RaisePropertyChanged(nameof(RpeRatioText));
         this.RaisePropertyChanged(nameof(RpeRatioBrush));
         this.RaisePropertyChanged(nameof(TssRatioText));
@@ -112,12 +156,24 @@ public sealed class DayCellViewModel : ReactiveObject
 
     public bool ShowRatios => _rpe is not null || _tss is not null;
 
-    public string RpeRatioText => "RPE " + Format.Ratio(_rpe?.Ratio);
+    /// <summary>True when the pills show a projection (future day, planned rides assumed done).</summary>
+    public bool IsProjected { get; private set; }
+
+    public string RpeRatioText => (IsProjected ? "RPE ≈" : "RPE ") + Format.Ratio(_rpe?.Ratio);
     public IBrush RpeRatioBrush => BrushFor(_rpe);
-    public string TssRatioText => "TSS " + Format.Ratio(_tss?.Ratio);
+    public string TssRatioText => (IsProjected ? "TSS ≈" : "TSS ") + Format.Ratio(_tss?.Ratio);
     public IBrush TssRatioBrush => BrushFor(_tss);
 
-    public string RatioToolTip =>
+    // Projected pills are outlined; recorded ones are filled.
+    public IBrush RpePillBackground => IsProjected ? Palette.Card : RpeRatioBrush;
+    public IBrush RpePillForeground => IsProjected ? RpeRatioBrush : Brushes.White;
+    public IBrush TssPillBackground => IsProjected ? Palette.Card : TssRatioBrush;
+    public IBrush TssPillForeground => IsProjected ? TssRatioBrush : Brushes.White;
+
+    public string RatioToolTip => IsProjected
+        ? $"Projected ratio on {Date.ToString("D", CultureInfo.CurrentCulture)} if you do your planned rides\n" +
+          $"Session RPE: {Format.Ratio(_rpe?.Ratio)}\nTSS: {Format.Ratio(_tss?.Ratio)}"
+        :
         $"Acute:chronic ratio on {Date.ToString("D", CultureInfo.CurrentCulture)}\n" +
         $"Session RPE: {Format.Ratio(_rpe?.Ratio)}{(_rpe is { HasEnoughHistory: false } ? " (still building history)" : "")}\n" +
         $"TSS: {Format.Ratio(_tss?.Ratio)}{(_tss is { HasEnoughHistory: false } ? " (still building history)" : "")}";
@@ -143,12 +199,13 @@ public sealed class WeekSummaryViewModel : ReactiveObject
     public string Tss { get => _tss; private set => this.RaiseAndSetIfChanged(ref _tss, value); }
     public string Count { get => _count; private set => this.RaiseAndSetIfChanged(ref _count, value); }
 
-    public void Update(IReadOnlyList<Workout> week)
+    public void Update(IReadOnlyList<Workout> week, int upcomingPlans = 0)
     {
         Hours = Format.Hours(week.Sum(w => w.DurationSeconds));
         RpeLoad = "sRPE " + Format.Whole(week.Sum(w => w.SessionRpeLoad ?? 0));
         Tss = "TSS " + Format.Whole(week.Sum(w => w.EffectiveTss ?? 0));
-        Count = week.Count switch { 0 => "No workouts", 1 => "1 workout", _ => $"{week.Count} workouts" };
+        Count = week.Count switch { 0 => "No workouts", 1 => "1 workout", _ => $"{week.Count} workouts" } +
+                (upcomingPlans > 0 ? $" · {upcomingPlans} planned" : "");
         HasWorkouts = week.Count > 0;
         this.RaisePropertyChanged(nameof(HasWorkouts));
     }
@@ -165,14 +222,19 @@ public sealed class AcwrSummaryViewModel : ReactiveObject
     private string _acuteChronic = "";
     private string _note = "";
 
-    public AcwrSummaryViewModel(string label, Color seriesColor)
+    private readonly Func<Color> _seriesColor;
+
+    public AcwrSummaryViewModel(string label, Func<Color> seriesColor)
     {
         Label = label;
-        SeriesBrush = new SolidColorBrush(seriesColor);
+        _seriesColor = seriesColor;
     }
 
     public string Label { get; }
-    public IBrush SeriesBrush { get; }
+    public IBrush SeriesBrush => new SolidColorBrush(_seriesColor());
+
+    /// <summary>Re-reads theme-dependent colours.</summary>
+    public void RefreshTheme() => this.RaisePropertyChanged(nameof(SeriesBrush));
 
     public string Ratio { get => _ratio; private set => this.RaiseAndSetIfChanged(ref _ratio, value); }
     public IBrush RatioBrush { get => _ratioBrush; private set => this.RaiseAndSetIfChanged(ref _ratioBrush, value); }
@@ -233,8 +295,8 @@ public sealed record LoadMethodSection(string Name, bool IsActive, IReadOnlyList
 /// </summary>
 public sealed class LoadNumbersViewModel : ReactiveObject
 {
-    private static readonly IBrush RpeBrush = new SolidColorBrush(Palette.RpeSeries);
-    private static readonly IBrush TssBrush = new SolidColorBrush(Palette.TssSeries);
+    private static IBrush RpeBrush => new SolidColorBrush(Palette.RpeSeries);
+    private static IBrush TssBrush => new SolidColorBrush(Palette.TssSeries);
 
     private string _title = "";
     private string _dayLoad = "";

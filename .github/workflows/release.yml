@@ -1,0 +1,108 @@
+# Builds installers for Windows, macOS and Linux and publishes them as a GitHub release, which the app's
+# auto-update (Velopack) reads. Runs ONLY when you push a version tag (e.g. v1.1.0) or start it by hand from the
+# Actions tab, never on ordinary pushes.
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release, e.g. 1.1.0 (a tag v1.1.0 is created on the current main)'
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  VPK_VERSION: 1.2.161   # keep in step with the Velopack package in AcwrApp.csproj
+  APP_ID: AcwrApp
+  APP_TITLE: Workload Ratio
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - id: v
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then V="${{ inputs.version }}"; else V="${GITHUB_REF_NAME#v}"; fi
+          V="${V#v}"
+          if ! [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "Version '$V' isn't like 1.2.3"; exit 1; fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+
+  # Windows and Linux packages are both built on Linux (vpk can build Windows installers cross-platform).
+  windows-linux:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y squashfs-tools
+          dotnet tool install -g vpk --version "$VPK_VERSION"
+      - name: Test
+        run: dotnet test tests/AcwrApp.Core.Tests -c Release
+      - name: Linux package
+        run: |
+          dotnet publish src/AcwrApp/AcwrApp.csproj -c Release -r linux-x64 --self-contained true -p:Version=${{ needs.version.outputs.version }} -o publish-linux
+          vpk pack -u "$APP_ID" -v ${{ needs.version.outputs.version }} -p publish-linux -e AcwrApp --packTitle "$APP_TITLE" --icon src/AcwrApp/Assets/icon-512.png -o Releases
+      - name: Windows package
+        run: |
+          dotnet publish src/AcwrApp/AcwrApp.csproj -c Release -r win-x64 --self-contained true -p:AcwrWindows=true -p:Version=${{ needs.version.outputs.version }} -o publish-win
+          vpk "[win]" pack -u "$APP_ID" -v ${{ needs.version.outputs.version }} -p publish-win -e AcwrApp.exe --packTitle "$APP_TITLE" --icon src/AcwrApp/Assets/app.ico -o Releases
+      - uses: actions/upload-artifact@v4
+        with:
+          name: releases-windows-linux
+          path: Releases/
+
+  # macOS is allowed to fail without failing the release: unsigned macOS builds are the least predictable part.
+  macos:
+    needs: version
+    runs-on: macos-latest   # Apple silicon
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Install vpk
+        run: dotnet tool install -g vpk --version "$VPK_VERSION"
+      - name: macOS package
+        run: |
+          dotnet publish src/AcwrApp/AcwrApp.csproj -c Release -r osx-arm64 --self-contained true -p:Version=${{ needs.version.outputs.version }} -o publish-osx
+          vpk pack -u "$APP_ID" -v ${{ needs.version.outputs.version }} -p publish-osx -e AcwrApp --packTitle "$APP_TITLE" --icon src/AcwrApp/Assets/app.icns -o Releases
+      - uses: actions/upload-artifact@v4
+        with:
+          name: releases-macos
+          path: Releases/
+
+  publish:
+    needs: [version, windows-linux, macos]
+    if: ${{ !cancelled() && needs.windows-linux.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: Releases
+          merge-multiple: true
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          V=${{ needs.version.outputs.version }}
+          ls -la Releases
+          gh release create "v$V" Releases/* \
+            --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" \
+            --title "$APP_TITLE $V" \
+            --generate-notes

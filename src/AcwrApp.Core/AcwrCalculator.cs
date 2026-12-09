@@ -75,79 +75,47 @@ public static class AcwrCalculator
 
     /// <summary>
     /// Works out the series for every day from the first workout through <paramref name="through"/>.
-    /// Days without workouts count as zero load. Deleted workouts are ignored.
+    /// Days without workouts count as zero load. Deleted workouts are ignored, and so are planned rides unless
+    /// <paramref name="extra"/> passes them in (that's how projections are made).
     /// </summary>
+    /// <param name="extra">Planned rides to treat as done, for a projection.</param>
     public static IReadOnlyList<AcwrDay> Compute(
-        IEnumerable<Workout> workouts, LoadMetric metric, AcwrOptions options, DateOnly through)
+        IEnumerable<Workout> workouts, LoadMetric metric, AcwrOptions options, DateOnly through,
+        IEnumerable<Workout>? extra = null)
     {
         var opt = options.Validated();
-        var live = workouts.Where(w => !w.IsDeleted).ToList();
+        var live = workouts.Where(w => !w.IsDeleted && !w.IsPlanned).ToList();
+        if (extra != null) live.AddRange(extra);
         if (live.Count == 0) return Array.Empty<AcwrDay>();
 
         var first = live.Min(w => w.Date);
         if (through < first) return Array.Empty<AcwrDay>();
 
         int n = through.DayNumber - first.DayNumber + 1;
-        var loads = new double[n];
-        var missing = new int[n];
-        foreach (var w in live)
-        {
-            int i = w.Date.DayNumber - first.DayNumber;
-            if (i < 0 || i >= n) continue;
-            if (w.Load(metric) is { } l && l > 0) loads[i] += l;
-            else if (w.Load(metric) is null) missing[i]++;
-        }
+        var (loads, missing) = DailyLoads(live, metric, first, n);
 
+        var projector = LoadProjector.Start(opt, LoadProjector.SeedFor(loads, opt));
         var result = new AcwrDay[n];
-        if (opt.Method == AcwrMethod.Ewma) ComputeEwma(loads, opt, result, first, missing);
-        else ComputeRolling(loads, opt, result, first, missing);
+        for (int i = 0; i < n; i++) result[i] = projector.Step(first.AddDays(i), loads[i], missing[i]);
         return result;
     }
 
-    private static void ComputeRolling(double[] loads, AcwrOptions opt, AcwrDay[] result, DateOnly first, int[] missing)
+    /// <summary>Total load per day from <paramref name="first"/>, and how many workouts lacked a value.</summary>
+    internal static (double[] Loads, int[] Missing) DailyLoads(IEnumerable<Workout> workouts, LoadMetric metric, DateOnly first, int days)
     {
-        int a = opt.AcuteDays, c = opt.ChronicDays;
-        // prefix[i] = sum of loads[0..i-1]; days before the first workout count as zero.
-        var prefix = new double[loads.Length + 1];
-        for (int i = 0; i < loads.Length; i++) prefix[i + 1] = prefix[i] + loads[i];
-        double Sum(int fromInclusive, int toInclusive) =>
-            toInclusive < 0 ? 0 : prefix[toInclusive + 1] - prefix[Math.Max(fromInclusive, 0)];
-
-        for (int i = 0; i < loads.Length; i++)
+        var loads = new double[days];
+        var missing = new int[days];
+        foreach (var w in workouts)
         {
-            double acute = Sum(i - a + 1, i) / a;
-            double chronic = opt.Uncoupled
-                ? Sum(i - c + 1, i - a) / (c - a)
-                : Sum(i - c + 1, i) / c;
-            result[i] = Make(first.AddDays(i), loads[i], acute, chronic, i >= c - 1, missing[i]);
+            int i = w.Date.DayNumber - first.DayNumber;
+            if (i < 0 || i >= days) continue;
+            if (w.Load(metric) is { } l && l > 0) loads[i] += l;
+            else if (w.Load(metric) is null && !w.IsRestDay) missing[i]++;
         }
+        return (loads, missing);
     }
-
-    private static void ComputeEwma(double[] loads, AcwrOptions opt, AcwrDay[] result, DateOnly first, int[] missing)
-    {
-        double la = 2.0 / (opt.AcuteDays + 1);
-        double lc = 2.0 / (opt.ChronicDays + 1);
-
-        // Start both averages at the mean daily load of the first chronic window instead of zero. Starting at
-        // zero makes the chronic average lag for weeks, which inflates every early ratio.
-        int seedDays = Math.Min(opt.ChronicDays, loads.Length);
-        double seed = 0;
-        for (int i = 0; i < seedDays; i++) seed += loads[i];
-        seed /= opt.ChronicDays;
-
-        double acute = seed, chronic = seed;
-        for (int i = 0; i < loads.Length; i++)
-        {
-            acute = loads[i] * la + (1 - la) * acute;
-            chronic = loads[i] * lc + (1 - lc) * chronic;
-            result[i] = Make(first.AddDays(i), loads[i], acute, chronic, i >= opt.ChronicDays - 1, missing[i]);
-        }
-    }
-
-    private static AcwrDay Make(DateOnly date, double load, double acute, double chronic, bool enough, int missing) =>
-        new(date, load, acute, chronic, chronic > 1e-9 ? acute / chronic : null, enough, missing);
 
     /// <summary>Workouts in the chronic window ending on <paramref name="date"/> that have no value for the metric.</summary>
     public static int MissingInWindow(IEnumerable<Workout> workouts, LoadMetric metric, DateOnly date, int days) =>
-        workouts.Count(w => !w.IsDeleted && w.Date <= date && w.Date > date.AddDays(-days) && w.Load(metric) is null);
+        workouts.Count(w => !w.IsDeleted && !w.IsPlanned && w.Date <= date && w.Date > date.AddDays(-days) && w.Load(metric) is null);
 }

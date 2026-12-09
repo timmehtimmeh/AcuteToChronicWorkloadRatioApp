@@ -11,7 +11,7 @@ using ReactiveUI;
 
 namespace AcwrApp.ViewModels;
 
-public sealed class MainWindowViewModel : ReactiveObject
+public sealed partial class MainWindowViewModel : ReactiveObject
 {
     /// <summary>How many days the chart shows, ending at the last day of the month on screen.</summary>
     public const int ChartDays = 120;
@@ -45,7 +45,10 @@ public sealed class MainWindowViewModel : ReactiveObject
         GarminConnectService garmin,
         bool saveEnabled = true,
         Func<DateOnly>? today = null,
-        string? settingsPath = null)
+        string? settingsPath = null,
+        Services.Notifications.INotifier? notifier = null,
+        UpdateService? updates = null,
+        Action<string>? openUrl = null)
     {
         _store = store;
         _settings = settings;
@@ -54,8 +57,11 @@ public sealed class MainWindowViewModel : ReactiveObject
         _today = today ?? (() => DateOnly.FromDateTime(DateTime.Now));
         _settingsPath = settingsPath ?? (saveEnabled ? AppPaths.SettingsFile : null);
 
-        RpeSummary = new AcwrSummaryViewModel("Session RPE", Palette.RpeSeries);
-        TssSummary = new AcwrSummaryViewModel("TSS", Palette.TssSeries);
+        _notifier = notifier;
+        _openUrl = openUrl ?? (_ => { });
+        Update = new UpdateViewModel(updates ?? new UpdateService(), _openUrl);
+        RpeSummary = new AcwrSummaryViewModel("Session RPE", () => Palette.RpeSeries);
+        TssSummary = new AcwrSummaryViewModel("TSS", () => Palette.TssSeries);
 
         var today0 = _today();
         _displayMonth = new DateOnly(today0.Year, today0.Month, 1);
@@ -65,6 +71,7 @@ public sealed class MainWindowViewModel : ReactiveObject
         NextMonthCommand = ReactiveCommand.Create(() => ShowMonth(_displayMonth.AddMonths(1)));
         TodayCommand = ReactiveCommand.Create(() => { var t = _today(); ShowMonth(new DateOnly(t.Year, t.Month, 1)); Select(t); });
         AddWorkoutCommand = ReactiveCommand.Create(AddManualWorkout);
+        CheckUpdatesCommand = ReactiveCommand.CreateFromTask(() => Update.CheckAsync(userAsked: true));
         var canSync = this.WhenAnyValue(x => x.IsBusy, busy => !busy);
         SyncGarminCommand = ReactiveCommand.CreateFromTask(SyncGarminAsync, canSync);
         FetchFtpCommand = ReactiveCommand.CreateFromTask(() => FetchFtpAsync(quiet: false), canSync);
@@ -81,8 +88,21 @@ public sealed class MainWindowViewModel : ReactiveObject
         BuildCalendar();
         Recompute();
         Select(_selectedDate);
+        Plan = new PlanViewModel(this);
+        InitReminders();
         if (_store.Live.Any() == false)
             StatusText = "No workouts yet. Press Sync Garmin to pull them from Garmin Connect, or Import files… for FIT/CSV exports.";
+    }
+
+    /// <summary>Called when the system switches between light and dark: rebuilds everything with theme colours.</summary>
+    public void OnThemeChanged()
+    {
+        RefreshAllDays();
+        Recompute();
+        Select(_selectedDate);
+        RpeSummary.RefreshTheme();
+        TssSummary.RefreshTheme();
+        if (Plan.HasSuggestion) Plan.Suggest();
     }
 
     // ---- Commands ----
@@ -94,6 +114,12 @@ public sealed class MainWindowViewModel : ReactiveObject
     public ReactiveCommand<Unit, Unit> SyncGarminCommand { get; }
     public ReactiveCommand<Unit, Unit> FetchFtpCommand { get; }
     public ReactiveCommand<DateOnly, Unit> SelectDateCommand { get; }
+    public ReactiveCommand<Unit, Unit> CheckUpdatesCommand { get; }
+
+    public UpdateViewModel Update { get; }
+
+    /// <summary>The Plan tab: suggested rides and go / no-go checks.</summary>
+    public PlanViewModel Plan { get; private set; } = null!;
 
     // ---- Calendar ----
 
@@ -150,12 +176,12 @@ public sealed class MainWindowViewModel : ReactiveObject
             {
                 var d = start.AddDays(row * 7 + col);
                 var cell = new DayCellViewModel(d, d.Month == _displayMonth.Month, d == today, c => Select(c.Date));
-                cell.SetWorkouts(_store.On(d).ToList());
+                FillCell(cell);
                 _cells.Add(cell);
                 CalendarItems.Add(cell);
             }
             var week = new WeekSummaryViewModel(start.AddDays(row * 7));
-            week.Update(WorkoutsInWeek(week.WeekStart));
+            UpdateWeek(week);
             _weeks.Add(week);
             CalendarItems.Add(week);
         }
@@ -166,9 +192,30 @@ public sealed class MainWindowViewModel : ReactiveObject
 
     private void RefreshDay(DateOnly date)
     {
-        foreach (var c in _cells.Where(c => c.Date == date)) c.SetWorkouts(_store.On(date).ToList());
-        foreach (var w in _weeks.Where(w => date >= w.WeekStart && date < w.WeekStart.AddDays(7)))
-            w.Update(WorkoutsInWeek(w.WeekStart));
+        foreach (var c in _cells.Where(c => c.Date == date)) FillCell(c);
+        foreach (var w in _weeks.Where(w => date >= w.WeekStart && date < w.WeekStart.AddDays(7))) UpdateWeek(w);
+    }
+
+    private void FillCell(DayCellViewModel cell)
+    {
+        var today = _today();
+        cell.SetWorkouts(_store.On(cell.Date).ToList(),
+            _store.PlannedOn(cell.Date).Select(p => (p, _store.StatusOf(p, today))).ToList());
+    }
+
+    private void UpdateWeek(WeekSummaryViewModel week)
+    {
+        var today = _today();
+        int upcoming = _store.Planned.Count(p => p.Date >= week.WeekStart && p.Date < week.WeekStart.AddDays(7)
+                                                 && !p.IsRestDay && _store.StatusOf(p, today) == PlanStatus.Upcoming);
+        week.Update(WorkoutsInWeek(week.WeekStart), upcoming);
+    }
+
+    /// <summary>Redraws every day and week on screen (after a sync, an import or plan changes).</summary>
+    internal void RefreshAllDays()
+    {
+        foreach (var c in _cells) FillCell(c);
+        foreach (var w in _weeks) UpdateWeek(w);
     }
 
     // ---- Selected day ----
@@ -192,7 +239,15 @@ public sealed class MainWindowViewModel : ReactiveObject
         this.RaisePropertyChanged(nameof(SelectedDateTitle));
 
         SelectedWorkouts.Clear();
-        foreach (var w in _store.On(date)) SelectedWorkouts.Add(new WorkoutViewModel(w, OnWorkoutChanged));
+        var today = _today();
+        var done = _store.On(date).ToList();
+        var plans = _store.PlannedOn(date).ToList();
+        bool expand = done.Count + plans.Count <= 1; // several on a day start collapsed
+        foreach (var w in done) SelectedWorkouts.Add(new WorkoutViewModel(w, OnWorkoutChanged, expanded: expand));
+        foreach (var p in plans)
+            SelectedWorkouts.Add(new WorkoutViewModel(p, OnWorkoutChanged, _store.StatusOf(p, today),
+                plan => _ = ConfirmPlanAsync(plan), SkipPlan, expanded: expand));
+        this.RaisePropertyChanged(nameof(AddButtonText));
         this.RaisePropertyChanged(nameof(HasNoSelectedWorkouts));
         UpdateSummaries();
     }
@@ -206,19 +261,26 @@ public sealed class MainWindowViewModel : ReactiveObject
         }
         RefreshDay(vm.Model.Date);
         if (affectsLoad) Recompute();
+        if (vm.IsPlanned) RefreshReminderBar();
         _saveRequests.OnNext(Unit.Default);
     }
 
+    /// <summary>Future days get a planned ride; today and earlier get a workout you did.</summary>
+    public string AddButtonText => _selectedDate > _today() ? "+ Plan a ride" : "+ Add workout";
+
     private void AddManualWorkout()
     {
-        var w = new Workout
-        {
-            Source = WorkoutSource.Manual,
-            StartLocal = _selectedDate.ToDateTime(new TimeOnly(12, 0)),
-            Name = "Workout",
-            TypeKey = "other",
-            DurationSeconds = 3600,
-        };
+        var w = _selectedDate > _today()
+            ? RideCatalog.All.First(o => o.Name == "Endurance" && o.Minutes == 60).ToPlannedWorkout(_selectedDate)
+            : new Workout
+            {
+                Source = WorkoutSource.Manual,
+                StartLocal = _selectedDate.ToDateTime(new TimeOnly(12, 0)),
+                Name = "Workout",
+                TypeKey = "other",
+                DurationSeconds = 3600,
+            };
+        if (w.IsPlanned) w.Name = "Planned ride";
         _store.Add(w);
         RefreshDay(_selectedDate);
         Select(_selectedDate);
@@ -325,12 +387,15 @@ public sealed class MainWindowViewModel : ReactiveObject
         _rpeByDate = RpeSeries.ToDictionary(d => d.Date);
         _tssByDate = TssSeries.ToDictionary(d => d.Date);
 
-        // Future days would only show the ratio decaying towards zero, so they're left blank.
+        // Future days show a projection when there are planned rides (outlined pills); otherwise they're blank,
+        // since they'd only show the ratio decaying towards zero.
         var today = _today();
+        ComputeProjection(opt, live);
         foreach (var c in _cells)
         {
-            if (c.Date > today) c.SetRatios(null, null);
-            else c.SetRatios(_rpeByDate.GetValueOrDefault(c.Date), _tssByDate.GetValueOrDefault(c.Date));
+            if (c.Date <= today) c.SetRatios(_rpeByDate.GetValueOrDefault(c.Date), _tssByDate.GetValueOrDefault(c.Date));
+            else if (c.Date <= _projectionEnd) c.SetRatios(_projRpe.GetValueOrDefault(c.Date), _projTss.GetValueOrDefault(c.Date), projected: true);
+            else c.SetRatios(null, null);
         }
 
         this.RaisePropertyChanged(nameof(ChartFrom));
@@ -406,8 +471,7 @@ public sealed class MainWindowViewModel : ReactiveObject
     private void ApplyFtp()
     {
         TssEstimator.Apply(_store.All, _settings.Ftp);
-        foreach (var c in _cells) c.SetWorkouts(_store.On(c.Date).ToList());
-        foreach (var w in _weeks) w.Update(WorkoutsInWeek(w.WeekStart));
+        RefreshAllDays();
         Recompute();
         Select(_selectedDate);
         this.RaisePropertyChanged(nameof(FtpStatus));

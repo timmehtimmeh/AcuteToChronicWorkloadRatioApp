@@ -4,26 +4,44 @@ using Avalonia.Media.Immutable;
 
 namespace AcwrApp.ViewModels;
 
-/// <summary>Colours used from view models and the chart; they match the brushes in App.axaml.</summary>
+/// <summary>
+/// Colours used from view models; they match the brushes in App.axaml. Theme-dependent ones switch with
+/// <see cref="IsDark"/>, which the app keeps in step with the system's light/dark setting.
+/// </summary>
 public static class Palette
 {
+    /// <summary>True while the dark theme is showing.</summary>
+    public static bool IsDark { get; set; }
+
+    private static IBrush B(string hex) => new ImmutableSolidColorBrush(Color.Parse(hex));
+
     public static readonly IBrush ZoneLow = new ImmutableSolidColorBrush(Color.Parse("#4C7FE0"));
     public static readonly IBrush ZoneOptimal = new ImmutableSolidColorBrush(Color.Parse("#2F9E55"));
     public static readonly IBrush ZoneHigh = new ImmutableSolidColorBrush(Color.Parse("#E08A12"));
     public static readonly IBrush ZoneVeryHigh = new ImmutableSolidColorBrush(Color.Parse("#D93A3F"));
     public static readonly IBrush ZoneNone = new ImmutableSolidColorBrush(Color.Parse("#B8BDC4"));
 
-    public static readonly Color RpeSeries = Color.Parse("#7C3AED");
-    public static readonly Color TssSeries = Color.Parse("#0284C7");
+    public static Color RpeSeries => IsDark ? Color.Parse("#A78BFA") : Color.Parse("#7C3AED");
+    public static Color TssSeries => IsDark ? Color.Parse("#38BDF8") : Color.Parse("#0284C7");
 
-    public static readonly IBrush Cycling = new ImmutableSolidColorBrush(Color.Parse("#E0ECFF"));
-    public static readonly IBrush Running = new ImmutableSolidColorBrush(Color.Parse("#FFEBD6"));
-    public static readonly IBrush Strength = new ImmutableSolidColorBrush(Color.Parse("#EEE4FF"));
-    public static readonly IBrush Other = new ImmutableSolidColorBrush(Color.Parse("#ECEEF1"));
+    private static readonly IBrush CyclingLight = B("#E0ECFF"), CyclingDark = B("#22344F");
+    private static readonly IBrush RunningLight = B("#FFEBD6"), RunningDark = B("#4A3220");
+    private static readonly IBrush StrengthLight = B("#EEE4FF"), StrengthDark = B("#36294F");
+    private static readonly IBrush OtherLight = B("#ECEEF1"), OtherDark = B("#2E3238");
+    private static readonly IBrush CardLight = B("#FFFFFF"), CardDark = B("#212429");
+    private static readonly IBrush MutedLight = B("#6B7280"), MutedDark = B("#9CA3AF");
 
-    public static readonly IBrush Warning = new ImmutableSolidColorBrush(Color.Parse("#B45309"));
-    public static readonly IBrush Text = new ImmutableSolidColorBrush(Color.Parse("#1F2937"));
-    public static readonly IBrush Muted = new ImmutableSolidColorBrush(Color.Parse("#6B7280"));
+    public static IBrush Cycling => IsDark ? CyclingDark : CyclingLight;
+    public static IBrush Running => IsDark ? RunningDark : RunningLight;
+    public static IBrush Strength => IsDark ? StrengthDark : StrengthLight;
+    public static IBrush Other => IsDark ? OtherDark : OtherLight;
+
+    /// <summary>Card background: planned-ride chips and outlined (projected) pills.</summary>
+    public static IBrush Card => IsDark ? CardDark : CardLight;
+    public static readonly IBrush PlannedBorder = B("#94A3B8");
+
+    public static readonly IBrush Warning = B("#C2680A");
+    public static IBrush Muted => IsDark ? MutedDark : MutedLight;
 
     public static IBrush For(AcwrZone zone) => zone switch
     {

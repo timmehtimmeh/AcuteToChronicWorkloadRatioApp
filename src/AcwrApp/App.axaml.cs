@@ -1,28 +1,138 @@
 using AcwrApp.Core;
 using AcwrApp.Core.Garmin;
 using AcwrApp.Services;
+using AcwrApp.Services.Notifications;
 using AcwrApp.ViewModels;
 using AcwrApp.Views;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Platform;
+using Avalonia.Styling;
+using Avalonia.Threading;
 
 namespace AcwrApp;
 
 public partial class App : Application
 {
+    private MainWindowViewModel? _vm;
+    private MainWindow? _window;
+    private IClassicDesktopStyleApplicationLifetime? _desktop;
+    private INotifier? _notifier;
+    private bool _quitting;
+
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
     public override void OnFrameworkInitializationCompleted()
     {
+        Palette.IsDark = ActualThemeVariant == ThemeVariant.Dark;
+        ActualThemeVariantChanged += (_, _) => ApplyTheme();
+
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.MainWindow = new MainWindow { DataContext = CreateMainViewModel() };
+            _desktop = desktop;
+            _notifier = Notifier.Create();
+            _vm = CreateMainViewModel(_notifier, OpenUrl);
+            _vm.ShowWindowRequested += ShowWindow;
+
+            SetUpTray();
+            SingleInstance.WatchForShowRequests(() => Dispatcher.UIThread.Post(ShowWindow));
+            desktop.Exit += (_, _) => { _vm.SaveNow(); _notifier.Dispose(); };
+
+            if (!Program.StartInBackground) ShowWindow();
+
+            // Look for an update shortly after starting, then twice a day (the app may live in the tray for days).
+            DispatcherTimer.RunOnce(() => _ = _vm.Update.CheckAsync(userAsked: false), TimeSpan.FromSeconds(10));
+            var updateTimer = new DispatcherTimer { Interval = TimeSpan.FromHours(12) };
+            updateTimer.Tick += (_, _) => _ = _vm.Update.CheckAsync(userAsked: false);
+            updateTimer.Start();
         }
         base.OnFrameworkInitializationCompleted();
     }
 
-    public static MainWindowViewModel CreateMainViewModel()
+    /// <summary>Keeps colours that are set from code in step with the system's light/dark setting.</summary>
+    public void ApplyTheme()
+    {
+        bool dark = ActualThemeVariant == ThemeVariant.Dark;
+        if (dark == Palette.IsDark) return;
+        Palette.IsDark = dark;
+        _vm?.OnThemeChanged();
+    }
+
+    private void ShowWindow()
+    {
+        if (_vm == null) return;
+        if (_window == null)
+        {
+            _window = new MainWindow { DataContext = _vm };
+            _window.Closing += OnWindowClosing;
+            _window.Closed += (_, _) => _window = null;
+        }
+        _window.Show();
+        if (_window.WindowState == WindowState.Minimized) _window.WindowState = WindowState.Normal;
+        _window.Activate();
+    }
+
+    private void OnWindowClosing(object? sender, WindowClosingEventArgs e)
+    {
+        if (_quitting || _vm == null) return;
+        _vm.SaveNow();
+        if (_vm.KeepRunningInTray && TrayIcon.GetIcons(this) is { Count: > 0 })
+        {
+            // Hide instead of closing so reminders keep working; the tray icon brings it back.
+            e.Cancel = true;
+            _window?.Hide();
+        }
+        else
+        {
+            Quit();
+        }
+    }
+
+    private void Quit()
+    {
+        _quitting = true;
+        _vm?.SaveNow();
+        _desktop?.Shutdown();
+    }
+
+    private void SetUpTray()
+    {
+        try
+        {
+            var open = new NativeMenuItem("Open Workload Ratio");
+            open.Click += (_, _) => ShowWindow();
+            var sync = new NativeMenuItem("Sync Garmin");
+            sync.Click += (_, _) => _ = _vm?.SyncGarminAsync();
+            var quit = new NativeMenuItem("Quit");
+            quit.Click += (_, _) => Quit();
+
+            var tray = new TrayIcon
+            {
+                Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://AcwrApp/Assets/app.ico"))),
+                ToolTipText = "Workload Ratio",
+                Menu = new NativeMenu { Items = { open, sync, new NativeMenuItemSeparator(), quit } },
+            };
+            tray.Clicked += (_, _) => ShowWindow();
+            TrayIcon.SetIcons(this, new TrayIcons { tray });
+        }
+        catch
+        {
+            // No tray on this desktop: closing the window quits instead.
+        }
+    }
+
+    private static void OpenUrl(string url)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch { /* nothing to do */ }
+    }
+
+    public static MainWindowViewModel CreateMainViewModel(INotifier? notifier = null, Action<string>? openUrl = null)
     {
         var store = new WorkoutStore(AppPaths.WorkoutsFile);
         string? loadError = null;
@@ -39,7 +149,8 @@ public partial class App : Application
         var garmin = new GarminConnectService(new HttpClient { Timeout = TimeSpan.FromSeconds(60) });
         garmin.SetKey(GarminKeyStore.Load());
 
-        var vm = new MainWindowViewModel(store, settings, garmin, saveEnabled: loadError == null);
+        var vm = new MainWindowViewModel(store, settings, garmin, saveEnabled: loadError == null,
+            notifier: notifier, updates: new UpdateService(), openUrl: openUrl);
         if (loadError != null)
             vm.StatusText = loadError + " Changes won't be saved until this is fixed, so nothing gets overwritten.";
         return vm;
