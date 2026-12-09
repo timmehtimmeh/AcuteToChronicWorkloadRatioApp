@@ -17,10 +17,61 @@ public partial class MainWindow : Window
         DataContextChanged += (_, _) =>
         {
             if (Vm is { } vm) vm.RideMapRequested += ShowRideMap;
+            ApplyPanelShares();
         };
     }
 
     private MainWindowViewModel? Vm => DataContext as MainWindowViewModel;
+
+    // ---- Panel sizes ----
+    // The panels share the window in proportion (star sizes), so they all grow and shrink with it; dragging a border
+    // changes the proportions, which are saved.
+
+    private const double DefaultSideShare = 1 / 3.5, DefaultChartShare = 1 / 3.0;
+
+    private ColumnDefinition MainColumn => PanelsGrid.ColumnDefinitions[0];
+    private ColumnDefinition SideColumn => PanelsGrid.ColumnDefinitions[2];
+    private RowDefinition CalendarRow => LeftGrid.RowDefinitions[1];
+    private RowDefinition ChartRow => LeftGrid.RowDefinitions[3];
+
+    private void ApplyPanelShares()
+    {
+        if (Vm is not { } vm) return;
+        double side = Math.Clamp(vm.SidePanelShare ?? DefaultSideShare, 0.15, 0.6);
+        double chart = Math.Clamp(vm.ChartShare ?? DefaultChartShare, 0.15, 0.7);
+        MainColumn.Width = new GridLength(1 - side, GridUnitType.Star);
+        SideColumn.Width = new GridLength(side, GridUnitType.Star);
+        CalendarRow.Height = new GridLength(1 - chart, GridUnitType.Star);
+        ChartRow.Height = new GridLength(chart, GridUnitType.Star);
+    }
+
+    private (double Side, double Chart) CurrentShares()
+    {
+        double w = MainColumn.ActualWidth + SideColumn.ActualWidth, h = CalendarRow.ActualHeight + ChartRow.ActualHeight;
+        return (w > 0 ? SideColumn.ActualWidth / w : DefaultSideShare, h > 0 ? ChartRow.ActualHeight / h : DefaultChartShare);
+    }
+
+    private void OnSplitterDragged(object? sender, Avalonia.Input.VectorEventArgs e)
+    {
+        if (Vm is not { } vm) return;
+        var (side, chart) = CurrentShares();
+        vm.SavePanelShares(side, chart);
+        ApplyPanelShares(); // back to proportions, so later window resizes keep them
+    }
+
+    private void OnSideSplitterReset(object? sender, Avalonia.Input.TappedEventArgs e)
+    {
+        if (Vm is not { } vm) return;
+        vm.SavePanelShares(null, CurrentShares().Chart);
+        ApplyPanelShares();
+    }
+
+    private void OnChartSplitterReset(object? sender, Avalonia.Input.TappedEventArgs e)
+    {
+        if (Vm is not { } vm) return;
+        vm.SavePanelShares(CurrentShares().Side, null);
+        ApplyPanelShares();
+    }
 
     /// <summary>
     /// The window starts maximized. When it's restored to a normal window, make sure that fits on the screen too
@@ -121,14 +172,22 @@ public partial class MainWindow : Window
             AllowMultiple = true,
             FileTypeFilter = new[]
             {
-                new FilePickerFileType("Workout files") { Patterns = new[] { "*.fit", "*.FIT", "*.zip", "*.csv" } },
+                new FilePickerFileType("Workout files") { Patterns = new[] { "*.fit", "*.FIT", "*.zip", "*.csv", "*" + Core.Backup.DataBackup.Extension } },
                 new FilePickerFileType("FIT files") { Patterns = new[] { "*.fit", "*.FIT" } },
                 new FilePickerFileType("Garmin CSV export") { Patterns = new[] { "*.csv" } },
                 new FilePickerFileType("All files") { Patterns = new[] { "*" } },
             },
         });
         var paths = files.Select(f => f.TryGetLocalPath()).OfType<string>().ToList();
-        await vm.ImportFilesAsync(paths);
+        await ImportOrRestoreAsync(vm, paths);
+    }
+
+    /// <summary>Backups (from Export all my data) go to restore; everything else is imported as workouts.</summary>
+    private async Task ImportOrRestoreAsync(MainWindowViewModel vm, List<string> paths)
+    {
+        var backups = paths.Where(Core.Backup.DataBackup.IsBackup).ToList();
+        await vm.ImportFilesAsync(paths.Except(backups).ToList());
+        foreach (var b in backups) await RestoreDialog.RunAsync(this, vm, b);
     }
 
     private void OnDragOver(object? sender, DragEventArgs e)
@@ -146,6 +205,6 @@ public partial class MainWindow : Window
 #pragma warning restore CS0618
         if (files == null) return;
         var paths = files.Select(f => f.TryGetLocalPath()).OfType<string>().ToList();
-        await vm.ImportFilesAsync(paths);
+        await ImportOrRestoreAsync(vm, paths);
     }
 }

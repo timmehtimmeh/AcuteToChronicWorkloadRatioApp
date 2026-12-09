@@ -85,6 +85,10 @@ When an import overlaps something already in the app (same Garmin activity ID, o
 
 A workout without an RPE (or without a TSS) counts as zero for that ratio, and the ratio card says how many there are in the chronic window. **Show them** under that note highlights those workouts: their days get an amber outline and a *No RPE* or *No TSS* tag on the calendar, their cards in the day panel are outlined and opened, and a bar above the calendar lists them. Click one in the bar to jump to its day and fill it in. Each drops off the list as you fill it in. **Stop highlighting** clears it.
 
+### Arranging the window
+
+The app opens maximized. Drag the borders between the calendar, the day panel and the ratio chart to give any of them more room; everything inside resizes to fit, and the sizes are remembered. Double-click a border to put it back.
+
 ## Undo and redo
 
 **Ctrl+Z** undoes and **Ctrl+Y** (or Ctrl+Shift+Z) redoes; on a Mac use ⌘Z and ⌘⇧Z. The ↶ ↷ buttons next to *Today* do the same, and hovering over them shows what they'll undo or redo. Undo covers everything you change: RPE, TSS overrides, notes, names and durations; adding, removing, planning, skipping or logging workouts; clearing planned rides; FTP; the ratio method and windows; and Garmin syncs and file imports. It goes back up to 100 steps.
@@ -256,6 +260,15 @@ Acute and chronic loads are shown per day, like ATL and CTL in TrainingPeaks. Ra
 
 > ACWR is a useful way to watch how quickly load is ramping. Its use for predicting injury is debated in the research literature, and the zone limits are rules of thumb, not hard thresholds.
 
+## Moving to another computer (export and restore)
+
+**Settings → Your data → Export all my data…** saves everything in one `.acwrbackup` file: workouts with your RPE, notes and TSS overrides, planned rides, power curves, GPS tracks and settings. On the other computer, install the app and use **Restore from a backup…** there, or simply drop the file on the window or pick it with **Import…**. You can then:
+
+- **Replace everything on this computer**: it ends up exactly like the backup, settings included. Use this when moving.
+- **Add it to what's here**: workouts only in the backup are added, and its RPE, notes and TSS overrides fill in any that are missing here. Nothing here is overwritten and settings stay as they are.
+
+Either way, the current data is first saved to `backups/` in the data folder, and Ctrl+Z undoes the restore. The Garmin key isn't in backups (it's encrypted for one computer), so add it again in Settings on the new computer. Map tiles aren't included; they download again when needed.
+
 ## Where your data lives
 
 | File | What |
@@ -265,6 +278,7 @@ Acute and chronic loads are shown per day, like ATL and CTL in TrainingPeaks. Ra
 | `garmin-api-key.dat` | Your Garmin key (see above) |
 | `tracks/` | One simplified GPS track per activity (Google encoded polyline) |
 | `map-tiles/` | Cached map tiles; safe to delete |
+| `backups/` | Automatic copies of your data made before each restore |
 
 The folder is `%LOCALAPPDATA%\AcwrApp` on Windows, `~/.local/share/AcwrApp` on Linux and `~/Library/Application Support/AcwrApp` on macOS. Set `ACWRAPP_DATA_DIR` to use another folder. Files are written atomically, and if `workouts.json` can't be read the app won't save over it.
 

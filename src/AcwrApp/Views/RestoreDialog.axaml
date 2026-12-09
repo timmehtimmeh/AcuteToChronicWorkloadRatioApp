@@ -1,0 +1,30 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="AcwrApp.Views.RestoreDialog"
+        Icon="/Assets/app.ico"
+        Title="Restore from a backup"
+        Width="560" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource CardBrush}">
+  <StackPanel Margin="20" Spacing="12">
+    <TextBlock x:Name="Heading" Classes="h2" FontSize="17" TextWrapping="Wrap" />
+    <TextBlock x:Name="Contents" TextWrapping="Wrap" />
+    <Border Classes="subtle">
+      <StackPanel Spacing="10">
+        <StackPanel Spacing="3">
+          <Button Content="Replace everything on this computer" Classes="accent" Click="OnReplace" />
+          <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                     Text="For moving to a new computer: this one ends up exactly like the backup, settings included." />
+        </StackPanel>
+        <StackPanel Spacing="3">
+          <Button Content="Add it to what's here" Click="OnMerge" />
+          <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                     Text="Keeps everything on this computer. Workouts only in the backup are added, and its RPE, notes and TSS overrides fill in any that are missing here. Settings stay as they are." />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+    <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+               Text="Either way, what's here now is saved to the backups folder first, and Ctrl+Z undoes it. Your Garmin key isn't in backups: add it in Settings on each computer." />
+    <Button Content="Cancel" HorizontalAlignment="Right" MinWidth="90" HorizontalContentAlignment="Center" Click="OnCancel" />
+  </StackPanel>
+</Window>

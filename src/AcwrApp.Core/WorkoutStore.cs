@@ -131,6 +131,43 @@ public sealed class WorkoutStore
         return new MergeResult(added, updated, skipped);
     }
 
+    /// <summary>
+    /// Adds a backup from another computer to what's here. Workouts not here yet are added as they are (planned and
+    /// removed ones too). For ones that are, what you entered on the other computer fills in what's missing here
+    /// (RPE, TSS override, notes) and nothing here is overwritten. Returns the counts and, for each backup workout
+    /// that matched one here, the id it matched (so its GPS track can be stored under that id).
+    /// </summary>
+    public (int Added, int Filled, Dictionary<string, string> MatchedIds) MergeBackup(IEnumerable<Workout> backup)
+    {
+        int added = 0, filled = 0;
+        var matched = new Dictionary<string, string>();
+        foreach (var b in backup)
+        {
+            var match = Find(b.Id)
+                ?? (b.IsPlanned
+                    ? _workouts.FirstOrDefault(x => x.IsPlanned && x.Date == b.Date && x.Name == b.Name)
+                    : FindMatch(b));
+            if (match == null)
+            {
+                _workouts.Add(b);
+                added++;
+                continue;
+            }
+            matched[b.Id] = match.Id;
+            bool any = false;
+            if (match.Rpe is null && b.Rpe is not null) { match.Rpe = b.Rpe; any = true; }
+            if (match.TssOverride is null && b.TssOverride is not null) { match.TssOverride = b.TssOverride; any = true; }
+            if (match.Notes.Length == 0 && b.Notes.Length > 0) { match.Notes = b.Notes; any = true; }
+            if (match.PowerCurve is null && b.PowerCurve is not null)
+            {
+                match.PowerCurve = b.PowerCurve;
+                match.PowerDataFetched = true;
+            }
+            if (any) filled++;
+        }
+        return (added, filled, matched);
+    }
+
     private Workout? FindMatch(Workout w)
     {
         if (w.GarminActivityId is { } id)

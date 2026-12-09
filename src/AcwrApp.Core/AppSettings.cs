@@ -47,8 +47,21 @@ public sealed class AppSettings
     /// <summary>On the first Garmin sync, how far back to fetch. Needs to cover at least the chronic window.</summary>
     public int FirstSyncDays { get; set; } = 120;
 
+    /// <summary>Share of the window's width the right-hand panel takes (you drag the border to change it).</summary>
+    public double? SidePanelShare { get; set; }
+
+    /// <summary>Share of the left side's height the ratio chart takes (you drag the border to change it).</summary>
+    public double? ChartShare { get; set; }
+
     /// <summary>Newest activity start seen on the last Garmin sync; later syncs stop a little before it.</summary>
     public DateTime? LastSyncedActivityStart { get; set; }
+
+    /// <summary>Copies every setting from <paramref name="other"/> (restoring a backup).</summary>
+    public void CopyFrom(AppSettings other)
+    {
+        foreach (var p in typeof(AppSettings).GetProperties().Where(p => p.CanRead && p.CanWrite))
+            p.SetValue(this, p.GetValue(other));
+    }
 
     public AcwrOptions ToOptions() => new AcwrOptions(AcuteDays, ChronicDays, Method, Uncoupled).Validated();
 

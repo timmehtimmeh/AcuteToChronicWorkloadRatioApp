@@ -67,6 +67,25 @@
         </StackPanel>
       </TabItem>
 
+      <TabItem Header="Your data" FontSize="15">
+        <StackPanel Spacing="12" Margin="2,8,2,8">
+          <TextBlock Text="Move to another computer, or keep a backup" FontSize="15" FontWeight="SemiBold" />
+          <TextBlock TextWrapping="Wrap" FontSize="13"
+                     Text="Export saves everything in one file: your workouts with their RPE, notes and TSS overrides, planned rides, power curves, GPS tracks and settings. On the other computer, install the app and use Restore (or drop the file on the window)." />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Content="Export all my data…" Classes="accent" Click="OnExportData" />
+            <Button Content="Restore from a backup…" Click="OnRestoreData" />
+          </StackPanel>
+          <TextBlock TextWrapping="Wrap" FontSize="12" Classes="muted"
+                     Text="Your Garmin key isn't included (it's locked to this computer), so add it again on the new one. Map tiles aren't included either; they download again when needed." />
+          <Separator />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Content="Open the data folder" Click="OnOpenDataFolder" />
+          </StackPanel>
+          <TextBlock x:Name="DataFolderText" TextWrapping="Wrap" FontSize="12" Classes="muted" />
+        </StackPanel>
+      </TabItem>
+
       <TabItem Header="Updates" FontSize="15">
         <StackPanel Spacing="12" Margin="2,8,2,8" DataContext="{Binding Main}" x:DataType="vm:MainWindowViewModel">
           <TextBlock Text="{Binding Update.VersionText}" FontSize="15" FontWeight="SemiBold" />

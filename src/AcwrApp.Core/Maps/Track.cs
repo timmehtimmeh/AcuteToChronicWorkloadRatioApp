@@ -188,6 +188,22 @@ public sealed class TrackStore
 
     public bool Has(string workoutId) => File.Exists(PathFor(workoutId));
 
+    /// <summary>The stored track as text (an encoded polyline), for backups. Null if there's none.</summary>
+    public string? ReadRaw(string workoutId)
+    {
+        try { return File.Exists(PathFor(workoutId)) ? File.ReadAllText(PathFor(workoutId)) : null; }
+        catch (IOException) { return null; }
+    }
+
+    /// <summary>Stores a track given as text (from a backup).</summary>
+    public void WriteRaw(string workoutId, string encoded)
+    {
+        Directory.CreateDirectory(Folder);
+        var tmp = PathFor(workoutId) + ".tmp";
+        File.WriteAllText(tmp, encoded);
+        File.Move(tmp, PathFor(workoutId), overwrite: true);
+    }
+
     public void Save(string workoutId, IReadOnlyList<GeoPoint> points)
     {
         Directory.CreateDirectory(Folder);

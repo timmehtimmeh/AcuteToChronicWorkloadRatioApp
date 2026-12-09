@@ -17,6 +17,17 @@ public sealed partial class MainWindowViewModel
     internal AcwrOptions Options => _settings.ToOptions();
     internal Core.AppSettings Settings => _settings;
 
+    public double? SidePanelShare => _settings.SidePanelShare;
+    public double? ChartShare => _settings.ChartShare;
+
+    /// <summary>Remembers the panel sizes you dragged to (null puts one back to the default).</summary>
+    public void SavePanelShares(double? side, double? chart)
+    {
+        _settings.SidePanelShare = side;
+        _settings.ChartShare = chart;
+        SaveSettings();
+    }
+
     internal void SaveSettings()
     {
         if (_settingsPath != null) _settings.Save(_settingsPath);
