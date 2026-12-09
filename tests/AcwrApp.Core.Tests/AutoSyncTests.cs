@@ -7,6 +7,15 @@ public class AutoSyncTests
     private static readonly DateTime Now = new(2026, 12, 9, 19, 0, 0, DateTimeKind.Utc);
 
     [Fact]
+    public void OnceADayByDefault()
+    {
+        Assert.Equal(24, new AppSettings().AutoSyncHours);
+        // A settings file from before automatic sync existed gets the default too.
+        var old = System.Text.Json.JsonSerializer.Deserialize<AppSettings>("{\"Ftp\": 250}")!;
+        Assert.Equal(24, old.AutoSyncHours);
+    }
+
+    [Fact]
     public void OffIsNeverDue() => Assert.False(AutoSync.IsDue(0, null, null, Now));
 
     [Fact]

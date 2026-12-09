@@ -53,8 +53,8 @@ public sealed class AppSettings
     /// <summary>Share of the left side's height the ratio chart takes (you drag the border to change it).</summary>
     public double? ChartShare { get; set; }
 
-    /// <summary>Sync with Garmin automatically every this many hours (0 = off).</summary>
-    public int AutoSyncHours { get; set; }
+    /// <summary>Sync with Garmin automatically every this many hours (0 = off). Once a day unless you change it.</summary>
+    public int AutoSyncHours { get; set; } = 24;
 
     /// <summary>When the last successful Garmin sync finished (manual or automatic).</summary>
     public DateTime? LastSyncUtc { get; set; }
