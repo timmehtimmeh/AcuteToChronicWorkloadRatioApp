@@ -20,7 +20,12 @@ public sealed class FitStackPanel : Panel
     public static readonly DirectProperty<FitStackPanel, int> HiddenCountProperty =
         AvaloniaProperty.RegisterDirect<FitStackPanel, int>(nameof(HiddenCount), p => p.HiddenCount);
 
+    /// <summary>Whether a "+2 more" line says what didn't fit (on by default). Off: the extra lines just aren't shown.</summary>
+    public static readonly StyledProperty<bool> ShowMoreProperty =
+        AvaloniaProperty.Register<FitStackPanel, bool>(nameof(ShowMore), true);
+
     public double Spacing { get => GetValue(SpacingProperty); set => SetValue(SpacingProperty, value); }
+    public bool ShowMore { get => GetValue(ShowMoreProperty); set => SetValue(ShowMoreProperty, value); }
     public IBrush? MoreBrush { get => GetValue(MoreBrushProperty); set => SetValue(MoreBrushProperty, value); }
 
     private const double MoreFontSize = 10.5;
@@ -34,7 +39,7 @@ public sealed class FitStackPanel : Panel
 
     static FitStackPanel()
     {
-        AffectsMeasure<FitStackPanel>(SpacingProperty);
+        AffectsMeasure<FitStackPanel>(SpacingProperty, ShowMoreProperty);
     }
 
     public FitStackPanel()
@@ -60,7 +65,7 @@ public sealed class FitStackPanel : Panel
 
         int all = 0;
         while (all < kids.Count && Stack(all + 1) <= height + 0.5) all++;
-        if (all == kids.Count) return (all, false, Stack(all));
+        if (all == kids.Count || !ShowMore) return (all, false, Stack(all));
 
         // Not all fit: leave room for the "more" line.
         double room = height - MoreHeight;

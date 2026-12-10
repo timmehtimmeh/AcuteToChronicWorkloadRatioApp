@@ -10,7 +10,7 @@
         x:DataType="vm:MainWindowViewModel"
         Icon="/Assets/app.ico"
         Title="Acute:Chronic Workload Ratio"
-        Width="1480" Height="960" MinWidth="1100" MinHeight="760" WindowState="Maximized"
+        Width="1480" Height="960" MinWidth="1100" MinHeight="620" WindowState="Maximized"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource PageBrush}"
         DragDrop.AllowDrop="True">
@@ -269,16 +269,18 @@
 
     <!-- Weekly totals at the end of each row -->
     <DataTemplate DataType="vm:WeekSummaryViewModel">
-      <Border Background="{DynamicResource WeekBrush}" CornerRadius="6" Margin="2" Padding="8,6" ClipToBounds="True">
-        <!-- Shrinks (never grows) to fit a short week row -->
-        <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" VerticalAlignment="Top">
-        <StackPanel Spacing="1">
-          <TextBlock Text="{Binding Hours}" FontWeight="SemiBold" FontSize="13" IsVisible="{Binding HasWorkouts}" />
-          <TextBlock Text="{Binding Count}" FontSize="11" Classes="muted" TextWrapping="Wrap" />
+      <Border Background="{DynamicResource WeekBrush}" CornerRadius="6" Margin="2" Padding="8,4" ClipToBounds="True"
+              ToolTip.Tip="{Binding Summary}">
+        <!-- Most important first; a short week row shows only the lines that fit (all of them are in the tooltip). -->
+        <c:FitStackPanel Spacing="1" ShowMore="False">
+          <!-- Hours, with TSS beside them when the column is wide enough -->
+          <c:SideBySidePanel IsVisible="{Binding HasWorkouts}">
+            <TextBlock Text="{Binding Hours}" FontWeight="SemiBold" FontSize="12.5" />
+            <TextBlock Text="{Binding Tss}" FontSize="11" Foreground="{DynamicResource TssSeriesBrush}" Margin="0,0,0,1" />
+          </c:SideBySidePanel>
           <TextBlock Text="{Binding RpeLoad}" FontSize="11" Foreground="{DynamicResource RpeSeriesBrush}" IsVisible="{Binding HasWorkouts}" />
-          <TextBlock Text="{Binding Tss}" FontSize="11" Foreground="{DynamicResource TssSeriesBrush}" IsVisible="{Binding HasWorkouts}" />
-        </StackPanel>
-        </Viewbox>
+          <TextBlock Text="{Binding Count}" FontSize="11" Classes="muted" TextWrapping="Wrap" />
+        </c:FitStackPanel>
       </Border>
     </DataTemplate>
 
@@ -801,67 +803,72 @@
                               Highlights="{Binding Highlights}"
                               Tiles="{Binding Tiles}" MapStyle="{Binding MapStyle}" TrackColor="#1E78D7" />
 
-            <!-- All rides -->
-            <Border Classes="mapCard" HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="{Binding NoFocus}">
-              <StackPanel Spacing="6">
-                <TextBlock Text="Your rides" FontSize="16" FontWeight="SemiBold" />
-                <ComboBox ItemsSource="{Binding RangeOptions}" SelectedIndex="{Binding RangeIndex}" Width="170" />
-                <TextBlock Text="{Binding CountText}" Classes="muted" FontSize="12.5" TextWrapping="Wrap" />
-                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsLoading}" />
-              </StackPanel>
-            </Border>
+            <!-- The left column: the rides card on top, what a click picked under it (taking the height that's left,
+                 scrolling if it needs more), so the two never overlap on a short window. -->
+            <DockPanel HorizontalAlignment="Left">
+              <Panel DockPanel.Dock="Top">
+                <!-- All rides -->
+                <Border Classes="mapCard" HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="{Binding NoFocus}">
+                  <StackPanel Spacing="6">
+                    <TextBlock Text="Your rides" FontSize="16" FontWeight="SemiBold" />
+                    <ComboBox ItemsSource="{Binding RangeOptions}" SelectedIndex="{Binding RangeIndex}" Width="170" />
+                    <TextBlock Text="{Binding CountText}" Classes="muted" FontSize="12.5" TextWrapping="Wrap" />
+                    <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsLoading}" />
+                  </StackPanel>
+                </Border>
 
-            <!-- One ride in focus -->
-            <Border Classes="mapCard" HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="{Binding HasFocus}">
-              <StackPanel Spacing="6">
-                <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
-                <TextBlock Text="{Binding Subtitle}" Classes="muted" FontSize="12.5" TextWrapping="Wrap" />
-                <CheckBox Content="Show my other rides, faintly" IsChecked="{Binding ShowOthers}"
-                          ToolTip.Tip="Your other rides, drawn faintly behind this one" />
-                <WrapPanel>
-                  <Button Content="‹ Earlier ride" Command="{Binding EarlierCommand}" Margin="0,0,6,4" ToolTip.Tip="The ride before this one" />
-                  <Button Content="Later ride ›" Command="{Binding LaterCommand}" Margin="0,0,6,4" ToolTip.Tip="The ride after this one" />
-                </WrapPanel>
-                <WrapPanel>
-                  <Button Content="Show all rides" Command="{Binding ShowAllCommand}" Margin="0,0,6,4" Classes="accent" />
-                  <Button Content="{Binding FocusedDayText}" Command="{Binding GoToFocusedDayCommand}" Margin="0,0,0,4"
-                          ToolTip.Tip="Back to the calendar on this ride's day" />
-                </WrapPanel>
-              </StackPanel>
-            </Border>
-
-            <!-- What a click picked -->
-            <Border Classes="mapCard" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="14,14,14,34" IsVisible="{Binding HasPicks}">
-              <DockPanel>
-                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,6">
-                  <TextBlock Text="{Binding PickNote}" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap" />
-                  <Button Grid.Column="1" Content="✕" Command="{Binding ClearPicksCommand}" Padding="8,2" Margin="8,0,0,0"
-                          ToolTip.Tip="Close" />
-                </Grid>
-                <ScrollViewer MaxHeight="320" HorizontalScrollBarVisibility="Disabled">
-                  <ItemsControl ItemsSource="{Binding Picks}" Margin="0,0,14,0">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="vm:PickedRide">
-                        <Grid ColumnDefinitions="Auto,*" Margin="0,4">
-                          <Border Width="14" Height="14" CornerRadius="7" Background="{Binding Brush}" BorderBrush="{Binding RingBrush}"
-                                  BorderThickness="2" VerticalAlignment="Top" Margin="0,3,10,0" ToolTip.Tip="{Binding DotTip}" />
-                          <StackPanel Grid.Column="1" Spacing="3">
-                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                            <TextBlock Text="{Binding Details}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
-                            <WrapPanel>
-                              <Button Content="Show this ride" Command="{Binding ShowCommand}" IsVisible="{Binding CanShow}"
-                                      Padding="8,3" FontSize="12.5" Margin="0,0,6,0" />
-                              <Button Content="{Binding DayText}" Command="{Binding GoToDayCommand}" Padding="8,3" FontSize="12.5"
-                                      ToolTip.Tip="Back to the calendar on this ride's day" />
-                            </WrapPanel>
-                          </StackPanel>
-                        </Grid>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </ScrollViewer>
-              </DockPanel>
-            </Border>
+                <!-- One ride in focus -->
+                <Border Classes="mapCard" HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="{Binding HasFocus}">
+                  <StackPanel Spacing="6">
+                    <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Subtitle}" Classes="muted" FontSize="12.5" TextWrapping="Wrap" />
+                    <CheckBox Content="Show my other rides, faintly" IsChecked="{Binding ShowOthers}"
+                              ToolTip.Tip="Your other rides, drawn faintly behind this one" />
+                    <WrapPanel>
+                      <Button Content="‹ Earlier ride" Command="{Binding EarlierCommand}" Margin="0,0,6,4" ToolTip.Tip="The ride before this one" />
+                      <Button Content="Later ride ›" Command="{Binding LaterCommand}" Margin="0,0,6,4" ToolTip.Tip="The ride after this one" />
+                    </WrapPanel>
+                    <WrapPanel>
+                      <Button Content="Show all rides" Command="{Binding ShowAllCommand}" Margin="0,0,6,4" Classes="accent" />
+                      <Button Content="{Binding FocusedDayText}" Command="{Binding GoToFocusedDayCommand}" Margin="0,0,0,4"
+                              ToolTip.Tip="Back to the calendar on this ride's day" />
+                    </WrapPanel>
+                  </StackPanel>
+                </Border>
+              </Panel>
+              <!-- What a click picked -->
+              <Border Classes="mapCard" VerticalAlignment="Top" Margin="14,0,14,34" IsVisible="{Binding HasPicks}">
+                <DockPanel>
+                  <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,6">
+                    <TextBlock Text="{Binding PickNote}" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    <Button Grid.Column="1" Content="✕" Command="{Binding ClearPicksCommand}" Padding="8,2" Margin="8,0,0,0"
+                            ToolTip.Tip="Close" />
+                  </Grid>
+                  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl ItemsSource="{Binding Picks}" Margin="0,0,14,0">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:PickedRide">
+                          <Grid ColumnDefinitions="Auto,*" Margin="0,4">
+                            <Border Width="14" Height="14" CornerRadius="7" Background="{Binding Brush}" BorderBrush="{Binding RingBrush}"
+                                    BorderThickness="2" VerticalAlignment="Top" Margin="0,3,10,0" ToolTip.Tip="{Binding DotTip}" />
+                            <StackPanel Grid.Column="1" Spacing="3">
+                              <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                              <TextBlock Text="{Binding Details}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
+                              <WrapPanel>
+                                <Button Content="Show this ride" Command="{Binding ShowCommand}" IsVisible="{Binding CanShow}"
+                                        Padding="8,3" FontSize="12.5" Margin="0,0,6,0" />
+                                <Button Content="{Binding DayText}" Command="{Binding GoToDayCommand}" Padding="8,3" FontSize="12.5"
+                                        ToolTip.Tip="Back to the calendar on this ride's day" />
+                              </WrapPanel>
+                            </StackPanel>
+                          </Grid>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </ScrollViewer>
+                </DockPanel>
+              </Border>
+            </DockPanel>
 
             <!-- On a solid card, so the buttons show up on every map style -->
             <Border Classes="mapCard" Padding="6" HorizontalAlignment="Right" VerticalAlignment="Top">
@@ -888,24 +895,26 @@
         </Panel>
         <TabControl Padding="0" Margin="6,2,6,0" SelectedIndex="{Binding RightTabIndex}" IsVisible="{Binding !IsHeatmapShowing}">
           <TabItem Header="Day" FontSize="15">
+            <!-- The date stays put; the rest scrolls as one, so the workouts can always be reached on a short screen.
+                 The workouts come before the load breakdown, which is detail. -->
             <DockPanel>
-              <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="8,4,8,8">
-                <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Text="{Binding SelectedDateTitle}" Classes="h2" FontSize="17" VerticalAlignment="Center"
-                             TextTrimming="CharacterEllipsis" />
-                  <Button Grid.Column="1" Content="{Binding AddButtonText}" Command="{Binding AddWorkoutCommand}"
-                          ToolTip.Tip="Add a session that isn't on Garmin, or plan a ride on a future day" />
-                </Grid>
-                <ContentControl Content="{Binding RpeSummary}" />
-                <ContentControl Content="{Binding TssSummary}" />
-                <ContentControl Content="{Binding LoadNumbers}" />
-              </StackPanel>
+              <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="8,4,8,8">
+                <TextBlock Text="{Binding SelectedDateTitle}" Classes="h2" FontSize="17" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
+                <Button Grid.Column="1" Content="{Binding AddButtonText}" Command="{Binding AddWorkoutCommand}"
+                        ToolTip.Tip="Add a session that isn't on Garmin, or plan a ride on a future day" />
+              </Grid>
 
               <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-                <StackPanel Margin="8,0,8,10">
-                  <TextBlock Text="No workouts on this day." Classes="muted" IsVisible="{Binding HasNoSelectedWorkouts}"
-                             Margin="0,8" />
-                  <ItemsControl ItemsSource="{Binding SelectedWorkouts}" />
+                <StackPanel Spacing="8" Margin="8,0,16,10">
+                  <ContentControl Content="{Binding RpeSummary}" />
+                  <ContentControl Content="{Binding TssSummary}" />
+                  <StackPanel>
+                    <TextBlock Text="No workouts on this day." Classes="muted" IsVisible="{Binding HasNoSelectedWorkouts}"
+                               Margin="0,4" />
+                    <ItemsControl ItemsSource="{Binding SelectedWorkouts}" />
+                  </StackPanel>
+                  <ContentControl Content="{Binding LoadNumbers}" />
                 </StackPanel>
               </ScrollViewer>
             </DockPanel>
@@ -913,7 +922,7 @@
 
           <TabItem Header="Plan ahead" FontSize="15">
             <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-              <StackPanel Spacing="10" Margin="8,4,8,12" DataContext="{Binding Plan}" x:DataType="vm:PlanViewModel">
+              <StackPanel Spacing="10" Margin="8,4,16,12" DataContext="{Binding Plan}" x:DataType="vm:PlanViewModel">
                 <Border Classes="subtle">
                   <StackPanel Spacing="6">
                     <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding NotConfirmingClear}">
@@ -1082,7 +1091,7 @@
 
           <TabItem Header="Power" FontSize="15">
             <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-              <StackPanel Spacing="10" Margin="8,4,8,12" DataContext="{Binding Power}" x:DataType="vm:PowerViewModel">
+              <StackPanel Spacing="10" Margin="8,4,16,12" DataContext="{Binding Power}" x:DataType="vm:PowerViewModel">
                 <Grid ColumnDefinitions="*,Auto">
                   <TextBlock Text="Power curve" Classes="h2" FontSize="16" VerticalAlignment="Center" />
                   <ComboBox Grid.Column="1" ItemsSource="{Binding WindowOptions}" SelectedIndex="{Binding WindowIndex}" Width="150" />

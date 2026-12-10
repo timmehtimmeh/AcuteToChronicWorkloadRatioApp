@@ -224,9 +224,13 @@ public sealed class WeekSummaryViewModel : ReactiveObject
                 (upcomingPlans > 0 ? $" · {upcomingPlans} planned" : "");
         HasWorkouts = week.Count > 0;
         this.RaisePropertyChanged(nameof(HasWorkouts));
+        this.RaisePropertyChanged(nameof(Summary));
     }
 
     public bool HasWorkouts { get; private set; }
+
+    /// <summary>Everything on one tooltip, for a week row too short to show it all.</summary>
+    public string Summary => HasWorkouts ? $"Week of {WeekStart:MMM d}: {Hours} · {Count}\n{RpeLoad} · {Tss}" : Count;
 }
 
 /// <summary>The ratio card for one metric in the day panel.</summary>
