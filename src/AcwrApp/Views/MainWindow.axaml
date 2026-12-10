@@ -166,7 +166,8 @@
             <Border Classes="todayBadge" Classes.today="{Binding IsToday}" CornerRadius="9" MinWidth="20" Padding="5,0">
               <TextBlock Text="{Binding DayNumber}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" />
             </Border>
-            <TextBlock Grid.Column="1" Text="{Binding DayTssText}" FontSize="10.5" Classes="muted"
+            <TextBlock Grid.Column="1" Text="{Binding DayTssText}" FontSize="10.5" Classes="muted" Margin="4,0,0,0"
+                       TextTrimming="CharacterEllipsis"
                        HorizontalAlignment="Right" VerticalAlignment="Center" IsVisible="{Binding ShowDayTss}" />
             <Border Grid.Column="1" Background="{DynamicResource MissingBorderBrush}" CornerRadius="3" Padding="4,0"
                     HorizontalAlignment="Right" VerticalAlignment="Center" IsVisible="{Binding IsMissingHighlighted}">
@@ -174,11 +175,12 @@
             </Border>
           </Grid>
 
-          <StackPanel Grid.Row="1" Spacing="2" Margin="0,3,0,0">
+          <!-- As many workouts as fit, then "+2 more" (or "3 workouts" when none fit). -->
+          <Grid Grid.Row="1" Margin="0,2,0,1" ClipToBounds="True">
             <ItemsControl ItemsSource="{Binding Chips}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
-                  <StackPanel Spacing="2" />
+                  <c:FitStackPanel Spacing="2" MoreBrush="{DynamicResource MutedTextBrush}" />
                 </ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
@@ -203,8 +205,7 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <TextBlock Text="{Binding MoreText}" IsVisible="{Binding HasMore}" FontSize="10.5" Classes="muted" />
-          </StackPanel>
+          </Grid>
 
           <!-- Shrinks (never grows) so both pills always fit, however narrow the day is -->
           <Viewbox Grid.Row="2" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left"
@@ -226,13 +227,16 @@
 
     <!-- Weekly totals at the end of each row -->
     <DataTemplate DataType="vm:WeekSummaryViewModel">
-      <Border Background="{DynamicResource WeekBrush}" CornerRadius="6" Margin="2" Padding="8,6">
+      <Border Background="{DynamicResource WeekBrush}" CornerRadius="6" Margin="2" Padding="8,6" ClipToBounds="True">
+        <!-- Shrinks (never grows) to fit a short week row -->
+        <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" VerticalAlignment="Top">
         <StackPanel Spacing="1">
           <TextBlock Text="{Binding Hours}" FontWeight="SemiBold" FontSize="13" IsVisible="{Binding HasWorkouts}" />
           <TextBlock Text="{Binding Count}" FontSize="11" Classes="muted" TextWrapping="Wrap" />
           <TextBlock Text="{Binding RpeLoad}" FontSize="11" Foreground="{DynamicResource RpeSeriesBrush}" IsVisible="{Binding HasWorkouts}" />
           <TextBlock Text="{Binding Tss}" FontSize="11" Foreground="{DynamicResource TssSeriesBrush}" IsVisible="{Binding HasWorkouts}" />
         </StackPanel>
+        </Viewbox>
       </Border>
     </DataTemplate>
 
@@ -402,15 +406,19 @@
             </StackPanel>
 
             <TextBox Text="{Binding Notes}" Watermark="Notes" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="48" />
-            <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Left" Margin="0,0,0,-30">
-              <Button Content="Show map" Command="{Binding ShowMapCommand}" Classes="link" IsVisible="{Binding HasMap}"
-                      ToolTip.Tip="Show this ride's GPS track on a map" />
-              <Button Content="Show on power curve" Command="{Binding ShowPowerCommand}" Classes="link"
-                      IsVisible="{Binding HasPowerCurve}"
-                      ToolTip.Tip="Open the Power tab with this ride drawn over your best power curve" />
-            </StackPanel>
-            <Button Content="Remove" Command="{Binding RemoveCommand}" Classes="link" HorizontalAlignment="Right"
-                    ToolTip.Tip="Take this off the calendar. A Garmin re-sync won't bring it back." />
+            <!-- Remove keeps its place on the right; the links wrap onto a second line when the card is narrow. -->
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Content="Remove" Command="{Binding RemoveCommand}" Classes="link"
+                      VerticalAlignment="Top" Margin="8,0,0,0"
+                      ToolTip.Tip="Take this off the calendar. A Garmin re-sync won't bring it back." />
+              <WrapPanel>
+                <Button Content="Show map" Command="{Binding ShowMapCommand}" Classes="link" IsVisible="{Binding HasMap}"
+                        Margin="0,0,4,0" ToolTip.Tip="Show this ride's GPS track on a map" />
+                <Button Content="Show on power curve" Command="{Binding ShowPowerCommand}" Classes="link"
+                        IsVisible="{Binding HasPowerCurve}"
+                        ToolTip.Tip="Open the Power tab with this ride drawn over your best power curve" />
+              </WrapPanel>
+            </DockPanel>
           </StackPanel>
         </StackPanel>
       </Border>

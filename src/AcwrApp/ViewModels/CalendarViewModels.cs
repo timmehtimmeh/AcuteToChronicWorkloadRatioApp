@@ -77,11 +77,9 @@ public sealed class WorkoutChipViewModel
 /// <summary>A day in the month grid.</summary>
 public sealed class DayCellViewModel : ReactiveObject
 {
-    public const int MaxChips = 2;
 
     private bool _isSelected;
     private IReadOnlyList<WorkoutChipViewModel> _chips = Array.Empty<WorkoutChipViewModel>();
-    private string _moreText = "";
     private AcwrDay? _rpe;
     private AcwrDay? _tss;
 
@@ -114,17 +112,6 @@ public sealed class DayCellViewModel : ReactiveObject
         private set => this.RaiseAndSetIfChanged(ref _chips, value);
     }
 
-    public string MoreText
-    {
-        get => _moreText;
-        private set
-        {
-            this.RaiseAndSetIfChanged(ref _moreText, value);
-            this.RaisePropertyChanged(nameof(HasMore));
-        }
-    }
-
-    public bool HasMore => MoreText.Length > 0;
 
     public void SetWorkouts(IReadOnlyList<Workout> workouts, IReadOnlyList<(Workout Plan, PlanStatus Status)>? planned = null,
         PlanRisk? risk = null)
@@ -135,9 +122,7 @@ public sealed class DayCellViewModel : ReactiveObject
             .Concat(planned.OrderBy(p => p.Status == PlanStatus.Done)
                 .Select(p => new WorkoutChipViewModel(p.Plan, p.Status, p.Plan.IsRestDay ? null : risk)))
             .ToList();
-        int total = chips.Count;
-        Chips = chips.Take(MaxChips).ToList();
-        MoreText = total > MaxChips ? $"+{total - MaxChips} more" : "";
+        Chips = chips; // the calendar shows as many as fit, then "+N more"
         var tss = workouts.Sum(w => w.EffectiveTss ?? 0);
         // "≈" when part of the day's TSS is estimated from power and FTP.
         DayTssText = tss > 0 ? $"{(workouts.Any(w => w.TssIsEstimated) ? "≈" : "")}{tss:0} TSS" : "";
