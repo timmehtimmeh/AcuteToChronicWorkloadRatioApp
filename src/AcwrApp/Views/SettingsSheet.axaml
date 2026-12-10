@@ -14,7 +14,7 @@
     <TabControl SelectedIndex="{Binding StartTab, Mode=OneTime}">
       <TabItem Header="Garmin" FontSize="15">
         <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-          <StackPanel Spacing="12" Margin="2,8,16,8" DataContext="{Binding Garmin}" x:DataType="vm:GarminDialogViewModel">
+          <StackPanel Spacing="12" Margin="2,8,16,48" DataContext="{Binding Garmin}" x:DataType="vm:GarminDialogViewModel">
             <TextBlock TextWrapping="Wrap" FontSize="13">
               The app reads your activities (including TSS) through Garmin's official Personal API: free, read-only, and only
               your own data. It needs a Personal API key:
@@ -94,7 +94,7 @@
 
       <TabItem Header="Ratio" FontSize="15">
         <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Spacing="10" Margin="2,8,14,8" DataContext="{Binding Main}" x:DataType="vm:MainWindowViewModel">
+        <StackPanel Spacing="10" Margin="2,8,16,48" DataContext="{Binding Main}" x:DataType="vm:MainWindowViewModel">
           <TextBlock Text="Which ratio methods to use" FontSize="15" FontWeight="SemiBold" />
           <ComboBox ItemsSource="{Binding MethodChoiceNames}" SelectedIndex="{Binding MethodChoiceIndex}" HorizontalAlignment="Stretch" />
           <TextBlock TextWrapping="Wrap" FontSize="13"
@@ -132,66 +132,72 @@
       </TabItem>
 
       <TabItem Header="Reminders" FontSize="15">
-        <StackPanel Spacing="12" Margin="2,8,16,8" DataContext="{Binding Main}" x:DataType="vm:MainWindowViewModel">
-          <CheckBox Content="Remind me about planned rides that haven't been recorded" IsChecked="{Binding RemindersEnabled}" />
-          <StackPanel Orientation="Horizontal" Spacing="8" Margin="28,0,0,0">
-            <TextBlock Text="On the planned day at" VerticalAlignment="Center" />
-            <TextBox Text="{Binding ReminderTimeText}" Width="80" Watermark="19:00"
-                     ToolTip.Tip="24-hour time, e.g. 19:00. If the ride still isn't recorded, there's one more reminder the next morning at 9:00." />
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Spacing="12" Margin="2,8,16,48" DataContext="{Binding Main}" x:DataType="vm:MainWindowViewModel">
+            <CheckBox Content="Remind me about planned rides that haven't been recorded" IsChecked="{Binding RemindersEnabled}" />
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="28,0,0,0">
+              <TextBlock Text="On the planned day at" VerticalAlignment="Center" />
+              <TextBox Text="{Binding ReminderTimeText}" Width="80" Watermark="19:00"
+                       ToolTip.Tip="24-hour time, e.g. 19:00. If the ride still isn't recorded, there's one more reminder the next morning at 9:00." />
+            </StackPanel>
+            <TextBlock Margin="28,0,0,0" Classes="muted" FontSize="12" TextWrapping="Wrap"
+                       Text="If it still isn't recorded, there's one more reminder the next morning at 9:00. Pressing &quot;I did it&quot; syncs with Garmin to find the workout; if your watch hasn't synced yet it checks again a few times, then offers to log the ride from the plan." />
+            <TextBlock Margin="28,0,0,0" Text="{Binding NotificationNote}" FontSize="12" TextWrapping="Wrap" />
+            <Separator />
+            <CheckBox Content="Keep running in the tray when the window is closed" IsChecked="{Binding KeepRunningInTray}" />
+            <TextBlock Margin="28,0,0,0" Classes="muted" FontSize="12" TextWrapping="Wrap"
+                       Text="Reminders only go out while the app is running. Quit it from the tray icon's menu. On Linux this needs a desktop with tray (AppIndicator) support; starting the app again always brings the window back." />
+            <CheckBox Content="Start when I sign in (in the tray, no window)" IsChecked="{Binding StartAtLogin}" />
           </StackPanel>
-          <TextBlock Margin="28,0,0,0" Classes="muted" FontSize="12" TextWrapping="Wrap"
-                     Text="If it still isn't recorded, there's one more reminder the next morning at 9:00. Pressing &quot;I did it&quot; syncs with Garmin to find the workout; if your watch hasn't synced yet it checks again a few times, then offers to log the ride from the plan." />
-          <TextBlock Margin="28,0,0,0" Text="{Binding NotificationNote}" FontSize="12" TextWrapping="Wrap" />
-          <Separator />
-          <CheckBox Content="Keep running in the tray when the window is closed" IsChecked="{Binding KeepRunningInTray}" />
-          <TextBlock Margin="28,0,0,0" Classes="muted" FontSize="12" TextWrapping="Wrap"
-                     Text="Reminders only go out while the app is running. Quit it from the tray icon's menu. On Linux this needs a desktop with tray (AppIndicator) support; starting the app again always brings the window back." />
-          <CheckBox Content="Start when I sign in (in the tray, no window)" IsChecked="{Binding StartAtLogin}" />
-        </StackPanel>
+        </ScrollViewer>
       </TabItem>
 
       <TabItem Header="Your data" FontSize="15">
-        <StackPanel Spacing="12" Margin="2,8,16,8">
-          <TextBlock Text="Move to another computer, or keep a backup" FontSize="15" FontWeight="SemiBold" />
-          <TextBlock TextWrapping="Wrap" FontSize="13"
-                     Text="Export saves everything in one file: your workouts with their RPE, notes and TSS overrides, planned rides, power curves, GPS tracks and settings. On the other computer, install the app and use Restore (or drop the file on the window)." />
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button Content="Export all my data…" Classes="accent" Click="OnExportData" />
-            <Button Content="Restore from a backup…" Click="OnRestoreData" />
-          </StackPanel>
-          <TextBlock TextWrapping="Wrap" FontSize="12" Classes="muted"
-                     Text="Your Garmin key isn't included (it's locked to this computer), so add it again on the new one. Map tiles aren't included either; they download again when needed." />
-          <Separator />
-          <StackPanel Spacing="8" DataContext="{Binding FileType}" x:DataType="vm:FileTypeViewModel">
-            <TextBlock Text="Backup files" FontSize="15" FontWeight="SemiBold" />
-            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="13" />
-            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Supported}">
-              <Button Content="{Binding SetUpText}" Command="{Binding SetUpCommand}"
-                      ToolTip.Tip="Give .acwrbackup files their icon and make them open with this copy of the app (for your user only; no admin rights needed)" />
-              <Button Content="Remove" Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemove}" />
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Spacing="12" Margin="2,8,16,48">
+            <TextBlock Text="Move to another computer, or keep a backup" FontSize="15" FontWeight="SemiBold" />
+            <TextBlock TextWrapping="Wrap" FontSize="13"
+                       Text="Export saves everything in one file: your workouts with their RPE, notes and TSS overrides, planned rides, power curves, GPS tracks and settings. On the other computer, install the app and use Restore (or drop the file on the window)." />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Content="Export all my data…" Classes="accent" Click="OnExportData" />
+              <Button Content="Restore from a backup…" Click="OnRestoreData" />
             </StackPanel>
-            <TextBlock Text="{Binding Result}" TextWrapping="Wrap" FontSize="12" Classes="muted"
-                       IsVisible="{Binding Result, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <TextBlock TextWrapping="Wrap" FontSize="12" Classes="muted"
+                       Text="Your Garmin key isn't included (it's locked to this computer), so add it again on the new one. Map tiles aren't included either; they download again when needed." />
+            <Separator />
+            <StackPanel Spacing="8" DataContext="{Binding FileType}" x:DataType="vm:FileTypeViewModel">
+              <TextBlock Text="Backup files" FontSize="15" FontWeight="SemiBold" />
+              <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="13" />
+              <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Supported}">
+                <Button Content="{Binding SetUpText}" Command="{Binding SetUpCommand}"
+                        ToolTip.Tip="Give .acwrbackup files their icon and make them open with this copy of the app (for your user only; no admin rights needed)" />
+                <Button Content="Remove" Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemove}" />
+              </StackPanel>
+              <TextBlock Text="{Binding Result}" TextWrapping="Wrap" FontSize="12" Classes="muted"
+                         IsVisible="{Binding Result, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </StackPanel>
+            <Separator />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Content="Open the data folder" Click="OnOpenDataFolder" />
+            </StackPanel>
+            <TextBlock x:Name="DataFolderText" TextWrapping="Wrap" FontSize="12" Classes="muted" />
           </StackPanel>
-          <Separator />
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button Content="Open the data folder" Click="OnOpenDataFolder" />
-          </StackPanel>
-          <TextBlock x:Name="DataFolderText" TextWrapping="Wrap" FontSize="12" Classes="muted" />
-        </StackPanel>
+        </ScrollViewer>
       </TabItem>
 
       <TabItem Header="Updates" FontSize="15">
-        <StackPanel Spacing="12" Margin="2,8,16,8" DataContext="{Binding Main}" x:DataType="vm:MainWindowViewModel">
-          <TextBlock Text="{Binding Update.VersionText}" FontSize="15" FontWeight="SemiBold" />
-          <TextBlock TextWrapping="Wrap" FontSize="13"
-                     Text="The app checks GitHub Releases when it starts and twice a day. When there's a new version it asks before downloading, then lets you restart now or install when you quit." />
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button Content="Check for updates now" Command="{Binding CheckUpdatesCommand}" />
-            <Button Content="Open the Releases page" Click="OnOpenReleases" />
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Spacing="12" Margin="2,8,16,48" DataContext="{Binding Main}" x:DataType="vm:MainWindowViewModel">
+            <TextBlock Text="{Binding Update.VersionText}" FontSize="15" FontWeight="SemiBold" />
+            <TextBlock TextWrapping="Wrap" FontSize="13"
+                       Text="The app checks GitHub Releases when it starts and twice a day. When there's a new version it asks before downloading, then lets you restart now or install when you quit." />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Content="Check for updates now" Command="{Binding CheckUpdatesCommand}" />
+              <Button Content="Open the Releases page" Click="OnOpenReleases" />
+            </StackPanel>
+            <TextBlock Text="{Binding Update.Message}" TextWrapping="Wrap" FontSize="13" />
           </StackPanel>
-          <TextBlock Text="{Binding Update.Message}" TextWrapping="Wrap" FontSize="13" />
-        </StackPanel>
+        </ScrollViewer>
       </TabItem>
     </TabControl>
   </DockPanel>
