@@ -135,6 +135,8 @@ public partial class MainWindow : Window
         else if (e.Key == Key.Y || (e.Key == Key.Z && shift)) { vm.Redo(); e.Handled = true; }
     }
 
+    private void OnResetChartZoom(object? sender, RoutedEventArgs e) => RatioChart.ResetZoom();
+
     private async void OnSyncClick(object? sender, RoutedEventArgs e)
     {
         if (Vm is not { } vm) return;

@@ -12,6 +12,8 @@ namespace AcwrApp.Controls;
 /// <summary>
 /// The acute:chronic ratio over time for session RPE and TSS, drawn over the zone bands. Days before a full
 /// chronic window of history are drawn faded. Click a day to select it in the calendar.
+/// Zoom with the mouse wheel (or Ctrl+wheel / a trackpad or touchscreen pinch) around the pointer, and drag to pan,
+/// anywhere in your history up to <see cref="To"/>; <see cref="ResetZoom"/> goes back to <see cref="From"/>–<see cref="To"/>.
 /// </summary>
 public sealed class AcwrChart : Control
 {
@@ -60,6 +62,102 @@ public sealed class AcwrChart : Control
 
     private DateOnly? _hover;
 
+    // ---- Zoom and pan: a window of days (fractional, for smooth zooming) inside the whole history ----
+
+    public static readonly DirectProperty<AcwrChart, bool> IsZoomedProperty =
+        AvaloniaProperty.RegisterDirect<AcwrChart, bool>(nameof(IsZoomed), c => c.IsZoomed);
+
+    /// <summary>Whether the view differs from <see cref="From"/>–<see cref="To"/> (shows the reset button).</summary>
+    public bool IsZoomed => _viewStart != null;
+
+    private double? _viewStart;   // first visible day (DayNumber), null = From
+    private double _viewSpan;     // visible days
+    private const double MinSpan = 14;
+    private Point? _dragFrom;     // where a press started, for telling a click from a drag
+    private double _dragStart;    // _viewStart when the drag started
+    private bool _dragging;
+
+    private double Start => _viewStart ?? From.DayNumber;
+    private double Span => _viewStart == null ? DayCount : _viewSpan;
+    private DateOnly VFrom => DateOnly.FromDayNumber((int)Math.Floor(Start));
+    private DateOnly VTo => DateOnly.FromDayNumber(Math.Max((int)Math.Floor(Start), (int)Math.Ceiling(Start + Span) - 1));
+
+    /// <summary>The earliest day there's anything to show (the series start), never later than From.</summary>
+    private int EarliestDay
+    {
+        get
+        {
+            int first = From.DayNumber;
+            if (RpeSeries is { Count: > 0 } r) first = Math.Min(first, r[0].Date.DayNumber);
+            if (TssSeries is { Count: > 0 } t) first = Math.Min(first, t[0].Date.DayNumber);
+            return first;
+        }
+    }
+
+    /// <summary>Keeps the zoom but pans so the calendar's month (the month <see cref="To"/> ends) is in view.</summary>
+    private void FollowMonth()
+    {
+        double monthStart = new DateOnly(To.Year, To.Month, 1).DayNumber, monthEnd = To.DayNumber + 1;
+        double st = Start, span = Span;
+        if (span < monthEnd - monthStart || st > monthStart) st = monthStart;
+        else if (st + span < monthEnd) st = monthEnd - span;
+        SetView(st, span);
+    }
+
+    /// <summary>Back to From–To.</summary>
+    public void ResetZoom() => SetView(null, 0);
+
+    /// <summary>Sets the window, kept inside the history; a window that covers exactly From–To counts as not zoomed.</summary>
+    private void SetView(double? start, double span)
+    {
+        bool was = IsZoomed;
+        if (start is { } st)
+        {
+            double lo = EarliestDay, hi = To.DayNumber + 1;
+            span = Math.Clamp(span, MinSpan, Math.Max(MinSpan, hi - lo));
+            st = Math.Clamp(st, lo, hi - span);
+            if (Math.Abs(st - From.DayNumber) < 0.01 && Math.Abs(span - DayCount) < 0.01) start = null;
+            else { start = st; }
+            _viewSpan = span;
+        }
+        _viewStart = start;
+        if (was != IsZoomed) RaisePropertyChanged(IsZoomedProperty, was, IsZoomed);
+        InvalidateVisual();
+    }
+
+    /// <summary>Zooms by <paramref name="factor"/> (under 1 = in) keeping the day under <paramref name="x"/> where it is.</summary>
+    private void ZoomAt(double x, double factor)
+    {
+        var p = Plot;
+        double frac = Math.Clamp((x - p.X) / p.Width, 0, 1);
+        double anchor = Start + frac * Span;
+        double span = Math.Clamp(Span * factor, MinSpan, Math.Max(MinSpan, To.DayNumber + 1 - EarliestDay));
+        SetView(anchor - frac * span, span);
+    }
+
+    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+    {
+        base.OnPointerWheelChanged(e);
+        // A sideways scroll (or Shift+wheel) pans; an up/down scroll zooms around the pointer.
+        double sideways = e.Delta.X != 0 ? e.Delta.X : (e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? e.Delta.Y : 0);
+        if (sideways != 0)
+            SetView(Start - sideways * Span * 0.1, Span);
+        else if (e.Delta.Y != 0)
+            ZoomAt(e.GetPosition(this).X, Math.Pow(0.85, e.Delta.Y));
+        _hover = DateAt(e.GetPosition(this));
+        e.Handled = true;
+    }
+
+    private void OnPinch(object? sender, PinchEventArgs e)
+    {
+        // Scale is relative to the start of the pinch; apply it step by step.
+        double step = e.Scale / _lastPinch;
+        _lastPinch = e.Scale;
+        if (step > 0) ZoomAt(e.ScaleOrigin.X * Bounds.Width, 1 / step);
+        e.Handled = true;
+    }
+    private double _lastPinch = 1;
+
     static AcwrChart()
     {
         AffectsRender<AcwrChart>(RpeSeriesProperty, TssSeriesProperty, ProjectedRpeSeriesProperty, ProjectedTssSeriesProperty,
@@ -71,6 +169,9 @@ public sealed class AcwrChart : Control
     {
         ClipToBounds = true;
         Cursor = new Cursor(StandardCursorType.Hand);
+        GestureRecognizers.Add(new PinchGestureRecognizer());
+        AddHandler(Gestures.PinchEvent, OnPinch);
+        AddHandler(Gestures.PinchEndedEvent, (_, _) => _lastPinch = 1);
     }
 
     private int DayCount => Math.Max(1, To.DayNumber - From.DayNumber + 1);
@@ -80,7 +181,7 @@ public sealed class AcwrChart : Control
     private double X(DateOnly d)
     {
         var p = Plot;
-        return p.X + (d.DayNumber - From.DayNumber + 0.5) / DayCount * p.Width;
+        return p.X + (d.DayNumber - Start + 0.5) / Span * p.Width;
     }
 
     private double Y(double ratio)
@@ -93,8 +194,8 @@ public sealed class AcwrChart : Control
     {
         var p = Plot;
         if (pt.X < p.X || pt.X > p.Right) return null;
-        int i = (int)Math.Floor((pt.X - p.X) / p.Width * DayCount);
-        return From.AddDays(Math.Clamp(i, 0, DayCount - 1));
+        int day = (int)Math.Floor(Start + (pt.X - p.X) / p.Width * Span);
+        return DateOnly.FromDayNumber(Math.Clamp(day, VFrom.DayNumber, VTo.DayNumber));
     }
 
     public override void Render(DrawingContext ctx)
@@ -120,21 +221,26 @@ public sealed class AcwrChart : Control
         }
         ctx.DrawLine(OnePen, new Point(p.X, Y(1.0)), new Point(p.Right, Y(1.0)));
 
-        // Month gridlines and labels
-        for (var d = From; d <= To; d = d.AddDays(1))
+        // Month gridlines and labels (with the year when zoomed out far, or in January)
+        bool longView = Span > 400;
+        double lastLabelEnd = double.MinValue;
+        for (var d = VFrom; d <= VTo; d = d.AddDays(1))
         {
-            if (d.Day != 1 && d != From) continue;
-            double x = p.X + (double)(d.DayNumber - From.DayNumber) / DayCount * p.Width;
+            if (d.Day != 1 && d != VFrom) continue;
+            double x = Math.Max(p.X, p.X + (d.DayNumber - Start) / Span * p.Width);
             if (d.Day == 1) ctx.DrawLine(GridPen, new Point(x, p.Y), new Point(x, p.Bottom));
-            if (d.Day == 1 || (d == From && d.Day < 20))
+            if (d.Day == 1 || (d == VFrom && d.Day < 20))
             {
-                var label = Text(d.ToString("MMM", CultureInfo.CurrentCulture));
+                if (longView && d.Month != 1 && d.Month != 7) continue; // two labels a year when zoomed far out
+                var label = Text(d.ToString(d.Month == 1 || longView ? "MMM yyyy" : "MMM", CultureInfo.CurrentCulture));
+                if (x + 4 < lastLabelEnd + 6) continue;
                 ctx.DrawText(label, new Point(x + 4, p.Bottom + 4));
+                lastLabelEnd = x + 4 + label.Width;
             }
         }
 
-        if (Today >= From && Today <= To) ctx.DrawLine(TodayPen, new Point(X(Today), p.Y), new Point(X(Today), p.Bottom));
-        if (SelectedDate >= From && SelectedDate <= To)
+        if (Today >= VFrom && Today <= VTo) ctx.DrawLine(TodayPen, new Point(X(Today), p.Y), new Point(X(Today), p.Bottom));
+        if (SelectedDate >= VFrom && SelectedDate <= VTo)
             ctx.DrawLine(SelectedPen, new Point(X(SelectedDate), p.Y), new Point(X(SelectedDate), p.Bottom));
 
         using (ctx.PushClip(p.Inflate(new Thickness(0, 4))))
@@ -174,7 +280,7 @@ public sealed class AcwrChart : Control
         bool prevEnough = false;
         foreach (var d in series)
         {
-            if (d.Date < From.AddDays(-1) || d.Date > To.AddDays(1) || d.Date > Today) { prev = null; continue; }
+            if (d.Date < VFrom.AddDays(-1) || d.Date > VTo.AddDays(1) || d.Date > Today) { prev = null; continue; }
             if (d.Ratio is not { } r) { prev = null; continue; }
             var pt = new Point(X(d.Date), Y(r));
             if (prev is { } pp) ctx.DrawLine(d.HasEnoughHistory && prevEnough ? solid : faded, pp, pt);
@@ -184,7 +290,7 @@ public sealed class AcwrChart : Control
 
         // Dot on the selected day
         var sel = series.FirstOrDefault(x => x.Date == SelectedDate);
-        if (sel?.Ratio is { } sr && SelectedDate >= From && SelectedDate <= To)
+        if (sel?.Ratio is { } sr && SelectedDate >= VFrom && SelectedDate <= VTo)
             ctx.DrawEllipse(new SolidColorBrush(color), new Pen(Background, 1.5), new Point(X(SelectedDate), Y(sr)), 4, 4);
     }
 
@@ -196,13 +302,13 @@ public sealed class AcwrChart : Control
         Point? prev = null;
         foreach (var d in series)
         {
-            if (d.Date < From || d.Date > To || d.Ratio is not { } r) { prev = null; continue; }
+            if (d.Date < VFrom.AddDays(-1) || d.Date > VTo.AddDays(1) || d.Ratio is not { } r) { prev = null; continue; }
             var pt = new Point(X(d.Date), Y(r));
             if (prev is { } pp) ctx.DrawLine(pen, pp, pt);
             prev = pt;
         }
         var sel = series.FirstOrDefault(x => x.Date == SelectedDate && x.Date > Today);
-        if (sel?.Ratio is { } sr && SelectedDate >= From && SelectedDate <= To)
+        if (sel?.Ratio is { } sr && SelectedDate >= VFrom && SelectedDate <= VTo)
             ctx.DrawEllipse(Background, new Pen(new SolidColorBrush(color), 2), new Point(X(SelectedDate), Y(sr)), 4, 4);
     }
 
@@ -210,6 +316,9 @@ public sealed class AcwrChart : Control
     {
         base.OnPropertyChanged(change);
         if (change.Property == ThemeVariantScope.ActualThemeVariantProperty) InvalidateVisual();
+        // The calendar moved to another month (a click on an older day, or the arrows): keep the zoom, and slide
+        // along just enough to show that month.
+        if ((change.Property == FromProperty || change.Property == ToProperty) && IsZoomed) FollowMonth();
     }
 
     private void DrawHover(DrawingContext ctx)
@@ -226,7 +335,8 @@ public sealed class AcwrChart : Control
 
         var p = Plot;
         double x = Math.Clamp(X(h) + 8, p.X, p.Right - t.Width - 12);
-        var box = new Rect(x, p.Y + 2, t.Width + 12, t.Height + 6);
+        // While zoomed, the Reset zoom button sits in the top right corner: keep the box clear of it.
+        var box = new Rect(x, p.Y + (IsZoomed ? 30 : 2), t.Width + 12, t.Height + 6);
         ctx.FillRectangle(new SolidColorBrush(Color.Parse("#1F2937"), 0.9), box, 4);
         ctx.DrawText(t, new Point(box.X + 6, box.Y + 3));
         ctx.DrawLine(GridPen, new Point(X(h), box.Bottom), new Point(X(h), p.Bottom));
@@ -238,7 +348,19 @@ public sealed class AcwrChart : Control
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        var d = DateAt(e.GetPosition(this));
+        var pos = e.GetPosition(this);
+        if (_dragFrom is { } from)
+        {
+            double dx = pos.X - from.X;
+            if (!_dragging && Math.Abs(dx) > 4) { _dragging = true; Cursor = new Cursor(StandardCursorType.SizeWestEast); }
+            if (_dragging)
+            {
+                if (_viewStart == null) { _viewSpan = DayCount; } // start panning from the unzoomed view
+                SetView(_dragStart - dx / Plot.Width * Span, Span);
+                return;
+            }
+        }
+        var d = DateAt(pos);
         if (d != _hover)
         {
             _hover = d;
@@ -256,7 +378,29 @@ public sealed class AcwrChart : Control
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        if (DateAt(e.GetPosition(this)) is { } d && DateClickedCommand?.CanExecute(d) == true)
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        // A click selects the day when the button comes up without the pointer having moved; a drag pans.
+        _dragFrom = e.GetPosition(this);
+        _dragStart = Start;
+        _dragging = false;
+        e.Pointer.Capture(this);
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+        bool click = _dragFrom != null && !_dragging;
+        _dragFrom = null;
+        if (_dragging) { _dragging = false; Cursor = new Cursor(StandardCursorType.Hand); }
+        e.Pointer.Capture(null);
+        if (click && DateAt(e.GetPosition(this)) is { } d && DateClickedCommand?.CanExecute(d) == true)
             DateClickedCommand.Execute(d);
+    }
+
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        base.OnPointerCaptureLost(e);
+        _dragFrom = null;
+        if (_dragging) { _dragging = false; Cursor = new Cursor(StandardCursorType.Hand); }
     }
 }

@@ -102,6 +102,12 @@ A workout without an RPE (or without a TSS) counts as zero for that ratio, and t
 
 The app opens maximized. Drag the borders between the calendar, the day panel and the ratio chart to give any of them more room; everything inside resizes to fit, and the sizes are remembered. Double-click a border to put it back.
 
+**Zoom and pan the ratio chart.**
+- **Zoom:** the mouse wheel, or a pinch on a trackpad or touchscreen, zooms around the pointer. Zoom out far enough and you see your whole history.
+- **Move along:** drag the chart, or scroll sideways (Shift+wheel).
+- **Select a day:** a click without dragging still selects that day. If the calendar moves to another month, the chart keeps your zoom and slides along to show that month.
+- **Reset zoom:** in the chart's top right corner, it goes back to the months around the calendar.
+
 ## Undo and redo
 
 **Ctrl+Z** undoes and **Ctrl+Y** (or Ctrl+Shift+Z) redoes; on a Mac use ⌘Z and ⌘⇧Z. The ↶ ↷ buttons next to *Today* do the same, and hovering over them shows what they'll undo or redo. Undo covers everything you change: RPE, TSS overrides, notes, names and durations; adding, removing, planning, skipping or logging workouts; clearing planned rides; FTP; the ratio method and windows; and Garmin syncs and file imports. It goes back up to 100 steps.

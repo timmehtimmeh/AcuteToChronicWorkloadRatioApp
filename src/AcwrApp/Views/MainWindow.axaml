@@ -686,14 +686,19 @@
                         ToolTip.Tip="Rolling averages only: leave the acute days out of the chronic average." />
             </WrapPanel>
 
-            <!-- Fills whatever height the chart panel has -->
-            <c:AcwrChart MinHeight="70"
+            <!-- Fills whatever height the chart panel has. Wheel or pinch zooms, dragging pans; the button resets. -->
+            <Grid>
+            <c:AcwrChart x:Name="RatioChart" MinHeight="70"
                          RpeSeries="{Binding RpeSeries}" TssSeries="{Binding TssSeries}"
                          ProjectedRpeSeries="{Binding ProjectedRpeSeries}" ProjectedTssSeries="{Binding ProjectedTssSeries}"
                          ShowRpe="{Binding ShowRpeSeries}" ShowTss="{Binding ShowTssSeries}"
                          From="{Binding ChartFrom}" To="{Binding ChartTo}" Today="{Binding Today}"
                          SelectedDate="{Binding SelectedDate}"
                          DateClickedCommand="{Binding SelectDateCommand}" />
+              <Button Content="Reset zoom" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,4,0"
+                      Padding="10,3" FontSize="12" IsVisible="{Binding #RatioChart.IsZoomed}" Click="OnResetChartZoom"
+                      ToolTip.Tip="Back to the months around the calendar. Zoom with the mouse wheel or a pinch; drag to move along." />
+            </Grid>
           </DockPanel>
         </Border>
       </Grid>
