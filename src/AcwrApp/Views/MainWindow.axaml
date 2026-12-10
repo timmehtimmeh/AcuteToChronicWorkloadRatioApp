@@ -4,6 +4,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="using:AcwrApp.ViewModels"
         xmlns:c="using:AcwrApp.Controls"
+        xmlns:v="using:AcwrApp.Views"
         mc:Ignorable="d" d:DesignWidth="1480" d:DesignHeight="940"
         x:Class="AcwrApp.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
@@ -476,7 +477,8 @@
     </DataTemplate>
   </Window.DataTemplates>
 
-  <DockPanel>
+  <Grid>
+  <DockPanel x:Name="MainContent">
     <!-- Toolbar -->
     <Border DockPanel.Dock="Top" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource LineBrush}"
             BorderThickness="0,0,0,1" Padding="14,10">
@@ -994,4 +996,20 @@
       </Border>
     </Grid>
   </DockPanel>
+
+  <!-- Settings as a sheet over the app: the rest dims; Done, Esc or a click on the dimmed area closes it. -->
+  <Grid x:Name="SettingsOverlay" IsVisible="False">
+    <Border x:Name="SettingsScrim" Background="#73000000" PointerPressed="OnSettingsScrimPressed" />
+    <Border x:Name="SettingsPanel" Width="640" Margin="20,28,20,28" VerticalAlignment="Stretch" MaxHeight="720"
+            HorizontalAlignment="Center" Background="{DynamicResource CardBrush}" CornerRadius="14"
+            BoxShadow="0 12 40 0 #59000000" ClipToBounds="True">
+      <Border.Transitions>
+        <Transitions>
+          <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.18" Easing="CubicEaseOut" />
+          <DoubleTransition Property="Opacity" Duration="0:0:0.15" />
+        </Transitions>
+      </Border.Transitions>
+    </Border>
+  </Grid>
+</Grid>
 </Window>

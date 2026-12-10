@@ -102,6 +102,8 @@ A workout without an RPE (or without a TSS) counts as zero for that ratio, and t
 
 The app opens maximized. Drag the borders between the calendar, the day panel and the ratio chart to give any of them more room; everything inside resizes to fit, and the sizes are remembered. Double-click a border to put it back.
 
+**Settings** opens as a sheet over the app rather than a separate window. Close it with **Done**, **Esc**, or a click on the dimmed app behind it.
+
 **Zoom and pan the ratio chart.**
 - **Zoom:** the mouse wheel, or a pinch on a trackpad or touchscreen, zooms around the pointer. Zoom out far enough and you see your whole history.
 - **Move along:** drag the chart, or scroll sideways (Shift+wheel).

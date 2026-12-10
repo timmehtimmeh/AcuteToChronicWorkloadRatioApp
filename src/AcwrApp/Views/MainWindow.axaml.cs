@@ -126,6 +126,12 @@ public partial class MainWindow : Window
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
+        if (!e.Handled && e.Key == Key.Escape && IsSettingsOpen)
+        {
+            CloseSettings();
+            e.Handled = true;
+            return;
+        }
         if (e.Handled || Vm is not { } vm) return;
         var command = e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta | KeyModifiers.Shift);
         bool cmd = command.HasFlag(KeyModifiers.Control) || command.HasFlag(KeyModifiers.Meta);
@@ -159,10 +165,52 @@ public partial class MainWindow : Window
         if (Vm is { } vm) await ShowSettingsAsync(vm, startTab: 0);
     }
 
-    private async Task ShowSettingsAsync(MainWindowViewModel vm, int startTab)
+    // ---- Settings: a sheet over the app (not a separate window) ----
+
+    private TaskCompletionSource? _settingsClosed;
+
+    /// <summary>
+    /// Shows Settings as a sheet over the main window, opened at <paramref name="startTab"/>; finishes when it's
+    /// closed (Done, Esc, or a click on the dimmed app). While it's open, the app behind can't be used.
+    /// </summary>
+    public Task ShowSettingsAsync(MainWindowViewModel vm, int startTab)
     {
-        var dialog = new SettingsDialog { DataContext = new SettingsViewModel(vm.CreateGarminDialogViewModel(), vm, startTab) };
-        await dialog.ShowDialog(this);
+        if (_settingsClosed is { } open) return open.Task; // already showing
+        _settingsClosed = new TaskCompletionSource();
+        var sheet = new SettingsSheet { DataContext = new SettingsViewModel(vm.CreateGarminDialogViewModel(), vm, startTab) };
+        sheet.CloseRequested += (_, _) => CloseSettings();
+        SettingsPanel.Child = sheet;
+        MainContent.IsEnabled = false;
+        SettingsOverlay.IsVisible = true;
+        // Slide up and fade in.
+        SettingsPanel.Opacity = 0;
+        SettingsPanel.RenderTransform = Avalonia.Media.Transformation.TransformOperations.Parse("translateY(24px)");
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            SettingsPanel.Opacity = 1;
+            SettingsPanel.RenderTransform = Avalonia.Media.Transformation.TransformOperations.Parse("none");
+            sheet.Focus();
+        }, Avalonia.Threading.DispatcherPriority.Background);
+        return _settingsClosed.Task;
+    }
+
+    /// <summary>Whether the Settings sheet is showing.</summary>
+    public bool IsSettingsOpen => _settingsClosed != null;
+
+    public void CloseSettings()
+    {
+        if (_settingsClosed is not { } tcs) return;
+        _settingsClosed = null;
+        SettingsOverlay.IsVisible = false;
+        SettingsPanel.Child = null;
+        MainContent.IsEnabled = true;
+        tcs.TrySetResult();
+    }
+
+    private void OnSettingsScrimPressed(object? sender, PointerPressedEventArgs e)
+    {
+        CloseSettings();
+        e.Handled = true;
     }
 
     private async void OnImportClick(object? sender, RoutedEventArgs e)
