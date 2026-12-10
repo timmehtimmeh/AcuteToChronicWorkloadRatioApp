@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:AcwrApp.Controls"
         xmlns:vm="using:AcwrApp.ViewModels"
         x:Class="AcwrApp.Views.SettingsDialog"
         x:DataType="vm:SettingsViewModel"
@@ -71,11 +72,18 @@
                           ToolTip.Tip="Removes them like Remove on a card (a sync won't bring them back); Ctrl+Z in the main window undoes it. Workouts you added yourself or imported from files stay." />
                 </StackPanel>
               </Border>
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button Content="{Binding ImportNowText}" Classes="accent" Command="{Binding ImportNowCommand}" />
-                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Width="80" VerticalAlignment="Center" />
-              </StackPanel>
-              <TextBlock Text="{Binding Status}" FontSize="12" TextWrapping="Wrap" />
+              <Button Content="{Binding ImportNowText}" Classes="accent" Command="{Binding ImportNowCommand}" />
+              <TextBlock Text="{Binding Status}" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              <!-- Same progress as the ring in the Sync Garmin button: syncs, imports, and the GPS track and power download. -->
+              <Border Classes="subtle" IsVisible="{Binding Host.ShowSyncRing}">
+                <DockPanel>
+                  <c:ProgressRing DockPanel.Dock="Left" Width="26" Height="26" Thickness="3.2" Margin="0,0,10,0" VerticalAlignment="Center"
+                                  Foreground="{DynamicResource AccentButtonBackground}"
+                                  Value="{Binding Host.SyncRingValue}" IsIndeterminate="{Binding Host.SyncRingIndeterminate}"
+                                  IsDone="{Binding Host.SyncRingDone}" />
+                  <TextBlock Text="{Binding Host.SyncProgressText}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </DockPanel>
+              </Border>
               <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
                          Text="The first sync starts at the beginning of this period and comes up to today. After that, Sync Garmin and automatic syncs carry on from your newest activity. The filters apply to every sync and import from Garmin; files you import yourself aren't filtered." />
             </StackPanel>

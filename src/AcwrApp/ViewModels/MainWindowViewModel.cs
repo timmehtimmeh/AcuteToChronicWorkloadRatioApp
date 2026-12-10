@@ -569,6 +569,7 @@ public sealed partial class MainWindowViewModel : ReactiveObject
         {
             this.RaiseAndSetIfChanged(ref _statusText, value);
             this.RaisePropertyChanged(nameof(SyncButtonToolTip));
+            this.RaisePropertyChanged(nameof(SyncProgressText));
         }
     }
     public bool IsBusy { get => _isBusy; private set => this.RaiseAndSetIfChanged(ref _isBusy, value); }

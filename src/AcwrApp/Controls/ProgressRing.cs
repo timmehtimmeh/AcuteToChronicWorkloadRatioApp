@@ -110,7 +110,8 @@ public sealed class ProgressRing : Control
         if (IsIndeterminate)
             DrawArc(ctx, strong, c, r, _angle, 95);
         else if (Value > 0)
-            DrawArc(ctx, strong, c, r, 0, Math.Clamp(Value, 0, 1) * 360);
+            // At least a short stub, so the first few percent of a long download are visible.
+            DrawArc(ctx, strong, c, r, 0, Math.Max(Math.Clamp(Value, 0, 1) * 360, 14));
     }
 
     /// <summary>An arc starting <paramref name="startDeg"/> clockwise from 12 o'clock.</summary>

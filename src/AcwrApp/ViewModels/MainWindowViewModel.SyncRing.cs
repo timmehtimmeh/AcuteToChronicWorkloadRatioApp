@@ -22,15 +22,39 @@ public partial class MainWindowViewModel
     public string SyncButtonText =>
         _ringDone ? "Synced"
         : !_ringShown ? "Sync Garmin"
-        : _ringValue is { } v ? $"{Math.Floor(v * 100):0} %"
+        : _ringValue is { } v ? Percent(v)
         : "Syncing…";
+
+    /// <summary>"0.4 %" (a decimal under 10 %, so a long download visibly moves), "37 %".</summary>
+    private static string Percent(double v) =>
+        v < 0.1 ? $"{Math.Floor(v * 1000) / 10:0.0} %" : $"{Math.Floor(v * 100):0} %";
+
+    private int _detailsDone, _detailsTotal;
+
+    /// <summary>
+    /// For the progress row in Settings → Garmin: "Downloading GPS tracks and power data: 41 of 1,779 (2.3 %)",
+    /// or what the sync is doing, or "Done".
+    /// </summary>
+    public string SyncProgressText =>
+        !_ringShown ? ""
+        : _ringDone ? "Done."
+        : IsBusy ? (StatusText.Length > 0 ? StatusText : "Syncing…")
+        : _detailsTotal > 0 ? $"Downloading GPS tracks and power data from Garmin: {_detailsDone:#,0} of {_detailsTotal:#,0} ({Percent((double)_detailsDone / _detailsTotal)})"
+          + (StatusText.StartsWith("Garmin asked") ? ". " + StatusText : "…")
+        : "Getting ready to download GPS tracks and power data…";
+
+    /// <summary>Background download progress (from <see cref="FetchDetailsAsync"/>).</summary>
+    private void DetailsProgress(int done, int total)
+    {
+        _detailsDone = done;
+        _detailsTotal = total;
+        if (!IsBusy) RingReport(total > 0 ? (double)done / total : null); // a sync started meanwhile has the ring
+        this.RaisePropertyChanged(nameof(SyncProgressText));
+    }
 
     /// <summary>While it's working: what it's doing ("Found 1,200 activities so far…", "Downloading ride details…").</summary>
     public string SyncButtonToolTip =>
-        !_ringShown || _ringDone ? "Pull new activities (with TSS) from Garmin Connect"
-        : !IsBusy && DetailsStatus.Length > 0 ? DetailsStatus
-        : StatusText.Length > 0 ? StatusText
-        : "Syncing…";
+        !_ringShown || _ringDone ? "Pull new activities (with TSS) from Garmin Connect" : SyncProgressText;
 
     /// <summary>A sync or import has started.</summary>
     private void RingStart()
@@ -39,6 +63,7 @@ public partial class MainWindowViewModel
         _ringShown = true;
         _ringDone = false;
         _ringValue = null;
+        if (!Power.IsFetching) _detailsDone = _detailsTotal = 0;
         RingChanged();
     }
 
@@ -80,6 +105,7 @@ public partial class MainWindowViewModel
         _ringDoneTimer?.Stop();
         _ringShown = _ringDone = false;
         _ringValue = null;
+        _detailsDone = _detailsTotal = 0;
         RingChanged();
     }
 
@@ -91,5 +117,6 @@ public partial class MainWindowViewModel
         this.RaisePropertyChanged(nameof(SyncRingDone));
         this.RaisePropertyChanged(nameof(SyncButtonText));
         this.RaisePropertyChanged(nameof(SyncButtonToolTip));
+        this.RaisePropertyChanged(nameof(SyncProgressText));
     }
 }

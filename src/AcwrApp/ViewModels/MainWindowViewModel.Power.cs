@@ -81,7 +81,7 @@ public sealed partial class MainWindowViewModel
                 if (!reporting) return;
                 Power.FetchStatus = $"Downloading ride details from Garmin: {p.Done} of {p.Total}…";
                 DetailsStatus = Power.FetchStatus;
-                if (!IsBusy) RingReport(p.Total > 0 ? (double)p.Done / p.Total : null); // a sync started meanwhile has the ring
+                DetailsProgress(p.Done, p.Total);
             });
             int got = await ActivityDetailFetcher.FetchAsync(_garmin, rides, progress, CancellationToken.None,
                 w => { if (Tracks.SavePending(new[] { w }) > 0) RaiseTracksChanged(); });

@@ -152,15 +152,15 @@ public sealed class GarminImportViewModel : ReactiveObject
 
     public ReactiveCommand<Unit, Unit> ImportNowCommand { get; }
     public bool IsBusy { get => _isBusy; private set => this.RaiseAndSetIfChanged(ref _isBusy, value); }
+
+    /// <summary>The main window, for the progress row (the same progress as the Sync Garmin button's ring).</summary>
+    public MainWindowViewModel Host => _host;
     public string Status { get => _status; private set => this.RaiseAndSetIfChanged(ref _status, value); }
 
     private async Task ImportNowAsync()
     {
         IsBusy = true;
-        Status = "Asking Garmin for your activities…";
-        // While it runs, show the same progress as the main window's status line ("Found 1,200 activities so far…",
-        // "Garmin asked the app to slow down…").
-        using var follow = _host.WhenAnyValue(x => x.StatusText).Skip(1).Subscribe(t => { if (IsBusy) Status = t; });
+        Status = ""; // the progress row shows what it's doing; this line gets the result
         try
         {
             var (from, to) = _s.GarminSpan(DateTime.Now);
