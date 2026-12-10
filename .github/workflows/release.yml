@@ -133,8 +133,13 @@ jobs:
     if: ${{ !cancelled() && needs.windows-linux.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+      # Only the packages: the thumbnail handler is already inside the Windows one.
       - uses: actions/download-artifact@v4
         with:
+          pattern: releases-*
           path: Releases
           merge-multiple: true
       - name: Create the GitHub release
@@ -147,4 +152,5 @@ jobs:
             --repo "${{ github.repository }}" \
             --target "${{ github.sha }}" \
             --title "$APP_TITLE $V" \
+            --notes-file .github/release-notes.md \
             --generate-notes
