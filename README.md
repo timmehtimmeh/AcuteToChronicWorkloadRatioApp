@@ -203,7 +203,7 @@ The **Power** tab in the right-hand panel shows your power curve: the best avera
 
 Everything happens in the one window. The **Calendar | Rides | Heatmap** switch in the toolbar changes what fills it (Ctrl+1 / Ctrl+2 / Ctrl+3). Switching back to Calendar leaves everything where it was.
 
-**Rides** is a street map of all your rides with GPS tracks: the last 365 days, or pick the last 90 days or all rides.
+**Rides** is a street map of all your rides with GPS tracks: the last 365 days, or pick the last 90 days or all rides. The map is light or dark to match your system's theme; pick **Street map**, **Light** or **Dark** in the top right to change it (remembered), or **Match system (default)** to go back.
 - **Click a line** to see which ride it is: its date, time, length, TSS and RPE, with **Show this ride** and **Go to** its day in the calendar.
 - **Overlapping rides:** where several pass close together, each is drawn in its own colour and listed with a matching dot. If more than six pass there, the six closest are coloured and the rest are listed below them with a plain ring.
 - **Show map** on a ride's card in the day panel opens the same map with that ride in focus, in blue. Your other rides stay faint behind it; untick **Show my other rides** to hide them.

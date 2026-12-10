@@ -16,7 +16,7 @@ namespace AcwrApp.ViewModels;
 public sealed class RidesMapViewModel : ReactiveObject
 {
     private readonly MainWindowViewModel _host;
-    private int _styleIndex, _rangeIndex = 1;
+    private int _rangeIndex = 1;
     private bool _showOthers = true, _isLoading;
     private List<(Workout Ride, PickableTrack Track)> _all = new();
     private Workout? _focused;
@@ -46,20 +46,36 @@ public sealed class RidesMapViewModel : ReactiveObject
 
     // ---- Map style ----
 
+    /// <summary>The looks after "Match system" in <see cref="StyleNames"/>.</summary>
     public static readonly MapStyle[] Styles = { MapStyle.Street, MapStyle.Light, MapStyle.Dark };
-    public IReadOnlyList<string> StyleNames { get; } = new[] { "Street map", "Light", "Dark" };
+    public IReadOnlyList<string> StyleNames { get; } = new[] { "Match system (default)", "Street map", "Light", "Dark" };
 
+    /// <summary>
+    /// 0: light or dark to match the system's theme (the default, and how to go back to it); otherwise a look the
+    /// user picked from <see cref="Styles"/>, remembered in the settings.
+    /// </summary>
     public int StyleIndex
     {
-        get => _styleIndex;
+        get => _host.Settings.RidesMapStyle is { } name && Enum.TryParse<MapStyle>(name, out var picked)
+            && Array.IndexOf(Styles, picked) is var i and >= 0 ? i + 1 : 0;
         set
         {
-            this.RaiseAndSetIfChanged(ref _styleIndex, value);
+            if (value == StyleIndex || value < 0 || value > Styles.Length) return;
+            _host.Settings.RidesMapStyle = value == 0 ? null : Styles[value - 1].ToString();
+            _host.SaveSettings();
+            this.RaisePropertyChanged();
             this.RaisePropertyChanged(nameof(MapStyle));
         }
     }
 
-    public MapStyle MapStyle => Styles[Math.Clamp(_styleIndex, 0, Styles.Length - 1)];
+    public MapStyle MapStyle => StyleIndex is var i and > 0 ? Styles[i - 1]
+        : Palette.IsDark ? MapStyle.Dark : MapStyle.Light;
+
+    /// <summary>The system switched between light and dark: "Match system" follows it.</summary>
+    public void OnThemeChanged()
+    {
+        if (StyleIndex == 0) this.RaisePropertyChanged(nameof(MapStyle));
+    }
 
     // ---- Which rides ----
 

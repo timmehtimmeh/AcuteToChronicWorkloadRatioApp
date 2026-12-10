@@ -75,6 +75,12 @@ public sealed class AppSettings
     /// <summary>Show distances in miles rather than kilometres (the heatmap's caption).</summary>
     public bool DistanceInMiles { get; set; }
 
+    /// <summary>
+    /// The look the user picked for the Rides map ("Street", "Light" or "Dark"); null (the default) means light or dark
+    /// to match the system's theme.
+    /// </summary>
+    public string? RidesMapStyle { get; set; }
+
     /// <summary>Leave virtual rides (Zwift, MyWhoosh…) out when getting activities from Garmin.</summary>
     public bool GarminSkipVirtual { get; set; }
 

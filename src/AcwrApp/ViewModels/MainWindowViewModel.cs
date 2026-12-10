@@ -114,6 +114,7 @@ public sealed partial class MainWindowViewModel : ReactiveObject
         RpeSummary.RefreshTheme();
         TssSummary.RefreshTheme();
         if (Plan.HasSuggestion) Plan.Suggest();
+        _ridesMap?.OnThemeChanged();
     }
 
     // ---- Tray tooltip ----

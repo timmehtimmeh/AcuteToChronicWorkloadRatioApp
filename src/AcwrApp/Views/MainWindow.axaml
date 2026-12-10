@@ -858,7 +858,8 @@
             <!-- On a solid card, so the buttons show up on every map style -->
             <Border Classes="mapCard" Padding="6" HorizontalAlignment="Right" VerticalAlignment="Top">
               <StackPanel Orientation="Horizontal" Spacing="6">
-                <ComboBox ItemsSource="{Binding StyleNames}" SelectedIndex="{Binding StyleIndex}" Width="130" />
+                <ComboBox ItemsSource="{Binding StyleNames}" SelectedIndex="{Binding StyleIndex}" Width="215"
+                          ToolTip.Tip="How the map looks. Match system (the default) uses a light or dark map to match your system's theme; any other choice is remembered." />
                 <Button Content="−" Width="34" HorizontalContentAlignment="Center" Click="OnRideMapZoomOut" ToolTip.Tip="Zoom out (or scroll)" />
                 <Button Content="+" Width="34" HorizontalContentAlignment="Center" Click="OnRideMapZoomIn" ToolTip.Tip="Zoom in (or scroll / double-click)" />
                 <Button Content="Fit" Click="OnRideMapFit" ToolTip.Tip="The ride in focus, or where you ride most" />
