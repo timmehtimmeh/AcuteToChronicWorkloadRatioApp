@@ -85,7 +85,7 @@ jobs:
       - name: Windows package
         run: |
           ls publish-win/AcwrThumbnails.dll || echo "No thumbnail handler this time: backups will show the plain icon."
-          vpk "[win]" pack -u "$APP_ID" -v ${{ needs.version.outputs.version }} -p publish-win -e AcwrApp.exe --packTitle "$APP_TITLE" --icon src/AcwrApp/Assets/app.ico -o Releases
+          vpk "[win]" pack -u "$APP_ID" -v ${{ needs.version.outputs.version }} -r win-x64 -p publish-win -e AcwrApp.exe --packTitle "$APP_TITLE" --icon src/AcwrApp/Assets/app.ico -o Releases
       - uses: actions/upload-artifact@v4
         with:
           name: releases-windows-linux
