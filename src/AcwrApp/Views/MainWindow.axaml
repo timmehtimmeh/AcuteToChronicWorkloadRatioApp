@@ -50,6 +50,11 @@
       <Setter Property="BorderBrush" Value="{DynamicResource MissingBorderBrush}" />
       <Setter Property="BorderThickness" Value="2" />
     </Style>
+    <!-- The thicker border of a selected or highlighted day comes out of the padding, so the inside stays the
+         same size and nothing that just fitted (a "1 workout" line, say) disappears when you click the day. -->
+    <Style Selector="Button.day.selected, Button.day.missing">
+      <Setter Property="Padding" Value="5,3" />
+    </Style>
     <Style Selector="Button.day.selected /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
       <Setter Property="BorderThickness" Value="2" />
