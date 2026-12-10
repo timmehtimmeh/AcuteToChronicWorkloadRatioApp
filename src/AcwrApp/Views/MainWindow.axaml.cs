@@ -114,9 +114,9 @@ public partial class MainWindow : Window
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (!e.Handled && e.Key == Key.Escape && IsSettingsOpen)
+        if (!e.Handled && e.Key == Key.Escape && IsSheetOpen)
         {
-            CloseSettings();
+            CloseSheet();
             e.Handled = true;
             return;
         }
@@ -151,51 +151,77 @@ public partial class MainWindow : Window
         if (Vm is { } vm) await ShowSettingsAsync(vm, startTab: 0);
     }
 
-    // ---- Settings: a sheet over the app (not a separate window) ----
+    // ---- Sheets over the app (Settings, Restore), not separate windows ----
 
-    private TaskCompletionSource? _settingsClosed;
+    private TaskCompletionSource? _sheetClosed;
 
     /// <summary>
-    /// Shows Settings as a sheet over the main window, opened at <paramref name="startTab"/>; finishes when it's
-    /// closed (Done, Esc, or a click on the dimmed app). While it's open, the app behind can't be used.
+    /// Shows <paramref name="content"/> as a sheet over the main window (closing any other sheet first); finishes
+    /// when it's closed. Esc or a click on the dimmed app closes it. While it's open, the app behind can't be used.
     /// </summary>
-    public Task ShowSettingsAsync(MainWindowViewModel vm, int startTab)
+    /// <param name="fill">Tall sheets (Settings) take the window's height up to a limit; others fit their content.</param>
+    private Task ShowSheet(Control content, double width, bool fill)
     {
-        if (_settingsClosed is { } open) return open.Task; // already showing
-        _settingsClosed = new TaskCompletionSource();
-        var sheet = new SettingsSheet { DataContext = new SettingsViewModel(vm.CreateGarminDialogViewModel(), vm, startTab) };
-        sheet.CloseRequested += (_, _) => CloseSettings();
-        SettingsPanel.Child = sheet;
+        CloseSheet();
+        var tcs = _sheetClosed = new TaskCompletionSource();
+        SheetPanel.Width = width;
+        SheetPanel.VerticalAlignment = fill ? Avalonia.Layout.VerticalAlignment.Stretch : Avalonia.Layout.VerticalAlignment.Center;
+        SheetPanel.Child = content;
         MainContent.IsEnabled = false;
-        SettingsOverlay.IsVisible = true;
+        SheetOverlay.IsVisible = true;
         // Slide up and fade in.
-        SettingsPanel.Opacity = 0;
-        SettingsPanel.RenderTransform = Avalonia.Media.Transformation.TransformOperations.Parse("translateY(24px)");
+        SheetPanel.Opacity = 0;
+        SheetPanel.RenderTransform = Avalonia.Media.Transformation.TransformOperations.Parse("translateY(24px)");
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
-            SettingsPanel.Opacity = 1;
-            SettingsPanel.RenderTransform = Avalonia.Media.Transformation.TransformOperations.Parse("none");
-            sheet.Focus();
+            SheetPanel.Opacity = 1;
+            SheetPanel.RenderTransform = Avalonia.Media.Transformation.TransformOperations.Parse("none");
+            content.Focus();
         }, Avalonia.Threading.DispatcherPriority.Background);
-        return _settingsClosed.Task;
+        return tcs.Task;
     }
 
-    /// <summary>Whether the Settings sheet is showing.</summary>
-    public bool IsSettingsOpen => _settingsClosed != null;
+    /// <summary>Whether a sheet is showing.</summary>
+    public bool IsSheetOpen => _sheetClosed != null;
 
-    public void CloseSettings()
+    /// <summary>Closes the sheet that's showing, if any.</summary>
+    public void CloseSheet()
     {
-        if (_settingsClosed is not { } tcs) return;
-        _settingsClosed = null;
-        SettingsOverlay.IsVisible = false;
-        SettingsPanel.Child = null;
+        if (_sheetClosed is not { } tcs) return;
+        _sheetClosed = null;
+        SheetOverlay.IsVisible = false;
+        SheetPanel.Child = null;
         MainContent.IsEnabled = true;
         tcs.TrySetResult();
     }
 
-    private void OnSettingsScrimPressed(object? sender, PointerPressedEventArgs e)
+    /// <summary>Shows Settings as a sheet, opened at <paramref name="startTab"/>; finishes when it's closed.</summary>
+    public Task ShowSettingsAsync(MainWindowViewModel vm, int startTab)
     {
-        CloseSettings();
+        if (SheetPanel.Child is SettingsSheet && _sheetClosed is { } open) return open.Task; // already showing
+        var sheet = new SettingsSheet { DataContext = new SettingsViewModel(vm.CreateGarminDialogViewModel(), vm, startTab) };
+        sheet.CloseRequested += (_, _) => CloseSheet();
+        return ShowSheet(sheet, 640, fill: true);
+    }
+
+    public bool IsSettingsOpen => SheetPanel.Child is SettingsSheet;
+    public void CloseSettings() { if (IsSettingsOpen) CloseSheet(); }
+
+    /// <summary>Asks how to restore a backup: true = replace, false = add, null = cancel (also Esc or a click outside).</summary>
+    public async Task<bool?> AskRestoreAsync(Core.Backup.BackupContents backup, string fileName)
+    {
+        var choice = new TaskCompletionSource<bool?>();
+        var sheet = new RestoreSheet(backup, fileName);
+        sheet.Chosen += c => { choice.TrySetResult(c); CloseSheet(); };
+        var closed = ShowSheet(sheet, 560, fill: false);
+        await Task.WhenAny(choice.Task, closed);
+        choice.TrySetResult(null);
+        return await choice.Task;
+    }
+
+    private void OnSheetScrimPressed(object? sender, PointerPressedEventArgs e)
+    {
+        CloseSheet();
         e.Handled = true;
     }
 
@@ -223,7 +249,7 @@ public partial class MainWindow : Window
     {
         var backups = paths.Where(Core.Backup.DataBackup.IsBackup).ToList();
         await vm.ImportFilesAsync(paths.Except(backups).ToList());
-        foreach (var b in backups) await RestoreDialog.RunAsync(this, vm, b);
+        foreach (var b in backups) await RestoreSheet.RunAsync(this, vm, b);
     }
 
     private void OnDragOver(object? sender, DragEventArgs e)

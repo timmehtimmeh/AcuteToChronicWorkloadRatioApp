@@ -1,4 +1,4 @@
-<!-- Settings, shown as a sheet over the main window (see MainWindow: SettingsOverlay). -->
+<!-- Settings, shown as a sheet over the main window (see MainWindow: SheetOverlay). -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:AcwrApp.Controls"

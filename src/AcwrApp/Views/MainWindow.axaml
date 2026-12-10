@@ -791,12 +791,16 @@
                 </WrapPanel>
               </StackPanel>
             </Border>
-            <StackPanel Orientation="Horizontal" Spacing="6" Margin="14" HorizontalAlignment="Right" VerticalAlignment="Top">
-              <ComboBox ItemsSource="{Binding StyleNames}" SelectedIndex="{Binding StyleIndex}" Width="130" />
-              <Button Content="−" Width="34" HorizontalContentAlignment="Center" Click="OnRideMapZoomOut" ToolTip.Tip="Zoom out (or scroll)" />
-              <Button Content="+" Width="34" HorizontalContentAlignment="Center" Click="OnRideMapZoomIn" ToolTip.Tip="Zoom in (or scroll / double-click)" />
-              <Button Content="Fit ride" Click="OnRideMapFit" />
-            </StackPanel>
+            <!-- On a solid card, so the buttons show up on every map style -->
+            <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
+                    CornerRadius="10" Padding="6" Margin="14" HorizontalAlignment="Right" VerticalAlignment="Top">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <ComboBox ItemsSource="{Binding StyleNames}" SelectedIndex="{Binding StyleIndex}" Width="130" />
+                <Button Content="−" Width="34" HorizontalContentAlignment="Center" Click="OnRideMapZoomOut" ToolTip.Tip="Zoom out (or scroll)" />
+                <Button Content="+" Width="34" HorizontalContentAlignment="Center" Click="OnRideMapZoomIn" ToolTip.Tip="Zoom in (or scroll / double-click)" />
+                <Button Content="Fit ride" Click="OnRideMapFit" />
+              </StackPanel>
+            </Border>
           </Grid>
         </Border>
       </Panel>
@@ -1098,10 +1102,10 @@
     </Grid>
   </DockPanel>
 
-  <!-- Settings as a sheet over the app: the rest dims; Done, Esc or a click on the dimmed area closes it. -->
-  <Grid x:Name="SettingsOverlay" IsVisible="False">
-    <Border x:Name="SettingsScrim" Background="#73000000" PointerPressed="OnSettingsScrimPressed" />
-    <Border x:Name="SettingsPanel" Width="640" Margin="20,28,20,28" VerticalAlignment="Stretch" MaxHeight="720"
+  <!-- Sheets over the app (Settings, Restore): the rest dims; Done, Esc or a click on the dimmed area closes them. -->
+  <Grid x:Name="SheetOverlay" IsVisible="False">
+    <Border x:Name="SheetScrim" Background="#73000000" PointerPressed="OnSheetScrimPressed" />
+    <Border x:Name="SheetPanel" Width="640" Margin="20,28,20,28" VerticalAlignment="Stretch" MaxHeight="720"
             HorizontalAlignment="Center" Background="{DynamicResource CardBrush}" CornerRadius="14"
             BoxShadow="0 12 40 0 #59000000" ClipToBounds="True">
       <Border.Transitions>

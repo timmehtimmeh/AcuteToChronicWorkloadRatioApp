@@ -1,13 +1,10 @@
-<Window xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        x:Class="AcwrApp.Views.RestoreDialog"
-        Icon="/Assets/app.ico"
-        Title="Restore from a backup"
-        Width="560" SizeToContent="Height" CanResize="False"
-        WindowStartupLocation="CenterOwner"
-        Background="{DynamicResource CardBrush}">
+<!-- Restore from a backup, shown as a sheet over the main window (like Settings). -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="AcwrApp.Views.RestoreSheet">
   <StackPanel Margin="20" Spacing="12">
-    <TextBlock x:Name="Heading" Classes="h2" FontSize="17" TextWrapping="Wrap" />
+    <TextBlock Text="Restore from a backup" FontSize="20" FontWeight="SemiBold" />
+    <TextBlock x:Name="Heading" FontWeight="SemiBold" TextWrapping="Wrap" />
     <TextBlock x:Name="Contents" TextWrapping="Wrap" />
     <Border Classes="subtle">
       <StackPanel Spacing="10">
@@ -27,4 +24,4 @@
                Text="Either way, what's here now is saved to the backups folder first, and Ctrl+Z undoes it. Your Garmin key isn't in backups: add it in Settings on each computer." />
     <Button Content="Cancel" HorizontalAlignment="Right" MinWidth="90" HorizontalContentAlignment="Center" Click="OnCancel" />
   </StackPanel>
-</Window>
+</UserControl>

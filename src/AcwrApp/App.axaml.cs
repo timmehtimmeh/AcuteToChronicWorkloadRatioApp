@@ -89,7 +89,7 @@ public partial class App : Application
     /// <summary>A backup was double-clicked: ask how to restore it.</summary>
     private void OpenBackup(string path)
     {
-        if (_window is { } w && _vm is { } vm) _ = Views.RestoreDialog.RunAsync(w, vm, path);
+        if (_window is { } w && _vm is { } vm) _ = Views.RestoreSheet.RunAsync(w, vm, path);
     }
 
     private void ShowWindow()

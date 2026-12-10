@@ -22,12 +22,13 @@ public partial class SettingsSheet : UserControl
 
     private async void OnExportData(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is SettingsViewModel vm && Owner is { } owner) await RestoreDialog.ExportAsync(owner, vm.Main);
+        if (DataContext is SettingsViewModel vm && Owner is { } owner) await RestoreSheet.ExportAsync(owner, vm.Main);
     }
 
     private async void OnRestoreData(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is SettingsViewModel vm && Owner is { } owner) await RestoreDialog.PickAndRestoreAsync(owner, vm.Main);
+        // The restore sheet takes Settings' place.
+        if (DataContext is SettingsViewModel vm && Owner is MainWindow owner) await RestoreSheet.PickAndRestoreAsync(owner, vm.Main);
     }
 
     private async void OnOpenDataFolder(object? sender, RoutedEventArgs e)

@@ -201,17 +201,24 @@ The **Power** tab in the right-hand panel shows your power curve: the best avera
 
 ## Ride maps and heatmaps
 
-**Show map** on a ride's card in the day panel opens the ride's GPS track on a map. Drag to move around, scroll or use − / + to zoom, and **Fit ride** to see the whole ride again. The map can be the standard street map, a light grey one or a dark one.
+Everything happens in the one window. The **Calendar | Map** switch in the toolbar changes what fills it (Ctrl+1 / Ctrl+2). Switching back to Calendar leaves everything where it was.
 
-![A ride on the dark map](docs/screenshot-map.png)
+**Show map** on a ride's card in the day panel switches to Map and shows that ride's GPS track in blue.
+- Your other rides around it are drawn faintly behind it; untick **Show my other rides** to hide them.
+- The ride's day stays open in the side panel, so you can set its RPE or notes while you look.
+- Drag to move around, and scroll or use − / + to zoom. **Fit ride** shows the whole ride again.
+- The map can be the standard street map, a light grey one or a dark one.
+- **‹ Back to the calendar** and **Heatmap of all rides** are on the ride's card.
 
-**Heatmap…** in the toolbar exports a PNG of everywhere you've ridden. Roads you've ridden more often glow hotter. Each ride counts once per spot, so 80 laps of the velodrome count as one visit, not 80. The pull-downs (defaults in bold):
+![A ride in the Map view, on the dark map, with other rides faint behind it and its day in the side panel](docs/screenshot-map.png)
+
+**Map** in the toolbar shows a heatmap of everywhere you've ridden, where the calendar and chart were, with its options in the side panel. **Export…** saves it as a PNG. Roads you've ridden more often glow hotter. Each ride counts once per spot, so 80 laps of the velodrome count as one visit, not 80. The pull-downs (defaults in bold):
 
 | Option | Choices |
 |---|---|
 | Which rides | Last 30 days, last 90 days, **last 365 days**, this year, a year you choose (type it in), last 50 rides, last 200 rides, all rides |
 | Activities | **Rides only**, or every activity with GPS (runs, hikes…); **Include virtual rides** (off to start with) adds Zwift, MyWhoosh and other virtual rides, whose tracks are of the game's map |
-| Map area | **Where I ride most** (the busiest area, ignoring one-off trips more than 40 km away), fit every ride, the same area you're looking at in the ride map, or **as shown in the preview** (picked for you when you pan or zoom it) |
+| Map area | **Where I ride most** (the busiest area, ignoring one-off trips more than 40 km away), fit every ride, the same area you were last looking at on a ride's map, or **as shown in the preview** (picked for you when you pan or zoom it) |
 | Background | **Dark map**, light map, street map, plain black, or transparent (for putting over something else) |
 | Heat colours | **Fire**, Ice, Sunset, Neon green, Viridis, White, Ink (dark lines for light maps) |
 | Image size | **1920 × 1080**, 3840 × 2160 (4K), 2048 × 2048 (square), 1290 × 2796 (phone wallpaper) |
@@ -223,7 +230,7 @@ The preview draws as soon as the window opens and redraws whenever you change an
 
 Notes:
 
-- **Tracks** come from FIT files you import, or from Garmin: after a sync the app fetches the file of each new activity with GPS, keeps a simplified track (points every few metres where the road bends) and discards the file. Activities synced before this feature are counted in the heatmap window with a **Download tracks** button. Opening a ride's map fetches that ride's track straight away if it's missing.
+- **Tracks** come from FIT files you import, or from Garmin: after a sync the app fetches the file of each new activity with GPS, keeps a simplified track (points every few metres where the road bends) and discards the file. Activities synced before this feature are counted in the heatmap's options, with a **Download tracks** button. Opening a ride's map fetches that ride's track straight away if it's missing.
 - **A past year:** with **Select a year…**, **Download *year* from Garmin** fetches every activity from that year (and then their GPS tracks, in the background); the preview fills in as they arrive.
 - **Older rides:** a heatmap of *all* rides only includes what's been synced. To go back further, pick a period under **Import from Garmin** in Settings (for example *Everything on Garmin*) and press **Import …now**, or use **Download <year> from Garmin** on the heatmap. The tracks for those older activities download in the background afterwards; a few thousand activities take a while, and you can keep using the app.
 - **Maps** are © OpenStreetMap contributors and every map and export says so; keep that credit if you share a heatmap. Tiles are downloaded from openstreetmap.org (identifying the app, as its [tile usage policy](https://operations.osmfoundation.org/policies/tiles/) asks), at most two at a time, and kept for 30 days so each is fetched once. The dark and light styles are made from the same tiles on your computer, so there are no other map services or API keys. Plain black and transparent backgrounds need no download at all.
@@ -285,7 +292,7 @@ Acute and chronic loads are shown per day, like ATL and CTL in TrainingPeaks. Ra
 
 ## Moving to another computer (export and restore)
 
-**Settings → Your data → Export all my data…** saves everything in one `.acwrbackup` file: workouts with your RPE, notes and TSS overrides, planned rides, power curves, GPS tracks and settings. On the other computer, install the app and use **Restore from a backup…** there, or simply drop the file on the window or pick it with **Import…**. You can then:
+**Settings → Your data → Export all my data…** saves everything in one `.acwrbackup` file: workouts with your RPE, notes and TSS overrides, planned rides, power curves, GPS tracks and settings. On the other computer, install the app and use **Restore from a backup…** there, or simply drop the file on the window or pick it with **Import…**. A sheet over the app then asks how to restore it:
 
 - **Replace everything on this computer**: it ends up exactly like the backup, settings included. Use this when moving.
 - **Add it to what's here**: workouts only in the backup are added, and its RPE, notes and TSS overrides fill in any that are missing here. Nothing here is overwritten and settings stay as they are.
@@ -323,7 +330,7 @@ The folder is `%LOCALAPPDATA%\WorkloadRatio` on Windows (earlier versions used `
 | Power curve, fitted model (OmPD), FTP estimate, Garmin power download | `src/AcwrApp.Core/Power/` (`PowerCurve`, `PowerModel`, `FtpEstimator`, `ActivityDetailFetcher`) |
 | GPS tracks, map maths, heatmap ride and area selection | `src/AcwrApp.Core/Maps/` (`Track`, `TrackStore`, `WebMercator`, `HeatmapSelection`) |
 | Map tiles, heatmap drawing | `src/AcwrApp/Services/Maps/` (`TileCache`, `HeatmapRenderer`) |
-| Ride map and heatmap windows | `src/AcwrApp/Controls/TileMapControl.cs`, `src/AcwrApp/Views/RideMapWindow.axaml`, `src/AcwrApp/Views/HeatmapWindow.axaml` |
+| Map view (heatmap and ride maps) | `src/AcwrApp/Controls/TileMapControl.cs`, `src/AcwrApp/Controls/HeatmapPreviewControl.cs`, `src/AcwrApp/Views/HeatmapOptionsPanel.axaml`, `src/AcwrApp/ViewModels/MainWindowViewModel.View.cs` |
 | Power tab and chart | `src/AcwrApp/ViewModels/PowerViewModel.cs`, `src/AcwrApp/Controls/PowerCurveChart.cs` |
 | Storage and merging | `src/AcwrApp.Core/WorkoutStore.cs` |
 | Garmin Personal API | `src/AcwrApp.Core/Garmin/` (`GarminConnectService`, `GarminActivityParser`, `GarminFtpParser`, `GarminSync`) |

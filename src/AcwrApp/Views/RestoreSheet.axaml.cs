@@ -7,12 +7,15 @@ using Avalonia.Platform.Storage;
 
 namespace AcwrApp.Views;
 
-/// <summary>Asks whether a backup should replace what's here or be added to it. Result: true, false, or null (cancel).</summary>
-public partial class RestoreDialog : Window
+/// <summary>
+/// Asks whether a backup should replace what's here or be added to it, as a sheet over the main window.
+/// <see cref="Chosen"/>: true (replace), false (add) or null (cancel).
+/// </summary>
+public partial class RestoreSheet : UserControl
 {
-    public RestoreDialog() => InitializeComponent();
+    public RestoreSheet() => InitializeComponent();
 
-    public RestoreDialog(BackupContents b, string fileName) : this()
+    public RestoreSheet(BackupContents b, string fileName) : this()
     {
         Heading.Text = fileName;
         var made = b.CreatedUtc.ToLocalTime().ToString("f", CultureInfo.CurrentCulture);
@@ -21,15 +24,18 @@ public partial class RestoreDialog : Window
                         (b.Settings != null ? ", plus settings." : ".");
     }
 
-    private void OnReplace(object? sender, RoutedEventArgs e) => Close(true);
-    private void OnMerge(object? sender, RoutedEventArgs e) => Close(false);
-    private void OnCancel(object? sender, RoutedEventArgs e) => Close(null);
+    /// <summary>A button was pressed: true = replace, false = add, null = cancel.</summary>
+    public event Action<bool?>? Chosen;
 
-    /// <summary>Reads <paramref name="path"/>, asks how to restore it, and does it.</summary>
-    public static async Task RunAsync(Window owner, MainWindowViewModel vm, string path)
+    private void OnReplace(object? sender, RoutedEventArgs e) => Chosen?.Invoke(true);
+    private void OnMerge(object? sender, RoutedEventArgs e) => Chosen?.Invoke(false);
+    private void OnCancel(object? sender, RoutedEventArgs e) => Chosen?.Invoke(null);
+
+    /// <summary>Reads <paramref name="path"/>, asks how to restore it (as a sheet), and does it.</summary>
+    public static async Task RunAsync(MainWindow owner, MainWindowViewModel vm, string path)
     {
         if (await vm.ReadBackupAsync(path) is not { } backup) return;
-        var choice = await new RestoreDialog(backup, Path.GetFileName(path)).ShowDialog<bool?>(owner);
+        var choice = await owner.AskRestoreAsync(backup, Path.GetFileName(path));
         if (choice is { } replace) vm.RestoreBackup(backup, replace);
     }
 
@@ -47,7 +53,7 @@ public partial class RestoreDialog : Window
     }
 
     /// <summary>Asks for a backup file, then restores it.</summary>
-    public static async Task PickAndRestoreAsync(Window owner, MainWindowViewModel vm)
+    public static async Task PickAndRestoreAsync(MainWindow owner, MainWindowViewModel vm)
     {
         var files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
