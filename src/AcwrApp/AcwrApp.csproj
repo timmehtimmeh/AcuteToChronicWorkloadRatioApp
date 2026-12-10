@@ -92,10 +92,17 @@
     </Exec>
     <Message Importance="high" Condition="'$(_VcTools)' == ''"
              Text="Skipping the backup-file thumbnail handler (AcwrThumbnails.dll): building it needs Visual Studio's 'Desktop development with C++' workload. Backup files will show the plain icon." />
-    <!-- A separate artifacts folder, so this doesn't trip over the solution's own build of the project. -->
+    <!-- A separate artifacts folder, so this doesn't trip over the solution's own build of the project. The
+         environment is passed on as it is: blanking MSBuild's variables (MSBuildSDKsPath and co.) breaks SDK
+         resolution on Windows, where a blank value isn't the same as no value. -->
     <Exec Condition="'$(_VcTools)' != ''" ContinueOnError="true"
-          EnvironmentVariables="MSBuildSDKsPath=;MSBuildExtensionsPath=;MSBUILD_EXE_PATH="
-          Command="&quot;$(_DotnetHost)&quot; publish &quot;$(_ThumbnailHandlerDir)AcwrApp.Thumbnails.csproj&quot; -c Release -r $(ThumbnailHandlerRid) -o &quot;$(_ThumbnailHandlerOut)publish&quot; --artifacts-path &quot;$(_ThumbnailHandlerOut)artifacts&quot; -nologo" />
+          Command="&quot;$(_DotnetHost)&quot; publish &quot;$(_ThumbnailHandlerDir)AcwrApp.Thumbnails.csproj&quot; -c Release -r $(ThumbnailHandlerRid) -o &quot;$(_ThumbnailHandlerOut)publish&quot; --artifacts-path &quot;$(_ThumbnailHandlerOut)artifacts&quot; -nologo">
+      <Output TaskParameter="ExitCode" PropertyName="_ThumbnailHandlerExit" />
+    </Exec>
+    <Message Importance="high" Condition="'$(_VcTools)' != '' and '$(_ThumbnailHandlerExit)' != '0'"
+             Text="Couldn't build the backup-file thumbnail handler (AcwrThumbnails.dll): see the warnings just above. The app itself built fine; backup files will show the plain icon." />
+    <Message Importance="high" Condition="'$(_ThumbnailHandlerExit)' == '0'"
+             Text="Built the backup-file thumbnail handler: $(OutDir)AcwrThumbnails.dll" />
     <Copy Condition="Exists('$(_ThumbnailHandlerOut)publish\AcwrThumbnails.dll')"
           SourceFiles="$(_ThumbnailHandlerOut)publish\AcwrThumbnails.dll" DestinationFolder="$(OutDir)" ContinueOnError="true" />
   </Target>
