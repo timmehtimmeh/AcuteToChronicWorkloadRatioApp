@@ -11,6 +11,12 @@ public sealed class GarminException : Exception
 
     /// <summary>Garmin said "too many requests" (HTTP 429) and kept saying it after the app waited and retried.</summary>
     public bool RateLimited { get; init; }
+
+    /// <summary>The HTTP status Garmin answered with, if it answered.</summary>
+    public HttpStatusCode? Status { get; init; }
+
+    /// <summary>Garmin answered, but its download had no activity file in it.</summary>
+    public bool NoFile { get; init; }
 }
 
 /// <summary>
@@ -88,7 +94,7 @@ public sealed class GarminConnectService
         {
             using var zip = new System.IO.Compression.ZipArchive(new MemoryStream(data), System.IO.Compression.ZipArchiveMode.Read);
             var entry = zip.Entries.FirstOrDefault(e => e.Name.EndsWith(".fit", StringComparison.OrdinalIgnoreCase))
-                        ?? throw new GarminException("Garmin's download didn't contain a .fit file.");
+                        ?? throw new GarminException("Garmin's download didn't contain a .fit file.") { NoFile = true };
             using var s = entry.Open();
             using var ms = new MemoryStream();
             await s.CopyToAsync(ms, ct).ConfigureAwait(false);
@@ -237,6 +243,12 @@ public sealed class GarminConnectService
     }
 
     private static GarminException ErrorFor(HttpStatusCode status, bool tokenRequest)
+    {
+        var ex = ErrorMessageFor(status, tokenRequest);
+        return new GarminException(ex.Message) { RateLimited = ex.RateLimited, Status = status };
+    }
+
+    private static GarminException ErrorMessageFor(HttpStatusCode status, bool tokenRequest)
     {
         int code = (int)status;
         if (tokenRequest && status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)

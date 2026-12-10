@@ -75,9 +75,9 @@
               <Button Content="{Binding ImportNowText}" Classes="accent" Command="{Binding ImportNowCommand}" />
               <TextBlock Text="{Binding Status}" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               <!-- Same progress as the ring in the Sync Garmin button: syncs, imports, and the GPS track and power download. -->
-              <Border Classes="subtle" IsVisible="{Binding Host.ShowSyncRing}">
+              <Border Classes="subtle" IsVisible="{Binding Host.ShowSyncProgress}">
                 <DockPanel>
-                  <c:ProgressRing DockPanel.Dock="Left" Width="26" Height="26" Thickness="3.2" Margin="0,0,10,0" VerticalAlignment="Center"
+                  <c:ProgressRing DockPanel.Dock="Left" IsVisible="{Binding Host.ShowSyncRing}" Width="26" Height="26" Thickness="3.2" Margin="0,0,10,0" VerticalAlignment="Center"
                                   Foreground="{DynamicResource AccentButtonBackground}"
                                   Value="{Binding Host.SyncRingValue}" IsIndeterminate="{Binding Host.SyncRingIndeterminate}"
                                   IsDone="{Binding Host.SyncRingDone}" />

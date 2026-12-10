@@ -15,6 +15,12 @@ public partial class MainWindowViewModel
     private DispatcherTimer? _ringDoneTimer;
 
     public bool ShowSyncRing => _ringShown;
+
+    /// <summary>Why the last download stopped, kept on show in Settings until the next sync or download starts.</summary>
+    private string _ringNote = "";
+
+    /// <summary>Whether Settings → Garmin shows the progress row (progress, or why it stopped).</summary>
+    public bool ShowSyncProgress => _ringShown || _ringNote.Length > 0;
     public bool SyncRingIndeterminate => _ringValue is null;
     public double SyncRingValue => _ringValue ?? 0;
     public bool SyncRingDone => _ringDone;
@@ -36,7 +42,7 @@ public partial class MainWindowViewModel
     /// or what the sync is doing, or "Done".
     /// </summary>
     public string SyncProgressText =>
-        !_ringShown ? ""
+        !_ringShown ? _ringNote
         : _ringDone ? "Done."
         : IsBusy ? (StatusText.Length > 0 ? StatusText : "Syncing…")
         : _detailsTotal > 0 ? $"Downloading GPS tracks and power data from Garmin: {_detailsDone:#,0} of {_detailsTotal:#,0} ({Percent((double)_detailsDone / _detailsTotal)})"
@@ -63,6 +69,7 @@ public partial class MainWindowViewModel
         _ringShown = true;
         _ringDone = false;
         _ringValue = null;
+        _ringNote = "";
         if (!Power.IsFetching) _detailsDone = _detailsTotal = 0;
         RingChanged();
     }
@@ -112,6 +119,7 @@ public partial class MainWindowViewModel
     private void RingChanged()
     {
         this.RaisePropertyChanged(nameof(ShowSyncRing));
+        this.RaisePropertyChanged(nameof(ShowSyncProgress));
         this.RaisePropertyChanged(nameof(SyncRingIndeterminate));
         this.RaisePropertyChanged(nameof(SyncRingValue));
         this.RaisePropertyChanged(nameof(SyncRingDone));

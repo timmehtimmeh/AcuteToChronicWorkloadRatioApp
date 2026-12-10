@@ -65,12 +65,27 @@ public static class ActivityDetailFetcher
         return true;
     }
 
-    /// <summary>Downloads and applies the file of each activity in turn. Returns how many had power or GPS.</summary>
+    /// <summary>How many server errors in a row stop a download (Garmin is probably having trouble).</summary>
+    public const int MaxErrorsInARow = 5;
+
+    /// <summary>
+    /// Whether an error is about this one activity, so the download skips it and carries on: Garmin has no file for
+    /// it (404/410, e.g. an activity entered by hand) or sent one without a .fit inside.
+    /// </summary>
+    public static bool OnlyThisActivity(GarminException ex) =>
+        ex.NoFile || ex.Status is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.Gone
+            or System.Net.HttpStatusCode.NoContent or System.Net.HttpStatusCode.BadRequest;
+
+    /// <summary>
+    /// Downloads and applies the file of each activity in turn. Activities Garmin has no file for are skipped (and
+    /// not asked for again); a server error skips the activity for now, and <see cref="MaxErrorsInARow"/> of them in a
+    /// row stop the download, as do errors that affect every request (key, connection, rate limit).
+    /// </summary>
     /// <param name="fetched">Called after each activity (on a worker thread), e.g. to save its track straight away.</param>
-    public static async Task<int> FetchAsync(GarminConnectService garmin, IReadOnlyList<Workout> rides,
+    public static async Task<DetailFetchResult> FetchAsync(GarminConnectService garmin, IReadOnlyList<Workout> rides,
         IProgress<(int Done, int Total)>? progress, CancellationToken ct, Action<Workout>? fetched = null)
     {
-        int got = 0;
+        int got = 0, noFile = 0, failed = 0, errorsInARow = 0;
         for (int i = 0; i < rides.Count; i++)
         {
             ct.ThrowIfCancellationRequested();
@@ -80,15 +95,34 @@ public static class ActivityDetailFetcher
                 var fit = await garmin.DownloadFitAsync(rides[i].GarminActivityId!.Value, ct).ConfigureAwait(false);
                 if (ApplyFit(rides[i], fit)) got++;
                 fetched?.Invoke(rides[i]);
+                errorsInARow = 0;
             }
             catch (InvalidDataException)
             {
                 rides[i].PowerDataFetched = true; // unreadable file: don't keep retrying it
                 rides[i].TrackFetched = true;
+                errorsInARow = 0;
+            }
+            catch (GarminException ex) when (OnlyThisActivity(ex))
+            {
+                rides[i].PowerDataFetched = true; // nothing to download for this one: don't ask again
+                rides[i].TrackFetched = true;
+                noFile++;
+                errorsInARow = 0;
+            }
+            catch (GarminException ex) when (ex.Status is { } st && (int)st >= 500 && ++errorsInARow < MaxErrorsInARow)
+            {
+                failed++; // left as it is, so a later download tries it again
             }
             await Task.Delay(250, ct).ConfigureAwait(false); // be gentle with Garmin
         }
         progress?.Report((rides.Count, rides.Count));
-        return got;
+        return new DetailFetchResult(got, noFile, failed);
     }
 }
+
+/// <summary>
+/// How a download of activity files went: how many had power or GPS, how many Garmin had no file for, and how many
+/// failed for now (tried again next time).
+/// </summary>
+public sealed record DetailFetchResult(int Got, int NoFile, int Failed);

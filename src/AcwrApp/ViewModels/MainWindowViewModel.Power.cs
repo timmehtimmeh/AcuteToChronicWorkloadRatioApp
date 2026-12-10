@@ -83,18 +83,19 @@ public sealed partial class MainWindowViewModel
                 DetailsStatus = Power.FetchStatus;
                 DetailsProgress(p.Done, p.Total);
             });
-            int got = await ActivityDetailFetcher.FetchAsync(_garmin, rides, progress, CancellationToken.None,
+            var r = await ActivityDetailFetcher.FetchAsync(_garmin, rides, progress, CancellationToken.None,
                 w => { if (Tracks.SavePending(new[] { w }) > 0) RaiseTracksChanged(); });
-            StatusText = $"Power and GPS data downloaded for {got} of {rides.Count} activities.";
+            StatusText = $"GPS tracks and power data downloaded for {rides.Count - r.NoFile - r.Failed:#,0} of {rides.Count:#,0} activities" +
+                         (r.NoFile > 0 ? $"; Garmin has no file for {r.NoFile:#,0}" : "") +
+                         (r.Failed > 0 ? $"; {r.Failed:#,0} failed and will be tried again on the next sync" : "") + ".";
             ok = true;
-        }
-        catch (Core.Garmin.GarminException ex)
-        {
-            StatusText = "Power data download stopped: " + ex.Message;
         }
         catch (Exception ex)
         {
-            StatusText = "Power data download stopped: " + ex.Message;
+            int done = Math.Max(_detailsDone, 0);
+            _ringNote = $"The download of GPS tracks and power data stopped after {done:#,0} of {rides.Count:#,0}: {ex.Message} " +
+                        "Sync Garmin carries on from where it stopped.";
+            StatusText = "GPS track and power data download stopped: " + ex.Message;
         }
         finally
         {
