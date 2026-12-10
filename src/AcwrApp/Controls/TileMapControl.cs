@@ -32,19 +32,33 @@ public sealed class TileMapControl : Control
 
     /// <summary>Other rides, drawn thin and faint under <see cref="Tracks"/> (not fitted to).</summary>
     public IReadOnlyList<IReadOnlyList<GeoPoint>>? FaintTracks { get => GetValue(FaintTracksProperty); set => SetValue(FaintTracksProperty, value); }
+
+    public static readonly StyledProperty<IReadOnlyList<MapHighlight>?> HighlightsProperty =
+        AvaloniaProperty.Register<TileMapControl, IReadOnlyList<MapHighlight>?>(nameof(Highlights));
+
+    /// <summary>Rides drawn on top in their own colours (the ones a click picked).</summary>
+    public IReadOnlyList<MapHighlight>? Highlights { get => GetValue(HighlightsProperty); set => SetValue(HighlightsProperty, value); }
+
+    /// <summary>
+    /// A click on the map (not a drag): where, and how many metres one screen pixel covers there (for "near the
+    /// click").
+    /// </summary>
+    public event Action<GeoPoint, double>? MapClicked;
+
+    private List<GeoBounds?>? _faintBoxes; // each faint track's box, to skip the ones off screen
     public MapStyle MapStyle { get => GetValue(MapStyleProperty); set => SetValue(MapStyleProperty, value); }
     public TileCache? Tiles { get => GetValue(TilesProperty); set => SetValue(TilesProperty, value); }
     public Color TrackColor { get => GetValue(TrackColorProperty); set => SetValue(TrackColorProperty, value); }
 
     private double _lat = 32.74, _lon = -117.14, _zoom = 11; // San Diego until there's a track
-    private Point? _dragStart;
+    private Point? _dragStart, _pressAt;
     private (double Lat, double Lon) _dragCenter;
     private readonly Dictionary<string, Bitmap?> _bitmaps = new();
     private readonly HashSet<string> _loading = new();
 
     static TileMapControl()
     {
-        AffectsRender<TileMapControl>(FaintTracksProperty, TracksProperty, MapStyleProperty, TrackColorProperty);
+        AffectsRender<TileMapControl>(FaintTracksProperty, HighlightsProperty, TracksProperty, MapStyleProperty, TrackColorProperty);
     }
 
     public TileMapControl()
@@ -83,9 +97,23 @@ public sealed class TileMapControl : Control
         ViewChanged?.Invoke();
     }
 
+    /// <summary>Shows <paramref name="area"/> as large as fits.</summary>
+    public void FitTo(GeoBounds area)
+    {
+        if (Bounds.Width < 10 || Bounds.Height < 10) { _pendingFit = area; return; }
+        var bounds = area.Pad(0.05);
+        _zoom = Math.Min(WebMercator.ZoomToFit(bounds, Bounds.Width, Bounds.Height, 17), TileCache.MaxZoom);
+        _lat = WebMercator.Lat((WebMercator.Y(bounds.North, _zoom) + WebMercator.Y(bounds.South, _zoom)) / 2, _zoom);
+        _lon = bounds.CenterLon;
+        _pendingFit = null;
+        InvalidateVisual();
+        ViewChanged?.Invoke();
+    }
+    private GeoBounds? _pendingFit;
+
     public void FitToTracks()
     {
-        if (Tracks is null || Bounds.Width < 10 || Bounds.Height < 10) return;
+        if (Tracks is not { Count: > 0 } || Bounds.Width < 10 || Bounds.Height < 10) return;
         var b = GeoBounds.Of(Tracks.SelectMany(t => t));
         if (b is not { } bounds) return;
         bounds = bounds.Pad(0.08);
@@ -100,7 +128,13 @@ public sealed class TileMapControl : Control
     {
         base.OnPropertyChanged(change);
         if (change.Property == TracksProperty) FitToTracks();
-        if (change.Property == BoundsProperty && change.OldValue is Rect old && (old.Width < 10 || old.Height < 10)) FitToTracks();
+        if (change.Property == FaintTracksProperty)
+            _faintBoxes = FaintTracks?.Select(t => GeoBounds.Of(t)).ToList();
+        if (change.Property == BoundsProperty && change.OldValue is Rect old && (old.Width < 10 || old.Height < 10))
+        {
+            if (_pendingFit is { } area) FitTo(area);
+            else FitToTracks();
+        }
     }
 
     private Point ToScreen(double lat, double lon)
@@ -121,8 +155,13 @@ public sealed class TileMapControl : Control
             var thin = new Pen(new SolidColorBrush(Color.Parse("#F97316"), MapStyle == MapStyle.Dark ? 0.45 : 0.38), 2,
                 lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
             var view = new Rect(Bounds.Size).Inflate(50);
-            foreach (var t in faint.Where(t => t.Count > 1))
+            var onScreen = ViewBounds.Pad(0.1);
+            for (int k = 0; k < faint.Count; k++)
             {
+                var t = faint[k];
+                if (t.Count < 2) continue;
+                if (_faintBoxes is { } boxes && k < boxes.Count && boxes[k] is { } fb &&
+                    (fb.North < onScreen.South || fb.South > onScreen.North || fb.East < onScreen.West || fb.West > onScreen.East)) continue;
                 var geo = new StreamGeometry();
                 bool any = false;
                 using (var g = geo.Open())
@@ -159,6 +198,22 @@ public sealed class TileMapControl : Control
                 ctx.DrawGeometry(null, pen, geo);
                 ctx.DrawEllipse(new SolidColorBrush(Color.Parse("#2F9E55")), new Pen(Brushes.White, 2), ToScreen(t[0].Lat, t[0].Lon), 6, 6);
                 ctx.DrawEllipse(new SolidColorBrush(Color.Parse("#1F2937")), new Pen(Brushes.White, 2), ToScreen(t[^1].Lat, t[^1].Lon), 6, 6);
+            }
+        }
+
+        if (Highlights is { Count: > 0 } hl)
+        {
+            foreach (var h in hl.Where(h => h.Points.Count > 1))
+            {
+                var geo = new StreamGeometry();
+                using (var g = geo.Open())
+                {
+                    g.BeginFigure(ToScreen(h.Points[0].Lat, h.Points[0].Lon), false);
+                    for (int i = 1; i < h.Points.Count; i++) g.LineTo(ToScreen(h.Points[i].Lat, h.Points[i].Lon));
+                    g.EndFigure(false);
+                }
+                ctx.DrawGeometry(null, new Pen(new SolidColorBrush(Colors.White, 0.9), 7, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), geo);
+                ctx.DrawGeometry(null, new Pen(new SolidColorBrush(h.Color), 4, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), geo);
             }
         }
 
@@ -232,6 +287,7 @@ public sealed class TileMapControl : Control
         base.OnPointerPressed(e);
         if (e.ClickCount == 2) { ZoomBy(1, e.GetPosition(this)); return; }
         _dragStart = e.GetPosition(this);
+        _pressAt = _dragStart;
         _dragCenter = (_lat, _lon);
         e.Pointer.Capture(this);
         Cursor = new Cursor(StandardCursorType.SizeAll);
@@ -255,6 +311,19 @@ public sealed class TileMapControl : Control
         e.Pointer.Capture(null);
         Cursor = Cursor.Default;
         ViewChanged?.Invoke();
+        // A click, not a drag: report where.
+        if (_pressAt is { } at && e.InitialPressMouseButton == MouseButton.Left)
+        {
+            var p = e.GetPosition(this);
+            if (Math.Abs(p.X - at.X) + Math.Abs(p.Y - at.Y) < 5)
+            {
+                double cx = WebMercator.X(_lon, _zoom) + (p.X - Bounds.Width / 2), cy = WebMercator.Y(_lat, _zoom) + (p.Y - Bounds.Height / 2);
+                var geo = new GeoPoint(WebMercator.Lat(cy, _zoom), WebMercator.Lon(cx, _zoom));
+                double metersPerPixel = 156_543.034 * Math.Cos(geo.Lat * Math.PI / 180) / Math.Pow(2, _zoom) * (256.0 / WebMercator.TileSize);
+                MapClicked?.Invoke(geo, metersPerPixel);
+            }
+        }
+        _pressAt = null;
     }
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
@@ -264,3 +333,6 @@ public sealed class TileMapControl : Control
         e.Handled = true;
     }
 }
+
+/// <summary>A ride drawn on top of a map in its own colour.</summary>
+public sealed record MapHighlight(IReadOnlyList<GeoPoint> Points, Color Color);

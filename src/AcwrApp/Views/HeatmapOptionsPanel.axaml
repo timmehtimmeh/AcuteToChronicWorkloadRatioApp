@@ -77,7 +77,11 @@
             <TextBlock Text="Text" FontWeight="SemiBold" />
             <TextBox Text="{Binding TitleText}" Watermark="Your own title (optional), e.g. 2026 on the bike"
                      ToolTip.Tip="Drawn in larger letters above the caption" />
-            <CheckBox Content="Caption (number of rides, dates, distance)" IsChecked="{Binding ShowCaption}" />
+            <Grid ColumnDefinitions="*,Auto">
+              <CheckBox Content="Caption (number of rides, dates, distance)" IsChecked="{Binding ShowCaption}" />
+              <ComboBox Grid.Column="1" ItemsSource="{Binding DistanceUnitOptions}" SelectedIndex="{Binding DistanceUnitIndex}"
+                        Width="96" Margin="8,0,0,0" IsEnabled="{Binding ShowCaption}" ToolTip.Tip="The caption's distance in kilometres or miles" />
+            </Grid>
             <Grid ColumnDefinitions="*,Auto">
               <ComboBox ItemsSource="{Binding CaptionColorOptions}" SelectedIndex="{Binding CaptionColorIndex}"
                         HorizontalAlignment="Stretch" ToolTip.Tip="Colour of the title and caption" />

@@ -96,8 +96,8 @@ public static class HeatmapSelection
         }
     }
 
-    /// <summary>"253 rides · Jan 2025 – Dec 2026".</summary>
-    public static string Caption(IReadOnlyList<Workout> picked, bool ridesOnly)
+    /// <summary>"253 rides · Jan 2025 – Dec 2026 · 9,480 km" (or miles).</summary>
+    public static string Caption(IReadOnlyList<Workout> picked, bool ridesOnly, bool miles = false)
     {
         if (picked.Count == 0) return "";
         var first = picked.Min(w => w.StartLocal);
@@ -106,7 +106,8 @@ public static class HeatmapSelection
         string span = first.ToString("MMM yyyy") == last.ToString("MMM yyyy")
             ? last.ToString("MMM yyyy")
             : $"{first:MMM yyyy} – {last:MMM yyyy}";
-        double km = picked.Sum(w => w.DistanceMeters ?? 0) / 1000;
-        return $"{picked.Count:#,0} {noun} · {span}" + (km > 0 ? $" · {km:#,0} km" : "");
+        double meters = picked.Sum(w => w.DistanceMeters ?? 0);
+        string distance = meters <= 0 ? "" : miles ? $" · {meters / 1609.344:#,0} mi" : $" · {meters / 1000:#,0} km";
+        return $"{picked.Count:#,0} {noun} · {span}" + distance;
     }
 }

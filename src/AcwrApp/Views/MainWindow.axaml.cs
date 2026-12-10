@@ -19,6 +19,17 @@ public partial class MainWindow : Window
         // ride map where it is (for "As shown on the ride map").
         PreviewMap.ViewChanged += b => Vm?.Heatmap?.OnPreviewMoved(b);
         RideMapControl.ViewChanged += () => { if (Vm is { } vm) vm.LastMapView = RideMapControl.ViewBounds; };
+        // Rides map: a click picks the rides passing there; "fit" goes to where you ride most.
+        RideMapControl.MapClicked += (at, mpp) => Vm?.RidesMap?.PickAt(at, mpp);
+        DataContextChanged += (_, _) =>
+        {
+            if (Vm is { } vm)
+                vm.PropertyChanged += (_, e) =>
+                {
+                    if (e.PropertyName == nameof(MainWindowViewModel.RidesMap) && vm.RidesMap is { } rm)
+                        rm.FitAllRequested += () => { if (rm.AllArea is { } a) RideMapControl.FitTo(a); };
+                };
+        };
     }
 
     private MainWindowViewModel? Vm => DataContext as MainWindowViewModel;
@@ -99,13 +110,16 @@ public partial class MainWindow : Window
                 wa.X + (int)((wa.Width - w * screen.Scaling) / 2), wa.Y + (int)((wa.Height - h * screen.Scaling) / 2));
         }
     }
-    // ---- Map view (ride) ----
+    // ---- Rides map ----
 
-    private void OnBackToCalendar(object? sender, RoutedEventArgs e) => Vm?.ShowCalendarViewCommand.Execute().Subscribe();
-    private void OnShowHeatmap(object? sender, RoutedEventArgs e) => Vm?.ShowHeatmap();
     private void OnRideMapZoomIn(object? sender, RoutedEventArgs e) => RideMapControl.ZoomBy(1);
     private void OnRideMapZoomOut(object? sender, RoutedEventArgs e) => RideMapControl.ZoomBy(-1);
-    private void OnRideMapFit(object? sender, RoutedEventArgs e) => RideMapControl.FitToTracks();
+
+    private void OnRideMapFit(object? sender, RoutedEventArgs e)
+    {
+        if (Vm?.RidesMap is { HasFocus: false, AllArea: { } all }) RideMapControl.FitTo(all);
+        else RideMapControl.FitToTracks();
+    }
 
     /// <summary>
     /// Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z too; ⌘ on macOS). A text box that's being edited gets the keys first and
@@ -125,9 +139,10 @@ public partial class MainWindow : Window
         bool cmd = command.HasFlag(KeyModifiers.Control) || command.HasFlag(KeyModifiers.Meta);
         if (!cmd) return;
         bool shift = command.HasFlag(KeyModifiers.Shift);
-        // Ctrl+1 / Ctrl+2: the Calendar | Map switch.
+        // Ctrl+1 / 2 / 3: the Calendar | Heatmap | Rides switch.
         if (!shift && e.Key is Key.D1 or Key.NumPad1) { vm.View = MainView.Calendar; e.Handled = true; return; }
-        if (!shift && e.Key is Key.D2 or Key.NumPad2) { vm.ShowHeatmap(); e.Handled = true; return; }
+        if (!shift && e.Key is Key.D2 or Key.NumPad2) { vm.View = MainView.Heatmap; e.Handled = true; return; }
+        if (!shift && e.Key is Key.D3 or Key.NumPad3) { vm.View = MainView.Rides; e.Handled = true; return; }
         if (e.Key == Key.Z && !shift) { vm.Undo(); e.Handled = true; }
         else if (e.Key == Key.Y || (e.Key == Key.Z && shift)) { vm.Redo(); e.Handled = true; }
     }

@@ -201,32 +201,36 @@ The **Power** tab in the right-hand panel shows your power curve: the best avera
 
 ## Ride maps and heatmaps
 
-Everything happens in the one window. The **Calendar | Map** switch in the toolbar changes what fills it (Ctrl+1 / Ctrl+2). Switching back to Calendar leaves everything where it was.
+Everything happens in the one window. The **Calendar | Heatmap | Rides** switch in the toolbar changes what fills it (Ctrl+1 / Ctrl+2 / Ctrl+3). Switching back to Calendar leaves everything where it was.
 
-**Show map** on a ride's card in the day panel switches to Map and shows that ride's GPS track in blue.
-- Your other rides around it are drawn faintly behind it; untick **Show my other rides** to hide them.
-- The ride's day stays open in the side panel, so you can set its RPE or notes while you look.
-- Drag to move around, and scroll or use − / + to zoom. **Fit ride** shows the whole ride again.
-- The map can be the standard street map, a light grey one or a dark one.
-- **‹ Back to the calendar** and **Heatmap of all rides** are on the ride's card.
+**Rides** is a street map of all your rides with GPS tracks: the last 365 days, or pick the last 90 days or all rides.
+- **Click a line** to see which ride it is: its date, time, length, TSS and RPE, with **Show this ride** and **Go to** its day in the calendar.
+- **Overlapping rides:** where several pass close together, each is drawn in its own colour and listed with a matching dot. If more than six pass there, the six closest are coloured.
+- **Show map** on a ride's card in the day panel opens the same map with that ride in focus, in blue. Your other rides stay faint behind it; untick **Show my other rides** to hide them.
+- **The focused ride's card:**
+  - **‹ Earlier ride** and **Later ride ›** step through your rides.
+  - **Show all rides** goes back to the whole map.
+  - **Go to** goes to the ride's day in the calendar.
+- **The ride's day** stays open in the side panel, so you can set its RPE or notes while you look.
+- **Moving around:** drag to move, and scroll or use − / + to zoom. **Fit** shows the ride in focus, or where you ride most. The map can be the standard street map, a light grey one or a dark one.
 
-![A ride in the Map view, on the dark map, with other rides faint behind it and its day in the side panel](docs/screenshot-map.png)
+![The Rides map: a click where several rides pass colours each one and lists them](docs/screenshot-map.png)
 
-**Map** in the toolbar shows a heatmap of everywhere you've ridden, where the calendar and chart were, with its options in the side panel. **Export…** saves it as a PNG. Roads you've ridden more often glow hotter. Each ride counts once per spot, so 80 laps of the velodrome count as one visit, not 80. The pull-downs (defaults in bold):
+**Heatmap** in the toolbar shows a heatmap of everywhere you've ridden, where the calendar and chart were, with its options in the side panel. **Export…** saves it as a PNG. Roads you've ridden more often glow hotter. Each ride counts once per spot, so 80 laps of the velodrome count as one visit, not 80. The pull-downs (defaults in bold):
 
 | Option | Choices |
 |---|---|
 | Which rides | Last 30 days, last 90 days, **last 365 days**, this year, a year you choose (type it in), last 50 rides, last 200 rides, all rides |
 | Activities | **Rides only**, or every activity with GPS (runs, hikes…); **Include virtual rides** (off to start with) adds Zwift, MyWhoosh and other virtual rides, whose tracks are of the game's map |
-| Map area | **Where I ride most** (the busiest area, ignoring one-off trips more than 40 km away), fit every ride, the same area you were last looking at on a ride's map, or **as shown in the preview** (picked for you when you pan or zoom it) |
+| Map area | **Where I ride most** (the busiest area, ignoring one-off trips more than 40 km away), fit every ride, the same area you were last looking at on the Rides map, or **as shown in the preview** (picked for you when you pan or zoom it) |
 | Background | **Dark map**, light map, street map, plain black, or transparent (for putting over something else) |
 | Heat colours | **Fire**, Ice, Sunset, Neon green, Viridis, White, Ink (dark lines for light maps) |
 | Image size | **1920 × 1080**, 3840 × 2160 (4K), 2048 × 2048 (square), 1290 × 2796 (phone wallpaper) |
 | Text | Your own title (optional), drawn larger above the caption |
-| Caption | **On**: number of rides, the date span and the distance |
+| Caption | **On**: number of rides, the date span and the distance, in **km** or miles (remembered) |
 | Text colour | **Automatic** (white on dark maps, dark grey on light ones), white, black, the heat colour, or any colour from a picker |
 
-The preview draws as soon as the window opens and redraws whenever you change an option. **Drag it to move the map, and scroll (or double-click) to zoom**; the arrow keys and + / − work too once you've clicked it. The picture moves straight away and sharpens a moment after you stop, and Export saves exactly what's in the frame. Picking another map area puts the view back. While tracks are downloading from Garmin it refreshes every few seconds, so you can watch the map fill in. **Export…** saves it at full size. **Export all rides…** is a shortcut that uses every ride with GPS and fits the map to all of them, with the colours and size you've picked.
+The preview draws as soon as you open the heatmap and redraws whenever you change an option. **Drag it to move the map, and scroll (or double-click) to zoom**; the arrow keys and + / − work too once you've clicked it. The picture moves straight away and sharpens a moment after you stop, and Export saves exactly what's in the frame. Picking another map area puts the view back. While tracks are downloading from Garmin it refreshes every few seconds, so you can watch the map fill in. **Export…** saves it at full size. **Export all rides…** is a shortcut that uses every ride with GPS and fits the map to all of them, with the colours and size you've picked.
 
 Notes:
 
@@ -330,7 +334,7 @@ The folder is `%LOCALAPPDATA%\WorkloadRatio` on Windows (earlier versions used `
 | Power curve, fitted model (OmPD), FTP estimate, Garmin power download | `src/AcwrApp.Core/Power/` (`PowerCurve`, `PowerModel`, `FtpEstimator`, `ActivityDetailFetcher`) |
 | GPS tracks, map maths, heatmap ride and area selection | `src/AcwrApp.Core/Maps/` (`Track`, `TrackStore`, `WebMercator`, `HeatmapSelection`) |
 | Map tiles, heatmap drawing | `src/AcwrApp/Services/Maps/` (`TileCache`, `HeatmapRenderer`) |
-| Map view (heatmap and ride maps) | `src/AcwrApp/Controls/TileMapControl.cs`, `src/AcwrApp/Controls/HeatmapPreviewControl.cs`, `src/AcwrApp/Views/HeatmapOptionsPanel.axaml`, `src/AcwrApp/ViewModels/MainWindowViewModel.View.cs` |
+| Heatmap and Rides map | `src/AcwrApp/Controls/TileMapControl.cs`, `src/AcwrApp/ViewModels/RidesMapViewModel.cs`, `src/AcwrApp.Core/Maps/RidePicker.cs`, `src/AcwrApp/Controls/HeatmapPreviewControl.cs`, `src/AcwrApp/Views/HeatmapOptionsPanel.axaml`, `src/AcwrApp/ViewModels/MainWindowViewModel.View.cs` |
 | Power tab and chart | `src/AcwrApp/ViewModels/PowerViewModel.cs`, `src/AcwrApp/Controls/PowerCurveChart.cs` |
 | Storage and merging | `src/AcwrApp.Core/WorkoutStore.cs` |
 | Garmin Personal API | `src/AcwrApp.Core/Garmin/` (`GarminConnectService`, `GarminActivityParser`, `GarminFtpParser`, `GarminSync`) |

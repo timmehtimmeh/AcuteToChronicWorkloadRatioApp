@@ -193,6 +193,7 @@ public class HeatmapSelectionTests
     {
         var picked = new[] { W(1), W(200) };
         Assert.Equal("2 rides · May 2026 – Dec 2026 · 80 km", HeatmapSelection.Caption(picked, true));
+        Assert.Equal("2 rides · May 2026 – Dec 2026 · 50 mi", HeatmapSelection.Caption(picked, true, miles: true));
     }
 
     [Fact]

@@ -72,6 +72,9 @@ public sealed class AppSettings
     public DateOnly? ImportFrom { get; set; }
     public DateOnly? ImportTo { get; set; }
 
+    /// <summary>Show distances in miles rather than kilometres (the heatmap's caption).</summary>
+    public bool DistanceInMiles { get; set; }
+
     /// <summary>Leave virtual rides (Zwift, MyWhoosh…) out when getting activities from Garmin.</summary>
     public bool GarminSkipVirtual { get; set; }
 

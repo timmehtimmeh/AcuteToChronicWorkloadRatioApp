@@ -204,6 +204,23 @@ public sealed class HeatmapViewModel : ReactiveObject
     public int SizeIndex { get => _sizeIndex; set => Set(ref _sizeIndex, value); }
     public bool ShowCaption { get => _showCaption; set => Set(ref _showCaption, value); }
 
+    public IReadOnlyList<string> DistanceUnitOptions { get; } = new[] { "km", "miles" };
+
+    /// <summary>The caption's distance in km (0) or miles (1); remembered.</summary>
+    public int DistanceUnitIndex
+    {
+        get => _host.Settings.DistanceInMiles ? 1 : 0;
+        set
+        {
+            bool miles = value == 1;
+            if (miles == _host.Settings.DistanceInMiles) return;
+            _host.Settings.DistanceInMiles = miles;
+            _host.SaveSettings();
+            this.RaisePropertyChanged();
+            SchedulePreview(OptionDelay);
+        }
+    }
+
     private string _titleText = "";
     private int _captionColorIndex;
     private Avalonia.Media.Color _customCaptionColor = Avalonia.Media.Color.Parse("#FF8A00");
@@ -464,7 +481,7 @@ public sealed class HeatmapViewModel : ReactiveObject
                 double f = Math.Min(1, 960.0 / Math.Max(w, h));
                 (w, h) = ((int)(w * f), (int)(h * f));
             }
-            var caption = HeatmapSelection.Caption(picked, _activityIndex == 0);
+            var caption = HeatmapSelection.Caption(picked, _activityIndex == 0, _host.Settings.DistanceInMiles);
             // A panned/zoomed view is shown exactly, edge to edge; the others get a small border.
             var opts = new HeatmapOptions(w, h, Styles[_styleIndex], HeatPalette.All[_colorIndex], bounds, _showCaption ? caption : "",
                 Margin: custom ? 1.0 : 0.96, CaptionColor: CaptionColor, Title: _titleText);

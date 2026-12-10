@@ -13,7 +13,7 @@ public sealed partial class MainWindowViewModel
     public GeoBounds? LastMapView { get; set; }
 
     /// <summary>
-    /// Shows a ride's GPS track in the Map view. If its track hasn't been downloaded from Garmin yet, gets that one first.
+    /// Shows a ride's GPS track on the Rides map, in focus. If its track hasn't been downloaded from Garmin yet, gets that one first.
     /// </summary>
     public async Task ShowRideMapAsync(Workout ride)
     {
@@ -44,7 +44,7 @@ public sealed partial class MainWindowViewModel
             return;
         }
         StatusText = "";
-        ShowRideInMap(new RideMapViewModel(ride, points, MapTiles, _rideMap?.MapStyle ?? MapStyle.Street));
+        ShowRideInMap(ride, points);
     }
 
     /// <summary>Fetches one calendar year from Garmin (for a heatmap of an older year); see <see cref="ImportFromGarminAsync"/>.</summary>

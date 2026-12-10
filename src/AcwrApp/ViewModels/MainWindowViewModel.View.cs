@@ -4,22 +4,24 @@ using ReactiveUI;
 
 namespace AcwrApp.ViewModels;
 
-/// <summary>Which view fills the main window: the calendar (with the ratio chart) or the map.</summary>
+/// <summary>What fills the main window: the calendar (with the ratio chart), the heatmap, or the Rides map.</summary>
 public enum MainView
 {
     Calendar,
-    Map,
+    Heatmap,
+    Rides,
 }
 
 /// <summary>
-/// The Calendar | Map switch. Map shows the heatmap of your rides (its options take the side panel), or one ride's
-/// track when you pressed Show map on a workout (the day stays in the side panel).
+/// The Calendar | Heatmap | Rides switch. The heatmap's options take the side panel; with the Rides map the day stays
+/// in the side panel.
 /// </summary>
 public partial class MainWindowViewModel
 {
     private MainView _view = MainView.Calendar;
     private HeatmapViewModel? _heatmap;
-    private RideMapViewModel? _rideMap;
+    private RidesMapViewModel? _ridesMap;
+    private bool _ridesStale;
 
     public MainView View
     {
@@ -28,47 +30,32 @@ public partial class MainWindowViewModel
         {
             if (_view == value) return;
             _view = value;
-            if (value == MainView.Calendar) RideMap = null;
-            if (value == MainView.Map && RideMap == null) EnsureHeatmap();
-            if (_heatmap != null) _heatmap.IsActive = IsHeatmapShowing;
+            if (value == MainView.Heatmap) EnsureHeatmap();
+            if (value == MainView.Rides) EnsureRidesMap();
+            if (_heatmap != null) _heatmap.IsActive = value == MainView.Heatmap;
             this.RaisePropertyChanged(nameof(View));
-            RaiseViewFlags();
+            this.RaisePropertyChanged(nameof(IsCalendarView));
+            this.RaisePropertyChanged(nameof(IsHeatmapShowing));
+            this.RaisePropertyChanged(nameof(IsRidesShowing));
         }
     }
 
     public bool IsCalendarView => _view == MainView.Calendar;
-    public bool IsMapView => _view == MainView.Map;
-    public bool IsHeatmapShowing => _view == MainView.Map && _rideMap == null;
-    public bool IsRideMapShowing => _view == MainView.Map && _rideMap != null;
+    public bool IsHeatmapShowing => _view == MainView.Heatmap;
+    public bool IsRidesShowing => _view == MainView.Rides;
 
-    /// <summary>The heatmap, made the first time Map is opened (it loads tracks) and kept after that.</summary>
+    /// <summary>The heatmap, made the first time it's shown (it loads tracks) and kept after that.</summary>
     public HeatmapViewModel? Heatmap => _heatmap;
 
-    /// <summary>The ride shown in the Map view, or null for the heatmap.</summary>
-    public RideMapViewModel? RideMap
-    {
-        get => _rideMap;
-        private set
-        {
-            this.RaiseAndSetIfChanged(ref _rideMap, value);
-            if (_heatmap != null) _heatmap.IsActive = IsHeatmapShowing;
-            RaiseViewFlags();
-        }
-    }
+    /// <summary>The Rides map, made the first time it's shown and kept after that.</summary>
+    public RidesMapViewModel? RidesMap => _ridesMap;
 
-    private ReactiveCommand<Unit, Unit>? _showCalendarCommand, _showMapCommand;
-    public ReactiveCommand<Unit, Unit> ShowCalendarViewCommand => _showCalendarCommand ??= ReactiveCommand.Create(() => { View = MainView.Calendar; });
+    private ReactiveCommand<Unit, Unit>? _calendarCmd, _heatmapCmd, _ridesCmd;
+    public ReactiveCommand<Unit, Unit> ShowCalendarViewCommand => _calendarCmd ??= ReactiveCommand.Create(() => { View = MainView.Calendar; });
+    public ReactiveCommand<Unit, Unit> ShowHeatmapViewCommand => _heatmapCmd ??= ReactiveCommand.Create(ShowHeatmap);
+    public ReactiveCommand<Unit, Unit> ShowRidesViewCommand => _ridesCmd ??= ReactiveCommand.Create(() => { View = MainView.Rides; });
 
-    /// <summary>The Map button (and "Heatmap of all rides" from a ride): the heatmap.</summary>
-    public ReactiveCommand<Unit, Unit> ShowMapViewCommand => _showMapCommand ??= ReactiveCommand.Create(ShowHeatmap);
-
-    public void ShowHeatmap()
-    {
-        RideMap = null;
-        EnsureHeatmap();
-        View = MainView.Map;
-        _heatmap!.IsActive = true;
-    }
+    public void ShowHeatmap() => View = MainView.Heatmap;
 
     private void EnsureHeatmap()
     {
@@ -77,44 +64,75 @@ public partial class MainWindowViewModel
         this.RaisePropertyChanged(nameof(Heatmap));
     }
 
-    /// <summary>Shows one ride in the Map view, and the rides around it faintly once they've loaded.</summary>
-    private void ShowRideInMap(RideMapViewModel map)
+    private void EnsureRidesMap()
     {
-        RideMap = map;
-        View = MainView.Map;
-        RightTabIndex = 0; // its day stays open beside the map
-        _ = map.LoadOthersAsync(() => OtherTracksNear(map.Ride, map.Tracks));
-    }
-
-    /// <summary>
-    /// The other rides with a GPS track that come near this one (newest first, at most 400, simplified for drawing).
-    /// Virtual rides are left out: their tracks are somewhere else entirely.
-    /// </summary>
-    private IReadOnlyList<IReadOnlyList<GeoPoint>> OtherTracksNear(Workout ride, IReadOnlyList<IReadOnlyList<GeoPoint>> tracks)
-    {
-        if (GeoBounds.Of(tracks.SelectMany(t => t)) is not { } b) return Array.Empty<IReadOnlyList<GeoPoint>>();
-        var near = b.Pad(1.0);
-        var others = _store.Live
-            .Where(w => w.Id != ride.Id && w.HasTrack && !w.IsVirtual)
-            .OrderByDescending(w => w.StartLocal)
-            .ToList();
-        var result = new List<IReadOnlyList<GeoPoint>>();
-        foreach (var w in others)
+        if (_ridesMap == null)
         {
-            if (result.Count >= 400) break;
-            var pts = Tracks.Load(w.Id);
-            if (pts is not { Count: > 1 } || GeoBounds.Of(pts) is not { } ob) continue;
-            if (ob.North < near.South || ob.South > near.North || ob.East < near.West || ob.West > near.East) continue;
-            result.Add(Track.Simplify(pts, 15));
+            _ridesMap = new RidesMapViewModel(this, MapTiles);
+            this.RaisePropertyChanged(nameof(RidesMap));
+            TracksChanged += OnTracksChangedForRides;
+            _ = _ridesMap.LoadAsync();
         }
-        return result;
+        else if (_ridesStale)
+        {
+            _ridesStale = false;
+            _ = _ridesMap.LoadAsync();
+        }
     }
 
-    private void RaiseViewFlags()
+    /// <summary>New tracks: the Rides map reloads them when it's next shown (or soon, if it's showing).</summary>
+    private void OnTracksChangedForRides()
     {
-        this.RaisePropertyChanged(nameof(IsCalendarView));
-        this.RaisePropertyChanged(nameof(IsMapView));
-        this.RaisePropertyChanged(nameof(IsHeatmapShowing));
-        this.RaisePropertyChanged(nameof(IsRideMapShowing));
+        _ridesStale = true;
+        if (!IsRidesShowing) return;
+        _ridesReload?.Cancel();
+        var cts = _ridesReload = new CancellationTokenSource();
+        _ = Later();
+        async Task Later()
+        {
+            try { await Task.Delay(TimeSpan.FromSeconds(4), cts.Token); } catch (OperationCanceledException) { return; }
+            if (_ridesStale && IsRidesShowing && _ridesMap != null) { _ridesStale = false; await _ridesMap.LoadAsync(); }
+        }
+    }
+    private CancellationTokenSource? _ridesReload;
+
+    /// <summary>Puts one ride in focus on the Rides map, with its day in the side panel.</summary>
+    private void ShowRideInMap(Workout ride, IReadOnlyList<GeoPoint> points)
+    {
+        EnsureRidesMap();
+        _ridesMap!.Focus(ride, points);
+        View = MainView.Rides;
+        var day = DateOnly.FromDateTime(ride.StartLocal);
+        if (day < GridStart || day > GridEnd) ShowMonth(new DateOnly(day.Year, day.Month, 1));
+        Select(day);
+        RightTabIndex = 0;
+    }
+
+    /// <summary>Earlier (-1) or later (+1) ride with a GPS track than the one in focus (or the selected day).</summary>
+    public void StepRide(int direction)
+    {
+        var rides = _store.Live
+            .Where(w => !w.IsVirtual && (w.HasTrack || (w.HasGps && w.GarminActivityId != null && _garmin.HasKey)))
+            .OrderBy(w => w.StartLocal)
+            .ToList();
+        if (rides.Count == 0) return;
+        var from = _ridesMap?.Focused?.StartLocal ?? _selectedDate.ToDateTime(direction > 0 ? TimeOnly.MaxValue : TimeOnly.MinValue);
+        var next = direction < 0 ? rides.LastOrDefault(w => w.StartLocal < from) : rides.FirstOrDefault(w => w.StartLocal > from);
+        if (next == null)
+        {
+            StatusText = direction < 0 ? "That's your earliest ride with a GPS track." : "That's your latest ride with a GPS track.";
+            return;
+        }
+        _ = ShowRideMapAsync(next);
+    }
+
+    /// <summary>Back to the calendar on that ride's day, with the day open in the side panel.</summary>
+    public void GoToDay(Workout ride)
+    {
+        var day = DateOnly.FromDateTime(ride.StartLocal);
+        View = MainView.Calendar;
+        if (day < GridStart || day > GridEnd) ShowMonth(new DateOnly(day.Year, day.Month, 1));
+        Select(day);
+        RightTabIndex = 0;
     }
 }

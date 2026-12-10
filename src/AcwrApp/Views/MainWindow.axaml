@@ -39,6 +39,16 @@
       <Setter Property="Background" Value="{DynamicResource CardBrush}" />
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
+    <!-- Cards over the maps -->
+    <Style Selector="Border.mapCard">
+      <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="14,10" />
+      <Setter Property="Margin" Value="14" />
+      <Setter Property="MaxWidth" Value="420" />
+    </Style>
     <Style Selector="PathIcon.stroke">
       <Setter Property="Template">
         <ControlTemplate>
@@ -548,7 +558,7 @@
         </StackPanel>
         </Viewbox>
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-          <!-- Calendar | Map (Ctrl+1 / Ctrl+2) -->
+          <!-- Calendar | Heatmap | Rides (Ctrl+1 / Ctrl+2 / Ctrl+3) -->
           <Border Classes="viewSwitch" Margin="0,0,6,0">
             <StackPanel Orientation="Horizontal" Spacing="2">
               <Button Classes.selected="{Binding IsCalendarView}" Command="{Binding ShowCalendarViewCommand}"
@@ -558,11 +568,18 @@
                   <TextBlock Text="Calendar" VerticalAlignment="Center" />
                 </StackPanel>
               </Button>
-              <Button Classes.selected="{Binding IsMapView}" Command="{Binding ShowMapViewCommand}"
-                      ToolTip.Tip="Heatmap of your rides, and rides opened with Show map (Ctrl+2)">
+              <Button Classes.selected="{Binding IsHeatmapShowing}" Command="{Binding ShowHeatmapViewCommand}"
+                      ToolTip.Tip="A heatmap of where you ride, to export as a picture (Ctrl+2)">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <PathIcon Width="14" Height="14" Data="M12,3 C12,8 6,10 6,15 A6,6 0 0 0 18,15 C18,10 12,8 12,3 Z" Classes="stroke" />
+                  <TextBlock Text="Heatmap" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+              <Button Classes.selected="{Binding IsRidesShowing}" Command="{Binding ShowRidesViewCommand}"
+                      ToolTip.Tip="All your rides on a map: click a line to see which ride it is (Ctrl+3)">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                   <PathIcon Width="14" Height="14" Data="M9,4 L3,6 V20 L9,18 L15,20 L21,18 V4 L15,6 Z M9,4 V18 M15,6 V20" Classes="stroke" />
-                  <TextBlock Text="Map" VerticalAlignment="Center" />
+                  <TextBlock Text="Rides" VerticalAlignment="Center" />
                 </StackPanel>
               </Button>
             </StackPanel>
@@ -768,37 +785,82 @@
             </DockPanel>
         </Border>
       </Panel>
-      <Panel IsVisible="{Binding IsRideMapShowing}">
-        <Border Classes="card" Margin="2,0" Padding="0" ClipToBounds="True" DataContext="{Binding RideMap}" x:DataType="vm:RideMapViewModel">
+      <!-- Rides map: all your rides; click a line to see which ride it is -->
+      <Panel IsVisible="{Binding IsRidesShowing}">
+        <Border Classes="card" Margin="2,0" Padding="0" ClipToBounds="True" DataContext="{Binding RidesMap}" x:DataType="vm:RidesMapViewModel">
           <Grid>
             <c:TileMapControl x:Name="RideMapControl" Tracks="{Binding Tracks}" FaintTracks="{Binding FaintTracks}"
+                              Highlights="{Binding Highlights}"
                               Tiles="{Binding Tiles}" MapStyle="{Binding MapStyle}" TrackColor="#1E78D7" />
-            <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
-                    CornerRadius="10" Padding="14,10" Margin="14" HorizontalAlignment="Left" VerticalAlignment="Top" MaxWidth="420">
+
+            <!-- All rides -->
+            <Border Classes="mapCard" HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="{Binding NoFocus}">
+              <StackPanel Spacing="6">
+                <TextBlock Text="Your rides" FontSize="16" FontWeight="SemiBold" />
+                <ComboBox ItemsSource="{Binding RangeOptions}" SelectedIndex="{Binding RangeIndex}" Width="170" />
+                <TextBlock Text="{Binding CountText}" Classes="muted" FontSize="12.5" TextWrapping="Wrap" />
+                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsLoading}" />
+              </StackPanel>
+            </Border>
+
+            <!-- One ride in focus -->
+            <Border Classes="mapCard" HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="{Binding HasFocus}">
               <StackPanel Spacing="6">
                 <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
                 <TextBlock Text="{Binding Subtitle}" Classes="muted" FontSize="12.5" TextWrapping="Wrap" />
-                <CheckBox IsChecked="{Binding ShowOthers}" ToolTip.Tip="Your other rides around here, drawn faintly behind this one">
-                  <StackPanel>
-                    <TextBlock Text="Show my other rides, faintly" />
-                    <TextBlock Text="{Binding OthersText}" Classes="muted" FontSize="11.5"
-                               IsVisible="{Binding OthersText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                  </StackPanel>
-                </CheckBox>
+                <CheckBox Content="Show my other rides, faintly" IsChecked="{Binding ShowOthers}"
+                          ToolTip.Tip="Your other rides, drawn faintly behind this one" />
                 <WrapPanel>
-                  <Button Content="‹ Back to the calendar" Click="OnBackToCalendar" Margin="0,0,6,4" />
-                  <Button Content="Heatmap of all rides" Click="OnShowHeatmap" Margin="0,0,0,4" />
+                  <Button Content="‹ Earlier ride" Command="{Binding EarlierCommand}" Margin="0,0,6,4" ToolTip.Tip="The ride before this one" />
+                  <Button Content="Later ride ›" Command="{Binding LaterCommand}" Margin="0,0,6,4" ToolTip.Tip="The ride after this one" />
+                </WrapPanel>
+                <WrapPanel>
+                  <Button Content="Show all rides" Command="{Binding ShowAllCommand}" Margin="0,0,6,4" Classes="accent" />
+                  <Button Content="{Binding FocusedDayText}" Command="{Binding GoToFocusedDayCommand}" Margin="0,0,0,4"
+                          ToolTip.Tip="Back to the calendar on this ride's day" />
                 </WrapPanel>
               </StackPanel>
             </Border>
+
+            <!-- What a click picked -->
+            <Border Classes="mapCard" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="14,14,14,34" IsVisible="{Binding HasPicks}">
+              <DockPanel>
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,6">
+                  <TextBlock Text="{Binding PickNote}" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap" />
+                  <Button Grid.Column="1" Content="✕" Command="{Binding ClearPicksCommand}" Padding="8,2" Margin="8,0,0,0"
+                          ToolTip.Tip="Close" />
+                </Grid>
+                <ScrollViewer MaxHeight="320" HorizontalScrollBarVisibility="Disabled">
+                  <ItemsControl ItemsSource="{Binding Picks}" Margin="0,0,14,0">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:PickedRide">
+                        <Grid ColumnDefinitions="Auto,*" Margin="0,4">
+                          <Border Width="14" Height="14" CornerRadius="7" Background="{Binding Brush}" VerticalAlignment="Top" Margin="0,3,10,0" />
+                          <StackPanel Grid.Column="1" Spacing="3">
+                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Details}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
+                            <WrapPanel>
+                              <Button Content="Show this ride" Command="{Binding ShowCommand}" IsVisible="{Binding CanShow}"
+                                      Padding="8,3" FontSize="12.5" Margin="0,0,6,0" />
+                              <Button Content="{Binding DayText}" Command="{Binding GoToDayCommand}" Padding="8,3" FontSize="12.5"
+                                      ToolTip.Tip="Back to the calendar on this ride's day" />
+                            </WrapPanel>
+                          </StackPanel>
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+              </DockPanel>
+            </Border>
+
             <!-- On a solid card, so the buttons show up on every map style -->
-            <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
-                    CornerRadius="10" Padding="6" Margin="14" HorizontalAlignment="Right" VerticalAlignment="Top">
+            <Border Classes="mapCard" Padding="6" HorizontalAlignment="Right" VerticalAlignment="Top">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <ComboBox ItemsSource="{Binding StyleNames}" SelectedIndex="{Binding StyleIndex}" Width="130" />
                 <Button Content="−" Width="34" HorizontalContentAlignment="Center" Click="OnRideMapZoomOut" ToolTip.Tip="Zoom out (or scroll)" />
                 <Button Content="+" Width="34" HorizontalContentAlignment="Center" Click="OnRideMapZoomIn" ToolTip.Tip="Zoom in (or scroll / double-click)" />
-                <Button Content="Fit ride" Click="OnRideMapFit" />
+                <Button Content="Fit" Click="OnRideMapFit" ToolTip.Tip="The ride in focus, or where you ride most" />
               </StackPanel>
             </Border>
           </Grid>
