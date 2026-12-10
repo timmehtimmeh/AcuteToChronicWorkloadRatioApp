@@ -186,13 +186,13 @@ public sealed class RidesMapViewModel : ReactiveObject
 
     /// <summary>The picked rides, drawn on top in their colours.</summary>
     public IReadOnlyList<MapHighlight>? Highlights => _picks.Count == 0 ? null
-        : _picks.Where(p => !p.IsFocused).Select(p => new MapHighlight(p.Points, p.Color)).ToList();
+        : _picks.Where(p => !p.IsFocused && p.IsColoured).Select(p => new MapHighlight(p.Points, p.Color)).ToList();
 
     public ReactiveCommand<Unit, Unit> ClearPicksCommand { get; }
 
     /// <summary>
     /// A click at <paramref name="at"/>: the rides whose lines pass within about 10 screen pixels of it, closest
-    /// first. More than <see cref="PickColors"/> can colour: the closest ones.
+    /// first. All of them are listed; the closest <see cref="PickColors"/>.Length are coloured on the map.
     /// </summary>
     public void PickAt(GeoPoint at, double metersPerPixel)
     {
@@ -200,7 +200,7 @@ public sealed class RidesMapViewModel : ReactiveObject
         var pool = _all.Select(x => x.Track).ToList();
         if (_focused != null && _focusTrack is { Count: > 0 } ft && PickableTrack.Of(_focused.Id, ft[0]) is { } focusPick)
             pool.Insert(0, focusPick);
-        var hits = RidePicker.Near(at, tolerance, pool.DistinctBy(t => t.Id), PickColors.Length);
+        var hits = RidePicker.Near(at, tolerance, pool.DistinctBy(t => t.Id), int.MaxValue);
         if (hits.Count == 0)
         {
             SetPicks(Array.Empty<PickedRide>(), "");
@@ -216,13 +216,18 @@ public sealed class RidesMapViewModel : ReactiveObject
             if (_focused?.Id == id && _focusTrack is { Count: > 0 } f) { ride = _focused; points = f[0]; }
             else if (byId.TryGetValue(id, out var x)) { ride = x.Ride; points = x.Track.Points; }
             else continue;
-            var color = hits.Count == 1 && _focused?.Id != id ? PickColors[0] : PickColors[i % PickColors.Length];
+            // Only the closest few get a colour (and a line on the map); the rest are listed with a plain ring.
+            Color? color = picks.Count < PickColors.Length ? PickColors[picks.Count] : null;
             picks.Add(new PickedRide(ride, points, color, Details(ride, points), _focused?.Id == id,
                 () => _ = _host.ShowRideMapAsync(ride), () => _host.GoToDay(ride)));
         }
-        int near = RidePicker.Near(at, tolerance, pool.DistinctBy(t => t.Id), int.MaxValue).Count;
+        if (picks.Count == 0)
+        {
+            SetPicks(Array.Empty<PickedRide>(), "");
+            return;
+        }
         SetPicks(picks, picks.Count == 1 ? "This ride passes here"
-            : near > picks.Count ? $"{near} rides pass here; the {picks.Count} closest are coloured"
+            : picks.Count > PickColors.Length ? $"{picks.Count} rides pass here; the {PickColors.Length} closest are coloured"
             : $"{picks.Count} rides pass here, each in its own colour");
     }
 
@@ -255,12 +260,18 @@ public sealed class RidesMapViewModel : ReactiveObject
 /// <summary>A ride a click on the map picked: its colour on the map, details, and where it can take you.</summary>
 public sealed class PickedRide
 {
-    public PickedRide(Workout ride, IReadOnlyList<GeoPoint> points, Color color, string details, bool isFocused, Action show, Action goToDay)
+    private static readonly IBrush PlainRing = new SolidColorBrush(Color.Parse("#9CA3AF"));
+
+    /// <param name="color">Its colour on the map, or null for a ride listed but not coloured (beyond the closest few).</param>
+    public PickedRide(Workout ride, IReadOnlyList<GeoPoint> points, Color? color, string details, bool isFocused, Action show, Action goToDay)
     {
         Ride = ride;
         Points = points;
-        Color = color;
-        Brush = new SolidColorBrush(color);
+        IsColoured = color.HasValue;
+        Color = color ?? Colors.Transparent;
+        Brush = color is { } c ? new SolidColorBrush(c) : Brushes.Transparent;
+        RingBrush = color is { } c2 ? new SolidColorBrush(c2) : PlainRing;
+        DotTip = IsColoured ? null : "Not coloured on the map (only the closest few are). Show this ride to see it.";
         Details = details;
         IsFocused = isFocused;
         Title = ride.Name.Length > 0 ? ride.Name : ride.TypeLabel;
@@ -273,6 +284,11 @@ public sealed class PickedRide
     public IReadOnlyList<GeoPoint> Points { get; }
     public Color Color { get; }
     public IBrush Brush { get; }
+    public IBrush RingBrush { get; }
+    public string? DotTip { get; }
+
+    /// <summary>Coloured on the map (one of the closest few); otherwise only listed.</summary>
+    public bool IsColoured { get; }
     public string Title { get; }
     public string Details { get; }
     public string DayText { get; }

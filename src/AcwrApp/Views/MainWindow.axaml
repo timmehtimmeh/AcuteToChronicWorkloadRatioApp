@@ -558,7 +558,7 @@
         </StackPanel>
         </Viewbox>
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-          <!-- Calendar | Heatmap | Rides (Ctrl+1 / Ctrl+2 / Ctrl+3) -->
+          <!-- Calendar | Rides | Heatmap (Ctrl+1 / Ctrl+2 / Ctrl+3) -->
           <Border Classes="viewSwitch" Margin="0,0,6,0">
             <StackPanel Orientation="Horizontal" Spacing="2">
               <Button Classes.selected="{Binding IsCalendarView}" Command="{Binding ShowCalendarViewCommand}"
@@ -568,18 +568,18 @@
                   <TextBlock Text="Calendar" VerticalAlignment="Center" />
                 </StackPanel>
               </Button>
-              <Button Classes.selected="{Binding IsHeatmapShowing}" Command="{Binding ShowHeatmapViewCommand}"
-                      ToolTip.Tip="A heatmap of where you ride, to export as a picture (Ctrl+2)">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                  <PathIcon Width="14" Height="14" Data="M12,3 C12,8 6,10 6,15 A6,6 0 0 0 18,15 C18,10 12,8 12,3 Z" Classes="stroke" />
-                  <TextBlock Text="Heatmap" VerticalAlignment="Center" />
-                </StackPanel>
-              </Button>
               <Button Classes.selected="{Binding IsRidesShowing}" Command="{Binding ShowRidesViewCommand}"
-                      ToolTip.Tip="All your rides on a map: click a line to see which ride it is (Ctrl+3)">
+                      ToolTip.Tip="All your rides on a map: click a line to see which ride it is (Ctrl+2)">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                   <PathIcon Width="14" Height="14" Data="M9,4 L3,6 V20 L9,18 L15,20 L21,18 V4 L15,6 Z M9,4 V18 M15,6 V20" Classes="stroke" />
                   <TextBlock Text="Rides" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+              <Button Classes.selected="{Binding IsHeatmapShowing}" Command="{Binding ShowHeatmapViewCommand}"
+                      ToolTip.Tip="A heatmap of where you ride, to export as a picture (Ctrl+3)">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <PathIcon Width="14" Height="14" Data="M12,3 C12,8 6,10 6,15 A6,6 0 0 0 18,15 C18,10 12,8 12,3 Z" Classes="stroke" />
+                  <TextBlock Text="Heatmap" VerticalAlignment="Center" />
                 </StackPanel>
               </Button>
             </StackPanel>
@@ -835,7 +835,8 @@
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:PickedRide">
                         <Grid ColumnDefinitions="Auto,*" Margin="0,4">
-                          <Border Width="14" Height="14" CornerRadius="7" Background="{Binding Brush}" VerticalAlignment="Top" Margin="0,3,10,0" />
+                          <Border Width="14" Height="14" CornerRadius="7" Background="{Binding Brush}" BorderBrush="{Binding RingBrush}"
+                                  BorderThickness="2" VerticalAlignment="Top" Margin="0,3,10,0" ToolTip.Tip="{Binding DotTip}" />
                           <StackPanel Grid.Column="1" Spacing="3">
                             <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
                             <TextBlock Text="{Binding Details}" Classes="muted" FontSize="12" TextWrapping="Wrap" />

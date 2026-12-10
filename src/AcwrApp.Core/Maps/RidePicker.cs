@@ -12,9 +12,9 @@ public static class RidePicker
 {
     /// <summary>
     /// The tracks that come within <paramref name="toleranceMeters"/> of <paramref name="at"/>, closest first, at most
-    /// <paramref name="max"/> of them (when more pass that close, the closest ones).
+    /// <paramref name="max"/> of them (when more pass that close, the closest ones). All of them by default.
     /// </summary>
-    public static List<(string Id, double Meters)> Near(GeoPoint at, double toleranceMeters, IEnumerable<PickableTrack> tracks, int max = 6)
+    public static List<(string Id, double Meters)> Near(GeoPoint at, double toleranceMeters, IEnumerable<PickableTrack> tracks, int max = int.MaxValue)
     {
         double dLat = toleranceMeters / 111_320.0;
         double dLon = toleranceMeters / (111_320.0 * Math.Max(0.01, Math.Cos(at.Lat * Math.PI / 180)));

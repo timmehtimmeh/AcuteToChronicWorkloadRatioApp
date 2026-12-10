@@ -139,10 +139,10 @@ public partial class MainWindow : Window
         bool cmd = command.HasFlag(KeyModifiers.Control) || command.HasFlag(KeyModifiers.Meta);
         if (!cmd) return;
         bool shift = command.HasFlag(KeyModifiers.Shift);
-        // Ctrl+1 / 2 / 3: the Calendar | Heatmap | Rides switch.
+        // Ctrl+1 / 2 / 3: the Calendar | Rides | Heatmap switch.
         if (!shift && e.Key is Key.D1 or Key.NumPad1) { vm.View = MainView.Calendar; e.Handled = true; return; }
-        if (!shift && e.Key is Key.D2 or Key.NumPad2) { vm.View = MainView.Heatmap; e.Handled = true; return; }
-        if (!shift && e.Key is Key.D3 or Key.NumPad3) { vm.View = MainView.Rides; e.Handled = true; return; }
+        if (!shift && e.Key is Key.D2 or Key.NumPad2) { vm.View = MainView.Rides; e.Handled = true; return; }
+        if (!shift && e.Key is Key.D3 or Key.NumPad3) { vm.View = MainView.Heatmap; e.Handled = true; return; }
         if (e.Key == Key.Z && !shift) { vm.Undo(); e.Handled = true; }
         else if (e.Key == Key.Y || (e.Key == Key.Z && shift)) { vm.Redo(); e.Handled = true; }
     }

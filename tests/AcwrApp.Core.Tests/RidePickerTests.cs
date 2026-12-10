@@ -32,5 +32,9 @@ public class RidePickerTests
         var tracks = Enumerable.Range(0, 20).Select(i => EastWest($"r{i}", i * 0.00002)).ToList(); // 0, 2, 4 … 38 m away
         var hits = RidePicker.Near(Here, 100, tracks, max: 6);
         Assert.Equal(new[] { "r0", "r1", "r2", "r3", "r4", "r5" }, hits.Select(h => h.Id));
+
+        // With no limit, every ride that passes that close, closest first.
+        var all = RidePicker.Near(Here, 100, tracks);
+        Assert.Equal(tracks.Select(t => t.Id), all.Select(h => h.Id));
     }
 }

@@ -13,7 +13,7 @@ public enum MainView
 }
 
 /// <summary>
-/// The Calendar | Heatmap | Rides switch. The heatmap's options take the side panel; with the Rides map the day stays
+/// The Calendar | Rides | Heatmap switch. The heatmap's options take the side panel; with the Rides map the day stays
 /// in the side panel.
 /// </summary>
 public partial class MainWindowViewModel
