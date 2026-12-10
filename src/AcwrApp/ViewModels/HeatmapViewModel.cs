@@ -309,6 +309,23 @@ public sealed class HeatmapViewModel : ReactiveObject
 
     private CancellationTokenSource? _scheduled;
     private bool _drawing, _drawAgain;
+    private bool _isActive = true, _stale;
+
+    /// <summary>
+    /// Whether the heatmap is on screen (the main window's Map view). While it isn't, changes that would redraw the
+    /// preview are only noted, and it redraws once when it's shown again.
+    /// </summary>
+    public bool IsActive
+    {
+        get => _isActive;
+        set
+        {
+            if (_isActive == value) return;
+            _isActive = value;
+            if (!value) _scheduled?.Cancel();
+            else if (_stale) { _stale = false; SchedulePreview(TimeSpan.Zero); }
+        }
+    }
     private TimeSpan _lastDrawTime;
 
     /// <summary>
@@ -317,6 +334,7 @@ public sealed class HeatmapViewModel : ReactiveObject
     /// </summary>
     private void SchedulePreview(TimeSpan delay, bool restart = true)
     {
+        if (!_isActive) { _stale = true; return; } // hidden: redraw once when shown again
         if (_scheduled is { IsCancellationRequested: false } && !restart) return;
         _scheduled?.Cancel();
         var cts = _scheduled = new CancellationTokenSource();

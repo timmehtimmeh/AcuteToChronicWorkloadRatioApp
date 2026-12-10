@@ -5,10 +5,15 @@ using ReactiveUI;
 
 namespace AcwrApp.ViewModels;
 
-/// <summary>The ride map window: one ride's GPS track on a map.</summary>
+/// <summary>
+/// One ride's GPS track on a map, in the main window's Map view; the rides you've done around it can be shown
+/// faintly behind it.
+/// </summary>
 public sealed class RideMapViewModel : ReactiveObject
 {
     private int _styleIndex;
+    private bool _showOthers = true;
+    private IReadOnlyList<IReadOnlyList<GeoPoint>>? _otherTracks;
 
     public RideMapViewModel(Workout ride, IReadOnlyList<GeoPoint> track, TileCache tiles, MapStyle style)
     {
@@ -52,4 +57,38 @@ public sealed class RideMapViewModel : ReactiveObject
     }
 
     public MapStyle MapStyle => Styles[Math.Clamp(_styleIndex, 0, Styles.Length - 1)];
+
+    /// <summary>Show the other rides (faintly) behind this one.</summary>
+    public bool ShowOthers
+    {
+        get => _showOthers;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _showOthers, value);
+            this.RaisePropertyChanged(nameof(FaintTracks));
+        }
+    }
+
+    /// <summary>The other rides near this one, once loaded (in the background).</summary>
+    public IReadOnlyList<IReadOnlyList<GeoPoint>>? FaintTracks => _showOthers ? _otherTracks : null;
+
+    /// <summary>"23 other rides around here", or nothing while they load.</summary>
+    public string OthersText { get; private set; } = "";
+
+    /// <summary>Loads the other rides near this one off the UI thread, then shows them.</summary>
+    public async Task LoadOthersAsync(Func<IReadOnlyList<IReadOnlyList<GeoPoint>>> load)
+    {
+        try
+        {
+            var tracks = await Task.Run(load);
+            _otherTracks = tracks;
+            OthersText = tracks.Count == 0 ? "No other rides around here" : tracks.Count == 1 ? "1 other ride around here" : $"{tracks.Count} other rides around here";
+            this.RaisePropertyChanged(nameof(OthersText));
+            this.RaisePropertyChanged(nameof(FaintTracks));
+        }
+        catch
+        {
+            // Just this ride, then.
+        }
+    }
 }

@@ -14,11 +14,11 @@ public partial class MainWindow : Window
         AddHandler(DragDrop.DropEvent, OnDrop);
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
         Closing += (_, _) => Vm?.SaveNow();
-        DataContextChanged += (_, _) =>
-        {
-            if (Vm is { } vm) vm.RideMapRequested += ShowRideMap;
-            ApplyPanelShares();
-        };
+        DataContextChanged += (_, _) => ApplyPanelShares();
+        // The Map view: the heatmap's preview reports where it's panned to (for "As shown in the preview"), and the
+        // ride map where it is (for "As shown on the ride map").
+        PreviewMap.ViewChanged += b => Vm?.Heatmap?.OnPreviewMoved(b);
+        RideMapControl.ViewChanged += () => { if (Vm is { } vm) vm.LastMapView = RideMapControl.ViewBounds; };
     }
 
     private MainWindowViewModel? Vm => DataContext as MainWindowViewModel;
@@ -99,25 +99,13 @@ public partial class MainWindow : Window
                 wa.X + (int)((wa.Width - w * screen.Scaling) / 2), wa.Y + (int)((wa.Height - h * screen.Scaling) / 2));
         }
     }
-    private RideMapWindow? _rideMap;
+    // ---- Map view (ride) ----
 
-    /// <summary>One map window, reused: clicking another ride's "Show map" swaps the ride in it.</summary>
-    private void ShowRideMap(RideMapViewModel map)
-    {
-        if (_rideMap == null)
-        {
-            _rideMap = new RideMapWindow();
-            _rideMap.Closed += (_, _) => _rideMap = null;
-            _rideMap.ViewChanged += b => { if (Vm is { } vm) vm.LastMapView = b; };
-            _rideMap.DataContext = map;
-            _rideMap.Show(this);
-        }
-        else
-        {
-            _rideMap.DataContext = map;
-            _rideMap.Activate();
-        }
-    }
+    private void OnBackToCalendar(object? sender, RoutedEventArgs e) => Vm?.ShowCalendarViewCommand.Execute().Subscribe();
+    private void OnShowHeatmap(object? sender, RoutedEventArgs e) => Vm?.ShowHeatmap();
+    private void OnRideMapZoomIn(object? sender, RoutedEventArgs e) => RideMapControl.ZoomBy(1);
+    private void OnRideMapZoomOut(object? sender, RoutedEventArgs e) => RideMapControl.ZoomBy(-1);
+    private void OnRideMapFit(object? sender, RoutedEventArgs e) => RideMapControl.FitToTracks();
 
     /// <summary>
     /// Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z too; ⌘ on macOS). A text box that's being edited gets the keys first and
@@ -137,6 +125,9 @@ public partial class MainWindow : Window
         bool cmd = command.HasFlag(KeyModifiers.Control) || command.HasFlag(KeyModifiers.Meta);
         if (!cmd) return;
         bool shift = command.HasFlag(KeyModifiers.Shift);
+        // Ctrl+1 / Ctrl+2: the Calendar | Map switch.
+        if (!shift && e.Key is Key.D1 or Key.NumPad1) { vm.View = MainView.Calendar; e.Handled = true; return; }
+        if (!shift && e.Key is Key.D2 or Key.NumPad2) { vm.ShowHeatmap(); e.Handled = true; return; }
         if (e.Key == Key.Z && !shift) { vm.Undo(); e.Handled = true; }
         else if (e.Key == Key.Y || (e.Key == Key.Z && shift)) { vm.Redo(); e.Handled = true; }
     }
@@ -154,11 +145,6 @@ public partial class MainWindow : Window
         await vm.SyncGarminAsync();
     }
 
-    private void OnHeatmapClick(object? sender, RoutedEventArgs e)
-    {
-        if (Vm is not { } vm) return;
-        new HeatmapWindow { DataContext = new HeatmapViewModel(vm) }.Show(this);
-    }
 
     private async void OnSettingsClick(object? sender, RoutedEventArgs e)
     {

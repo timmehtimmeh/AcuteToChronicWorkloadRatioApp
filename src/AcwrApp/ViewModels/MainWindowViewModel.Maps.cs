@@ -9,14 +9,11 @@ public sealed partial class MainWindowViewModel
     /// <summary>Map tiles, cached on disk.</summary>
     public TileCache MapTiles { get; } = new(AppPaths.TilesDir);
 
-    /// <summary>Raised to open (or update) the ride map window.</summary>
-    public event Action<RideMapViewModel>? RideMapRequested;
-
-    /// <summary>The area last shown in the ride map window, for the heatmap's "same area" option.</summary>
+    /// <summary>The area last shown on the ride map, for the heatmap's "same area" option.</summary>
     public GeoBounds? LastMapView { get; set; }
 
     /// <summary>
-    /// Shows a ride's GPS track on a map. If its track hasn't been downloaded from Garmin yet, gets that one first.
+    /// Shows a ride's GPS track in the Map view. If its track hasn't been downloaded from Garmin yet, gets that one first.
     /// </summary>
     public async Task ShowRideMapAsync(Workout ride)
     {
@@ -47,7 +44,7 @@ public sealed partial class MainWindowViewModel
             return;
         }
         StatusText = "";
-        RideMapRequested?.Invoke(new RideMapViewModel(ride, points, MapTiles, MapStyle.Street));
+        ShowRideInMap(new RideMapViewModel(ride, points, MapTiles, _rideMap?.MapStyle ?? MapStyle.Street));
     }
 
     /// <summary>Fetches one calendar year from Garmin (for a heatmap of an older year); see <see cref="ImportFromGarminAsync"/>.</summary>

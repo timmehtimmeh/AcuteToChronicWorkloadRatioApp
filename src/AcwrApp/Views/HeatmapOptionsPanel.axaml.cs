@@ -5,14 +5,10 @@ using Avalonia.Platform.Storage;
 
 namespace AcwrApp.Views;
 
-public partial class HeatmapWindow : Window
+/// <summary>The heatmap's options and Export buttons (the Map view's side panel).</summary>
+public partial class HeatmapOptionsPanel : UserControl
 {
-    public HeatmapWindow()
-    {
-        InitializeComponent();
-        Closed += (_, _) => Vm?.Detach();
-        PreviewMap.ViewChanged += b => Vm?.OnPreviewMoved(b);
-    }
+    public HeatmapOptionsPanel() => InitializeComponent();
 
     private HeatmapViewModel? Vm => DataContext as HeatmapViewModel;
 
@@ -21,8 +17,8 @@ public partial class HeatmapWindow : Window
 
     private async Task Export(bool all)
     {
-        if (Vm is not { } vm) return;
-        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        if (Vm is not { } vm || TopLevel.GetTopLevel(this) is not { } top) return;
+        var file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = all ? "Export a heatmap of all rides" : "Export heatmap",
             SuggestedFileName = vm.SuggestedFileName(all),

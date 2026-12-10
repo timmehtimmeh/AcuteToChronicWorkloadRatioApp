@@ -26,6 +26,12 @@ public sealed class TileMapControl : Control
         AvaloniaProperty.Register<TileMapControl, Color>(nameof(TrackColor), Color.Parse("#E5484D"));
 
     public IReadOnlyList<IReadOnlyList<GeoPoint>>? Tracks { get => GetValue(TracksProperty); set => SetValue(TracksProperty, value); }
+
+    public static readonly StyledProperty<IReadOnlyList<IReadOnlyList<GeoPoint>>?> FaintTracksProperty =
+        AvaloniaProperty.Register<TileMapControl, IReadOnlyList<IReadOnlyList<GeoPoint>>?>(nameof(FaintTracks));
+
+    /// <summary>Other rides, drawn thin and faint under <see cref="Tracks"/> (not fitted to).</summary>
+    public IReadOnlyList<IReadOnlyList<GeoPoint>>? FaintTracks { get => GetValue(FaintTracksProperty); set => SetValue(FaintTracksProperty, value); }
     public MapStyle MapStyle { get => GetValue(MapStyleProperty); set => SetValue(MapStyleProperty, value); }
     public TileCache? Tiles { get => GetValue(TilesProperty); set => SetValue(TilesProperty, value); }
     public Color TrackColor { get => GetValue(TrackColorProperty); set => SetValue(TrackColorProperty, value); }
@@ -38,7 +44,7 @@ public sealed class TileMapControl : Control
 
     static TileMapControl()
     {
-        AffectsRender<TileMapControl>(TracksProperty, MapStyleProperty, TrackColorProperty);
+        AffectsRender<TileMapControl>(FaintTracksProperty, TracksProperty, MapStyleProperty, TrackColorProperty);
     }
 
     public TileMapControl()
@@ -109,6 +115,32 @@ public sealed class TileMapControl : Control
         ctx.FillRectangle(new SolidColorBrush(bg), new Rect(Bounds.Size));
 
         if (Tiles is { } tiles && TileCache.HasTiles(MapStyle)) DrawTiles(ctx, tiles);
+
+        if (FaintTracks is { Count: > 0 } faint)
+        {
+            var thin = new Pen(new SolidColorBrush(Color.Parse("#F97316"), MapStyle == MapStyle.Dark ? 0.45 : 0.38), 2,
+                lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+            var view = new Rect(Bounds.Size).Inflate(50);
+            foreach (var t in faint.Where(t => t.Count > 1))
+            {
+                var geo = new StreamGeometry();
+                bool any = false;
+                using (var g = geo.Open())
+                {
+                    var first = ToScreen(t[0].Lat, t[0].Lon);
+                    g.BeginFigure(first, false);
+                    any |= view.Contains(first);
+                    for (int i = 1; i < t.Count; i++)
+                    {
+                        var pt = ToScreen(t[i].Lat, t[i].Lon);
+                        any |= view.Contains(pt);
+                        g.LineTo(pt);
+                    }
+                    g.EndFigure(false);
+                }
+                if (any) ctx.DrawGeometry(null, thin, geo);
+            }
+        }
 
         if (Tracks is { Count: > 0 } tracks)
         {

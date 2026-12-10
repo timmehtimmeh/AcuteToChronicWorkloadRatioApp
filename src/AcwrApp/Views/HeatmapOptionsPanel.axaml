@@ -1,0 +1,93 @@
+<!-- The heatmap's options, in the right-hand panel while the main window shows the Map view. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AcwrApp.ViewModels"
+             x:Class="AcwrApp.Views.HeatmapOptionsPanel"
+             x:DataType="vm:HeatmapViewModel">
+  <Border Padding="14,10,4,12">
+    <DockPanel>
+      <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,10,10,0">
+        <TextBlock Text="{Binding Status}" TextWrapping="Wrap" FontSize="12" Classes="muted"
+                   IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" />
+        <Button Content="Export…" Classes="accent" Click="OnExport" IsEnabled="{Binding !IsBusy}"
+                ToolTip.Tip="Save the heatmap in the preview, at the size chosen above" />
+        <Button Content="Export all rides…" Click="OnExportAll" IsEnabled="{Binding !IsBusy}"
+                ToolTip.Tip="Every ride with a GPS track, fitted to all of them, with the colours and size chosen above" />
+      </StackPanel>
+  
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="10" Margin="0,0,14,24">
+          <TextBlock Text="Heatmap" Classes="h2" FontSize="17" />
+  
+          <StackPanel Spacing="3">
+            <TextBlock Text="Which rides" FontWeight="SemiBold" />
+            <ComboBox ItemsSource="{Binding RangeOptions}" SelectedIndex="{Binding RangeIndex}" HorizontalAlignment="Stretch" />
+            <StackPanel Spacing="4" IsVisible="{Binding IsYearRange}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="Year" VerticalAlignment="Center" />
+                <NumericUpDown Value="{Binding Year}" Minimum="1980" Maximum="{Binding MaxYear}" Increment="1" FormatString="0"
+                               Width="130" ToolTip.Tip="Type a year, or use the arrows" />
+              </StackPanel>
+              <Button Content="{Binding DownloadYearText}" Command="{Binding DownloadYearCommand}" IsVisible="{Binding CanDownloadYears}"
+                      ToolTip.Tip="Fetch every activity from that year from Garmin, then their GPS tracks (already-synced ones are just refreshed)" />
+              <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsDownloadingYear}" />
+              <TextBlock Text="{Binding YearStatus}" IsVisible="{Binding HasYearStatus}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
+            </StackPanel>
+            <ComboBox ItemsSource="{Binding ActivityOptions}" SelectedIndex="{Binding ActivityIndex}" HorizontalAlignment="Stretch" />
+            <CheckBox Content="Include virtual rides (Zwift, MyWhoosh…)" IsChecked="{Binding IncludeVirtual}"
+                      ToolTip.Tip="Virtual rides have GPS tracks of the game's map, often somewhere you've never been" />
+            <TextBlock Text="{Binding CountText}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
+          </StackPanel>
+  
+          <Border Classes="subtle" IsVisible="{Binding HasMissing}">
+            <StackPanel Spacing="6">
+              <TextBlock Text="{Binding MissingText}" FontSize="12" TextWrapping="Wrap" />
+              <Button Content="Download tracks" Command="{Binding DownloadCommand}" IsVisible="{Binding !IsDownloading}"
+                      ToolTip.Tip="Downloads each activity's file from Garmin once and keeps its GPS track" />
+              <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsDownloading}" />
+              <TextBlock Text="The preview updates as tracks arrive." Classes="muted" FontSize="12"
+                         IsVisible="{Binding IsDownloading}" TextWrapping="Wrap" />
+            </StackPanel>
+          </Border>
+  
+          <StackPanel Spacing="3">
+            <TextBlock Text="Map area" FontWeight="SemiBold" />
+            <ComboBox ItemsSource="{Binding AreaOptions}" SelectedIndex="{Binding AreaIndex}" HorizontalAlignment="Stretch" />
+            <TextBlock Text="{Binding AreaNote}" Classes="muted" FontSize="12" TextWrapping="Wrap"
+                       IsVisible="{Binding AreaNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
+  
+          <StackPanel Spacing="3">
+            <TextBlock Text="Background" FontWeight="SemiBold" />
+            <ComboBox ItemsSource="{Binding StyleOptions}" SelectedIndex="{Binding StyleIndex}" HorizontalAlignment="Stretch" />
+          </StackPanel>
+  
+          <StackPanel Spacing="3">
+            <TextBlock Text="Heat colours" FontWeight="SemiBold" />
+            <ComboBox ItemsSource="{Binding ColorOptions}" SelectedIndex="{Binding ColorIndex}" HorizontalAlignment="Stretch" />
+          </StackPanel>
+  
+          <StackPanel Spacing="3">
+            <TextBlock Text="Image size" FontWeight="SemiBold" />
+            <ComboBox ItemsSource="{Binding SizeOptions}" SelectedIndex="{Binding SizeIndex}" HorizontalAlignment="Stretch" />
+          </StackPanel>
+  
+          <StackPanel Spacing="3">
+            <TextBlock Text="Text" FontWeight="SemiBold" />
+            <TextBox Text="{Binding TitleText}" Watermark="Your own title (optional), e.g. 2026 on the bike"
+                     ToolTip.Tip="Drawn in larger letters above the caption" />
+            <CheckBox Content="Caption (number of rides, dates, distance)" IsChecked="{Binding ShowCaption}" />
+            <Grid ColumnDefinitions="*,Auto">
+              <ComboBox ItemsSource="{Binding CaptionColorOptions}" SelectedIndex="{Binding CaptionColorIndex}"
+                        HorizontalAlignment="Stretch" ToolTip.Tip="Colour of the title and caption" />
+              <ColorPicker Grid.Column="1" Color="{Binding CustomCaptionColor}" IsVisible="{Binding IsCustomCaptionColor}"
+                           IsAlphaEnabled="False" IsAlphaVisible="False" Margin="6,0,0,0"
+                           ToolTip.Tip="Pick the text colour" />
+            </Grid>
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+  </Border>
+</UserControl>

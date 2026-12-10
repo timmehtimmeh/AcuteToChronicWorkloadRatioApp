@@ -23,6 +23,32 @@
       <Setter Property="BorderBrush" Value="{DynamicResource AccentButtonBorderBrush}" />
       <Setter Property="Foreground" Value="{DynamicResource AccentButtonForeground}" />
     </Style>
+    <!-- The Calendar | Map switch in the toolbar -->
+    <Style Selector="Border.viewSwitch">
+      <Setter Property="Background" Value="{DynamicResource LineBrush}" />
+      <Setter Property="CornerRadius" Value="7" />
+      <Setter Property="Padding" Value="3" />
+    </Style>
+    <Style Selector="Border.viewSwitch Button">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="12,4" />
+      <Setter Property="CornerRadius" Value="5" />
+    </Style>
+    <Style Selector="Border.viewSwitch Button.selected">
+      <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="PathIcon.stroke">
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Viewbox Stretch="Uniform">
+            <Path Data="{TemplateBinding Data}" Stroke="{TemplateBinding Foreground}" StrokeThickness="2"
+                  StrokeLineCap="Round" StrokeJoin="Round" Width="24" Height="24" />
+          </Viewbox>
+        </ControlTemplate>
+      </Setter>
+    </Style>
     <Style Selector="Button.day">
       <Setter Property="Background" Value="{DynamicResource CardBrush}" />
       <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
@@ -522,6 +548,25 @@
         </StackPanel>
         </Viewbox>
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <!-- Calendar | Map (Ctrl+1 / Ctrl+2) -->
+          <Border Classes="viewSwitch" Margin="0,0,6,0">
+            <StackPanel Orientation="Horizontal" Spacing="2">
+              <Button Classes.selected="{Binding IsCalendarView}" Command="{Binding ShowCalendarViewCommand}"
+                      ToolTip.Tip="Calendar, day and ratio chart (Ctrl+1)">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <PathIcon Width="14" Height="14" Data="M3,5 H21 V21 H3 Z M3,10 H21 M8,3 V7 M16,3 V7" Classes="stroke" />
+                  <TextBlock Text="Calendar" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+              <Button Classes.selected="{Binding IsMapView}" Command="{Binding ShowMapViewCommand}"
+                      ToolTip.Tip="Heatmap of your rides, and rides opened with Show map (Ctrl+2)">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <PathIcon Width="14" Height="14" Data="M9,4 L3,6 V20 L9,18 L15,20 L21,18 V4 L15,6 Z M9,4 V18 M15,6 V20" Classes="stroke" />
+                  <TextBlock Text="Map" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </Border>
           <Button Classes="accent" Classes.syncing="{Binding ShowSyncRing}" Click="OnSyncClick" IsEnabled="{Binding !IsBusy}"
                   MinWidth="132" HorizontalContentAlignment="Center"
                   ToolTip.Tip="{Binding SyncButtonToolTip}" ToolTip.ShowOnDisabled="True">
@@ -535,8 +580,6 @@
           </Button>
           <Button Content="Import…" Click="OnImportClick" IsEnabled="{Binding !IsBusy}"
                   ToolTip.Tip="Import files: FIT files, ZIPs from Garmin's Export Original, or Garmin's activities CSV. You can also drop files on the window." />
-          <Button Content="Heatmap…" Click="OnHeatmapClick"
-                  ToolTip.Tip="Export a heatmap image of the rides you've done" />
           <Button Content="Settings…" Click="OnSettingsClick"
                   ToolTip.Tip="Garmin key, reminders and notifications, updates" />
         </StackPanel>
@@ -615,7 +658,7 @@
         <ColumnDefinition Width="*" MinWidth="320" />
       </Grid.ColumnDefinitions>
       <!-- Calendar and chart -->
-      <Grid x:Name="LeftGrid">
+      <Grid x:Name="LeftGrid" IsVisible="{Binding IsCalendarView}">
         <Grid.RowDefinitions>
           <RowDefinition Height="Auto" />
           <RowDefinition Height="2*" MinHeight="240" />
@@ -705,12 +748,69 @@
         </Border>
       </Grid>
 
+      <!-- Map view: the heatmap, or one ride (Show map), in place of the calendar and chart -->
+      <Panel IsVisible="{Binding IsHeatmapShowing}">
+        <Border Classes="card" Margin="2,0" Padding="8" DataContext="{Binding Heatmap}" x:DataType="vm:HeatmapViewModel">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Bottom" Text="Drag to move · scroll or double-click to zoom · Export saves what you see" Classes="muted" FontSize="11.5"
+                         Margin="4,6,4,0" IsVisible="{Binding HasPreview}" />
+              <TextBlock DockPanel.Dock="Bottom" Text="{Binding PreviewNote}" Classes="muted" FontSize="12" TextWrapping="Wrap"
+                         Margin="4,6,4,0" IsVisible="{Binding PreviewNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              <Grid>
+                <TextBlock Text="{Binding PreviewPlaceholder}" Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420" IsVisible="{Binding !HasPreview}" />
+                <c:HeatmapPreviewControl x:Name="PreviewMap" Source="{Binding Preview}" SourceArea="{Binding PreviewArea}"
+                                         Background="{DynamicResource SubtleBrush}" />
+                <!-- Redrawing: the old preview stays up with a thin bar along the top. -->
+                <ProgressBar IsIndeterminate="True" VerticalAlignment="Top" MinHeight="3" Height="3"
+                             IsVisible="{Binding IsUpdating}" />
+              </Grid>
+            </DockPanel>
+        </Border>
+      </Panel>
+      <Panel IsVisible="{Binding IsRideMapShowing}">
+        <Border Classes="card" Margin="2,0" Padding="0" ClipToBounds="True" DataContext="{Binding RideMap}" x:DataType="vm:RideMapViewModel">
+          <Grid>
+            <c:TileMapControl x:Name="RideMapControl" Tracks="{Binding Tracks}" FaintTracks="{Binding FaintTracks}"
+                              Tiles="{Binding Tiles}" MapStyle="{Binding MapStyle}" TrackColor="#1E78D7" />
+            <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
+                    CornerRadius="10" Padding="14,10" Margin="14" HorizontalAlignment="Left" VerticalAlignment="Top" MaxWidth="420">
+              <StackPanel Spacing="6">
+                <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding Subtitle}" Classes="muted" FontSize="12.5" TextWrapping="Wrap" />
+                <CheckBox IsChecked="{Binding ShowOthers}" ToolTip.Tip="Your other rides around here, drawn faintly behind this one">
+                  <StackPanel>
+                    <TextBlock Text="Show my other rides, faintly" />
+                    <TextBlock Text="{Binding OthersText}" Classes="muted" FontSize="11.5"
+                               IsVisible="{Binding OthersText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  </StackPanel>
+                </CheckBox>
+                <WrapPanel>
+                  <Button Content="‹ Back to the calendar" Click="OnBackToCalendar" Margin="0,0,6,4" />
+                  <Button Content="Heatmap of all rides" Click="OnShowHeatmap" Margin="0,0,0,4" />
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+            <StackPanel Orientation="Horizontal" Spacing="6" Margin="14" HorizontalAlignment="Right" VerticalAlignment="Top">
+              <ComboBox ItemsSource="{Binding StyleNames}" SelectedIndex="{Binding StyleIndex}" Width="130" />
+              <Button Content="−" Width="34" HorizontalContentAlignment="Center" Click="OnRideMapZoomOut" ToolTip.Tip="Zoom out (or scroll)" />
+              <Button Content="+" Width="34" HorizontalContentAlignment="Center" Click="OnRideMapZoomIn" ToolTip.Tip="Zoom in (or scroll / double-click)" />
+              <Button Content="Fit ride" Click="OnRideMapFit" />
+            </StackPanel>
+          </Grid>
+        </Border>
+      </Panel>
+
       <GridSplitter Grid.Column="1" Classes="panelSplitter" ResizeDirection="Columns" DragCompleted="OnSplitterDragged"
                     DoubleTapped="OnSideSplitterReset" ToolTip.Tip="Drag to resize the day panel (double-click to reset)" />
 
       <!-- Right-hand panel: the selected day, or planning -->
       <Border Grid.Column="2" Classes="card" Margin="0" Padding="0">
-        <TabControl Padding="0" Margin="6,2,6,0" SelectedIndex="{Binding RightTabIndex}">
+        <Grid>
+        <Panel IsVisible="{Binding IsHeatmapShowing}">
+          <v:HeatmapOptionsPanel DataContext="{Binding Heatmap}" />
+        </Panel>
+        <TabControl Padding="0" Margin="6,2,6,0" SelectedIndex="{Binding RightTabIndex}" IsVisible="{Binding !IsHeatmapShowing}">
           <TabItem Header="Day" FontSize="15">
             <DockPanel>
               <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="8,4,8,8">
@@ -993,6 +1093,7 @@
             </ScrollViewer>
           </TabItem>
         </TabControl>
+        </Grid>
       </Border>
     </Grid>
   </DockPanel>
