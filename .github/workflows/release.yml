@@ -63,6 +63,14 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
+      - name: Build with the .NET 8 SDK
+        # The runners also have newer SDKs, which they'd use by default (and the .NET 10 SDK no longer runs these
+        # tests with `dotnet test`). Pin the .NET 8 SDK set up above, for this run only.
+        shell: bash
+        run: |
+          V=$(dotnet --list-sdks | grep -E '^8\.' | tail -1 | cut -d' ' -f1)
+          echo "{ \"sdk\": { \"version\": \"$V\", \"rollForward\": \"disable\" } }" > global.json
+          cat global.json && dotnet --version
       - name: Install tools
         run: |
           sudo apt-get update
@@ -101,6 +109,14 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
+      - name: Build with the .NET 8 SDK
+        # The runners also have newer SDKs, which they'd use by default (and the .NET 10 SDK no longer runs these
+        # tests with `dotnet test`). Pin the .NET 8 SDK set up above, for this run only.
+        shell: bash
+        run: |
+          V=$(dotnet --list-sdks | grep -E '^8\.' | tail -1 | cut -d' ' -f1)
+          echo "{ \"sdk\": { \"version\": \"$V\", \"rollForward\": \"disable\" } }" > global.json
+          cat global.json && dotnet --version
       - name: Install vpk
         run: dotnet tool install -g vpk --version "$VPK_VERSION"
       - name: macOS package
