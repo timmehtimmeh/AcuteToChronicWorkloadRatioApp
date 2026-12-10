@@ -29,10 +29,19 @@ public sealed class PowerCurveChart : Control
     public PowerModel? Model { get => GetValue(ModelProperty); set => SetValue(ModelProperty, value); }
     public double? Ftp { get => GetValue(FtpProperty); set => SetValue(FtpProperty, value); }
 
+    public static readonly StyledProperty<System.Windows.Input.ICommand?> OpenRideCommandProperty =
+        AvaloniaProperty.Register<PowerCurveChart, System.Windows.Input.ICommand?>(nameof(OpenRideCommand));
+
+    /// <summary>Run with the ride (a <see cref="Workout"/>) when you click the "best … (date)" in the hover box.</summary>
+    public System.Windows.Input.ICommand? OpenRideCommand { get => GetValue(OpenRideCommandProperty); set => SetValue(OpenRideCommandProperty, value); }
+
     private const double LeftPad = 44, RightPad = 10, TopPad = 12, BottomPad = 22;
     private static readonly int[] TickSeconds = { 1, 5, 15, 60, 300, 1200, 3600, 14400 };
 
     private int? _hover;
+    private Rect _hoverBox;          // where the hover box was last drawn
+    private Workout? _hoverSource;   // the ride behind the best power in it
+    private bool _overBox;           // the pointer is on the box (it stays put and can be clicked)
 
     static PowerCurveChart()
     {
@@ -161,21 +170,43 @@ public sealed class PowerCurveChart : Control
 
     private void DrawHover(DrawingContext ctx)
     {
+        _hoverBox = default;
+        _hoverSource = null;
         if (_hover is not { } s || Best is null) return;
         var p = Plot;
         var b = Best.FirstOrDefault(x => x.Seconds == s);
         var r = Ride?.FirstOrDefault(x => x.Seconds == s);
         var parts = new List<string> { PowerCurve.Label(s) };
-        if (b != null) parts.Add($"best {b.Watts:0} W" + (b.Source != null ? $" ({b.Source.StartLocal.ToString("MMM d", CultureInfo.CurrentCulture)})" : ""));
+        int bestStart = -1, bestLength = 0;
+        if (b != null)
+        {
+            var bestText = $"best {b.Watts:0} W" + (b.Source != null ? $" ({b.Source.StartLocal.ToString("MMM d", CultureInfo.CurrentCulture)})" : "");
+            bestStart = parts.Sum(x => x.Length + 3);
+            bestLength = bestText.Length;
+            parts.Add(bestText);
+        }
         if (r != null) parts.Add($"this ride {r.Watts:0} W" + (b != null ? $" ({r.Watts / b.Watts * 100:0}%)" : ""));
         if (Model is { } m) parts.Add($"curve {m.PowerAt(s):0} W");
 
         ctx.DrawLine(GridPen, new Point(X(s), p.Y), new Point(X(s), p.Bottom));
-        var t = new FormattedText(string.Join("   ", parts), CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Typeface.Default, 12, Brushes.White);
+        // Too wide for the chart: leave out the curve's value, then use a smaller size.
+        FormattedText Make(double size) => new(string.Join("   ", parts), CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Typeface.Default, size, Brushes.White);
+        var t = Make(12);
+        if (t.Width + 12 > p.Width && Model != null && parts.Count > 1) { parts.RemoveAt(parts.Count - 1); t = Make(12); }
+        if (t.Width + 12 > p.Width) t = Make(11);
+        bool clickable = b?.Source != null && OpenRideCommand != null;
+        // The best ride's part is a link: underlined (always while the pointer's on the box).
+        if (clickable && bestStart >= 0)
+        {
+            t.SetTextDecorations(TextDecorations.Underline, bestStart, bestLength);
+            if (_overBox) t.SetForegroundBrush(new SolidColorBrush(Color.Parse("#93C5FD")), bestStart, bestLength);
+        }
         double x = Math.Clamp(X(s) + 8, p.X, Math.Max(p.X, p.Right - t.Width - 12));
         var box = new Rect(x, p.Y + 2, t.Width + 12, t.Height + 6);
         ctx.FillRectangle(new SolidColorBrush(Color.Parse("#1F2937"), 0.92), box, 4);
         ctx.DrawText(t, new Point(box.X + 6, box.Y + 3));
+        _hoverBox = box;
+        _hoverSource = clickable ? b!.Source : null;
     }
 
     private FormattedText Text(string s, double size = 11) =>
@@ -185,6 +216,19 @@ public sealed class PowerCurveChart : Control
     {
         base.OnPointerMoved(e);
         var pos = e.GetPosition(this);
+        // Heading for the hover box (up in its row, between the hover line and its right edge) or on it: keep it
+        // where it is, so it can be clicked. Durations can be only a few pixels apart, so otherwise moving towards
+        // the box would switch to the next one and the box would slide away.
+        bool hold = _hover != null && pos.Y >= _hoverBox.Top - 2 && pos.Y <= _hoverBox.Bottom + 2
+                    && pos.X >= _hoverBox.Left - 40 && pos.X <= _hoverBox.Right;
+        bool over = hold && _hoverBox.Contains(pos);
+        if (over != _overBox)
+        {
+            _overBox = over;
+            Cursor = over && _hoverSource != null ? new Cursor(StandardCursorType.Hand) : null;
+            InvalidateVisual();
+        }
+        if (hold) return;
         int? nearest = null;
         if (Best is { Count: > 0 } && Plot.Contains(pos))
             nearest = PowerCurve.Durations.Where(d => d <= MaxSeconds).OrderBy(d => Math.Abs(X(d) - pos.X)).First();
@@ -195,7 +239,24 @@ public sealed class PowerCurveChart : Control
     {
         base.OnPointerExited(e);
         _hover = null;
+        _overBox = false;
+        Cursor = null;
         InvalidateVisual();
+    }
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        if (_hoverSource is { } ride && _hoverBox.Contains(e.GetPosition(this)) && OpenRideCommand is { } cmd && cmd.CanExecute(ride))
+        {
+            e.Handled = true;
+            _hover = null;
+            _overBox = false;
+            Cursor = null;
+            cmd.Execute(ride);
+            InvalidateVisual();
+        }
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)

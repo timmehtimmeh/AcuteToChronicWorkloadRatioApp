@@ -41,6 +41,7 @@ public sealed class PowerViewModel : ReactiveObject
         });
         var canFetch = this.WhenAnyValue(x => x.IsFetching, x => x.MissingCount, (busy, n) => !busy && n > 0);
         FetchCommand = ReactiveCommand.CreateFromTask(() => _host.FetchDetailsAsync(), canFetch);
+        OpenRideCommand = ReactiveCommand.Create<Workout>(_host.GoToRide);
     }
 
     // ---- Window ----
@@ -162,6 +163,9 @@ public sealed class PowerViewModel : ReactiveObject
     }
 
     public ReactiveCommand<Unit, Unit> FetchCommand { get; }
+
+    /// <summary>From the power curve's hover box: go to the ride behind a best.</summary>
+    public ReactiveCommand<Workout, Unit> OpenRideCommand { get; }
 
     // ---- Refreshing ----
 

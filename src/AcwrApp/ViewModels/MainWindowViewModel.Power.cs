@@ -30,6 +30,15 @@ public sealed partial class MainWindowViewModel
 
     public bool IsFetchingDetails => Power.IsFetching;
 
+    /// <summary>
+    /// Goes to a ride: the calendar shows its month with its day selected, and the Power tab shows it on the curve.
+    /// </summary>
+    public void GoToRide(Workout ride)
+    {
+        if (ride.Date < GridStart || ride.Date > GridEnd) ShowMonth(new DateOnly(ride.Date.Year, ride.Date.Month, 1));
+        ShowOnPowerCurve(ride);
+    }
+
     /// <summary>Opens the Power tab with this ride on the curve.</summary>
     public void ShowOnPowerCurve(Workout ride)
     {
