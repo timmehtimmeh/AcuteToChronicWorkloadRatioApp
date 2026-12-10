@@ -41,6 +41,7 @@ public sealed class HeatmapViewModel : ReactiveObject
         _year = host.TodayDate.Year - 1;
         var canDownload = this.WhenAnyValue(x => x.IsBusy, x => x.IsDownloading, (busy, dl) => !busy && !dl);
         DownloadCommand = ReactiveCommand.CreateFromTask(() => _host.FetchDetailsAsync(), canDownload);
+        BackToRidesCommand = ReactiveCommand.Create(() => { AreaIndex = 0; });
         var canDownloadYear = this.WhenAnyValue(x => x.IsBusy, x => x.IsDownloading, x => x.IsDownloadingYear,
             (busy, dl, year) => !busy && !dl && !year);
         DownloadYearCommand = ReactiveCommand.CreateFromTask(DownloadYearAsync, canDownloadYear);
@@ -316,6 +317,18 @@ public sealed class HeatmapViewModel : ReactiveObject
 
     public bool HasPreview => Preview != null;
 
+    /// <summary>The closest zoom the preview picture can be drawn at (in its own pixels); the preview control doesn't
+    /// let you zoom in past it.</summary>
+    public double PreviewMaxZoom { get => _previewMaxZoom; private set => this.RaiseAndSetIfChanged(ref _previewMaxZoom, value); }
+    private double _previewMaxZoom = HeatmapRenderer.MaxZoom;
+
+    /// <summary>The preview has been panned or zoomed to where none of the rides are (open sea, say).</summary>
+    public bool NoRidesInView { get => _noRidesInView; private set => this.RaiseAndSetIfChanged(ref _noRidesInView, value); }
+    private bool _noRidesInView;
+
+    /// <summary>Back from an empty view: the map area goes to where you ride most.</summary>
+    public ReactiveCommand<Unit, Unit> BackToRidesCommand { get; }
+
     /// <summary>True while the preview is being redrawn (the old one stays up meanwhile).</summary>
     public bool IsUpdating { get => _isUpdating; private set => this.RaiseAndSetIfChanged(ref _isUpdating, value); }
 
@@ -384,11 +397,13 @@ public sealed class HeatmapViewModel : ReactiveObject
                 _lastDrawTime = clock.Elapsed;
                 if (result.Png != null)
                 {
+                    PreviewMaxZoom = result.MaxZoom;
                     Preview = new Bitmap(new MemoryStream(result.Png));
                     PreviewArea = result.Area;
                 }
                 else Preview = null;
                 PreviewNote = result.Note;
+                NoRidesInView = result.Png != null && result.TracksDrawn == 0;
             }
             while (_drawAgain);
         }
@@ -440,7 +455,8 @@ public sealed class HeatmapViewModel : ReactiveObject
         }
     }
 
-    private sealed record RenderResult(byte[]? Png, string Note, string? Warning = null, GeoBounds? Area = null);
+    private sealed record RenderResult(byte[]? Png, string Note, string? Warning = null, GeoBounds? Area = null,
+        int TracksDrawn = -1, double MaxZoom = HeatmapRenderer.MaxZoom);
 
     private async Task<RenderResult> RenderAsync(bool all, bool preview)
     {
@@ -476,24 +492,28 @@ public sealed class HeatmapViewModel : ReactiveObject
             if (area is not { } bounds) return new(null, "Couldn't work out an area to show.");
 
             var (w, h) = Sizes[_sizeIndex];
+            double maxZoom = HeatmapRenderer.MaxZoom;
             if (preview)
             {
                 double f = Math.Min(1, 960.0 / Math.Max(w, h));
                 (w, h) = ((int)(w * f), (int)(h * f));
+                // The preview is the export scaled down: it mustn't zoom in further than the export can.
+                maxZoom += Math.Log2(f);
             }
             var caption = HeatmapSelection.Caption(picked, _activityIndex == 0, _host.Settings.DistanceInMiles);
             // A panned/zoomed view is shown exactly, edge to edge; the others get a small border.
             var opts = new HeatmapOptions(w, h, Styles[_styleIndex], HeatPalette.All[_colorIndex], bounds, _showCaption ? caption : "",
-                Margin: custom ? 1.0 : 0.96, CaptionColor: CaptionColor, Title: _titleText);
+                Margin: custom ? 1.0 : 0.96, CaptionColor: CaptionColor, Title: _titleText, MaxZoom: maxZoom);
+            var drawn = new System.Runtime.CompilerServices.StrongBox<int>();
             IProgress<string>? progress = preview ? null : new Progress<string>(s => Status = s);
-            using var bmp = await HeatmapRenderer.RenderAsync(tracks, opts, _host.MapTiles, progress, CancellationToken.None);
+            using var bmp = await HeatmapRenderer.RenderAsync(tracks, opts, _host.MapTiles, progress, CancellationToken.None, drawn);
             var png = await Task.Run(() => HeatmapRenderer.EncodePng(bmp));
 
             string? warning = TileCache.HasTiles(opts.Style) && _host.MapTiles.LastError is { } err
                 ? $"Some of the map couldn't be downloaded ({err}), so parts may be blank."
                 : null;
             if (!preview) Status = "";
-            return new(png, warning ?? "", warning, HeatmapRenderer.ImageBounds(opts));
+            return new(png, warning ?? "", warning, HeatmapRenderer.ImageBounds(opts), drawn.Value, maxZoom);
         }
         catch (Exception ex)
         {

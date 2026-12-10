@@ -40,8 +40,10 @@ public sealed record HeatPalette(string Name, (double At, string Color)[] Stops)
 /// exactly that area (used for a view you've panned and zoomed to).</param>
 /// <param name="CaptionColor">Colour for the title and caption; null picks white or dark grey to suit the background.</param>
 /// <param name="Title">Your own line of text, drawn larger above the caption; empty for none.</param>
+/// <param name="MaxZoom">The closest zoom to draw at. A small preview of a bigger export uses less, so that it never
+/// shows more detail (a smaller area) than the export can.</param>
 public sealed record HeatmapOptions(int Width, int Height, MapStyle Style, HeatPalette Palette, GeoBounds Area, string Caption,
-    double Margin = 0.96, SKColor? CaptionColor = null, string Title = "");
+    double Margin = 0.96, SKColor? CaptionColor = null, string Title = "", double MaxZoom = HeatmapRenderer.MaxZoom);
 
 /// <summary>
 /// Draws a heatmap: the map (or a plain background) with every track on top, coloured by how many different rides
@@ -50,8 +52,9 @@ public sealed record HeatmapOptions(int Width, int Height, MapStyle Style, HeatP
 /// </summary>
 public static class HeatmapRenderer
 {
+    /// <param name="tracksDrawn">If given, set to how many of the tracks came into the picture.</param>
     public static async Task<SKBitmap> RenderAsync(IReadOnlyList<IReadOnlyList<GeoPoint>> tracks, HeatmapOptions o,
-        TileCache tiles, IProgress<string>? progress, CancellationToken ct)
+        TileCache tiles, IProgress<string>? progress, CancellationToken ct, System.Runtime.CompilerServices.StrongBox<int>? tracksDrawn = null)
     {
         int w = o.Width, h = o.Height;
         var (zoom, left, top) = Frame(o);
@@ -73,7 +76,8 @@ public static class HeatmapRenderer
         }
 
         progress?.Report($"Drawing {tracks.Count:#,0} tracks…");
-        var heat = await Task.Run(() => Accumulate(tracks, zoom, left, top, w, h, ct), ct);
+        var (heat, drawn) = await Task.Run(() => Accumulate(tracks, zoom, left, top, w, h, ct), ct);
+        if (tracksDrawn != null) tracksDrawn.Value = drawn;
 
         progress?.Report("Colouring…");
         using var heatBmp = Colorize(heat, w, h, o.Palette);
@@ -96,7 +100,7 @@ public static class HeatmapRenderer
     /// <summary>The zoom level and the image's top-left corner in world pixels at that zoom.</summary>
     private static (double Zoom, double Left, double Top) Frame(HeatmapOptions o)
     {
-        double zoom = WebMercator.ZoomToFit(o.Area, o.Width * o.Margin, o.Height * o.Margin, MaxZoom);
+        double zoom = WebMercator.ZoomToFit(o.Area, o.Width * o.Margin, o.Height * o.Margin, Math.Min(MaxZoom, o.MaxZoom));
         double cx = (WebMercator.X(o.Area.West, zoom) + WebMercator.X(o.Area.East, zoom)) / 2;
         double cy = (WebMercator.Y(o.Area.North, zoom) + WebMercator.Y(o.Area.South, zoom)) / 2;
         return (zoom, cx - o.Width / 2.0, cy - o.Height / 2.0);
@@ -145,8 +149,9 @@ public static class HeatmapRenderer
         }
     }
 
-    /// <summary>For each pixel, how many tracks pass through it (each track counted once).</summary>
-    internal static float[] Accumulate(IReadOnlyList<IReadOnlyList<GeoPoint>> tracks, double zoom, double left, double top,
+    /// <summary>For each pixel, how many tracks pass through it (each track counted once); and how many tracks came
+    /// into the picture at all.</summary>
+    internal static (float[] Counts, int Drawn) Accumulate(IReadOnlyList<IReadOnlyList<GeoPoint>> tracks, double zoom, double left, double top,
         int w, int h, CancellationToken ct)
     {
         var counts = new float[w * h];
@@ -159,6 +164,7 @@ public static class HeatmapRenderer
             StrokeCap = SKStrokeCap.Round, StrokeJoin = SKStrokeJoin.Round, Color = SKColors.White,
         };
         var screen = new SKRect(0, 0, w, h);
+        int drawn = 0;
 
         foreach (var track in tracks)
         {
@@ -177,6 +183,7 @@ public static class HeatmapRenderer
             r.Intersect(new SKRectI(0, 0, w, h));
             if (r.Width <= 0 || r.Height <= 0) continue;
 
+            drawn++;
             canvas.Save();
             canvas.ClipRect(SKRect.Create(r.Left, r.Top, r.Width, r.Height));
             canvas.Clear(SKColors.Transparent);
@@ -196,7 +203,7 @@ public static class HeatmapRenderer
                 }
             }
         }
-        return counts;
+        return (counts, drawn);
     }
 
     private static SKBitmap Colorize(float[] counts, int w, int h, HeatPalette palette)

@@ -777,7 +777,15 @@
                 <TextBlock Text="{Binding PreviewPlaceholder}" Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center"
                            TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420" IsVisible="{Binding !HasPreview}" />
                 <c:HeatmapPreviewControl x:Name="PreviewMap" Source="{Binding Preview}" SourceArea="{Binding PreviewArea}"
-                                         Background="{DynamicResource SubtleBrush}" />
+                                         MaxSourceZoom="{Binding PreviewMaxZoom}" Background="{DynamicResource SubtleBrush}" />
+                <!-- Panned or zoomed to where there are no rides (open sea looks almost black): the way back. -->
+                <Border Classes="mapCard" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding NoRidesInView}">
+                  <StackPanel Spacing="8">
+                    <TextBlock Text="None of these rides are in view" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                    <Button Content="Show where I ride most" Command="{Binding BackToRidesCommand}" HorizontalAlignment="Center"
+                            Classes="accent" />
+                  </StackPanel>
+                </Border>
                 <!-- Redrawing: the old preview stays up with a thin bar along the top. -->
                 <ProgressBar IsIndeterminate="True" VerticalAlignment="Top" MinHeight="3" Height="3"
                              IsVisible="{Binding IsUpdating}" />

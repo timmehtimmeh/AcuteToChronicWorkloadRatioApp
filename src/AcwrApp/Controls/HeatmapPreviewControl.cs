@@ -23,6 +23,11 @@ public sealed class HeatmapPreviewControl : Control
     public static readonly StyledProperty<GeoBounds?> SourceAreaProperty =
         AvaloniaProperty.Register<HeatmapPreviewControl, GeoBounds?>(nameof(SourceArea));
 
+    /// <summary>The closest Web Mercator zoom <see cref="Source"/> can be drawn at, in its own pixels: you can't zoom
+    /// the view in past it (a closer picture couldn't be drawn).</summary>
+    public static readonly StyledProperty<double> MaxSourceZoomProperty =
+        AvaloniaProperty.Register<HeatmapPreviewControl, double>(nameof(MaxSourceZoom), HeatmapRenderer.MaxZoom);
+
     public static readonly StyledProperty<IBrush?> BackgroundProperty =
         AvaloniaProperty.Register<HeatmapPreviewControl, IBrush?>(nameof(Background), Brushes.Transparent);
 
@@ -43,6 +48,7 @@ public sealed class HeatmapPreviewControl : Control
     public Bitmap? Source { get => GetValue(SourceProperty); set => SetValue(SourceProperty, value); }
     public GeoBounds? SourceArea { get => GetValue(SourceAreaProperty); set => SetValue(SourceAreaProperty, value); }
     public IBrush? Background { get => GetValue(BackgroundProperty); set => SetValue(BackgroundProperty, value); }
+    public double MaxSourceZoom { get => GetValue(MaxSourceZoomProperty); set => SetValue(MaxSourceZoomProperty, value); }
 
     /// <summary>The area in the frame after you've panned or zoomed.</summary>
     public event Action<GeoBounds>? ViewChanged;
@@ -50,31 +56,64 @@ public sealed class HeatmapPreviewControl : Control
     // The view: the frame's centre and a Web Mercator zoom at which one world pixel is one screen pixel.
     private double _lat, _lon, _zoom;
     private bool _hasView;
-    private GeoBounds? _emitted;
+
+    // The areas this control has asked for since it last fitted a picture (newest last). Pictures of any of them are
+    // answers to a pan or zoom, which may arrive late, after you've moved on: they must not move the view back.
+    private readonly List<GeoBounds> _emitted = new();
     private readonly Avalonia.Threading.DispatcherTimer _settle;
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == SourceAreaProperty || change.Property == SourceProperty)
+        if (change.Property == SourceAreaProperty)
         {
-            // A picture of the area we asked for (after a pan or zoom): keep the view, it already matches or has moved
-            // on. Anything else: show the new picture whole.
-            if (SourceArea is { } a && !(_emitted is { } e && Same(a, e))) FitTo(a);
+            // A picture of an area we asked for (after a pan or zoom): keep the view, it already matches or has moved
+            // on. Anything else (another map-area option, say): show the new picture whole.
+            if (SourceArea is { } a && !Asked(a)) FitTo(a);
+        }
+        else if (change.Property == SourceProperty)
+        {
+            // The first picture, or one after none: there's no view yet to keep.
+            if (!_hasView && SourceArea is { } a) FitTo(a);
         }
     }
 
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
         base.OnSizeChanged(e);
-        if (SourceArea is { } a && _emitted is null) FitTo(a);
+        if (SourceArea is { } a && _emitted.Count == 0) FitTo(a);
     }
+
+    private bool Asked(GeoBounds a) => _emitted.Any(e => Same(a, e));
 
     private static bool Same(GeoBounds a, GeoBounds b)
     {
         double tol = Math.Max(a.North - a.South, a.East - a.West) * 0.002;
         return Math.Abs(a.North - b.North) < tol && Math.Abs(a.South - b.South) < tol
             && Math.Abs(a.West - b.West) < tol && Math.Abs(a.East - b.East) < tol;
+    }
+
+    private static bool Finite(GeoBounds b) =>
+        double.IsFinite(b.North) && double.IsFinite(b.South) && double.IsFinite(b.East) && double.IsFinite(b.West);
+
+    /// <summary>
+    /// Keeps the view on the map: not zoomed out past the whole world filling the frame, the centre no further than
+    /// the date line east or west, and no further north or south than the map goes.
+    /// </summary>
+    private void ClampView(Rect f)
+    {
+        if (!double.IsFinite(_zoom) || !double.IsFinite(_lat) || !double.IsFinite(_lon))
+        {
+            if (SourceArea is { } a && Finite(a)) FitTo(a);
+            return;
+        }
+        _zoom = Math.Max(_zoom, Math.Log2(Math.Max(1, f.Width) / WebMercator.TileSize));
+        _lon = Math.Clamp(_lon, -180, 180);
+        // The frame's top and bottom edges stay inside the map where they can.
+        double worldH = WebMercator.TileSize * Math.Pow(2, _zoom), half = f.Height / 2;
+        double cy = WebMercator.Y(_lat, _zoom);
+        cy = worldH > f.Height ? Math.Clamp(cy, half, worldH - half) : worldH / 2;
+        _lat = WebMercator.Lat(cy, _zoom);
     }
 
     /// <summary>The rectangle the picture fills: the image's shape, as large as fits, centred.</summary>
@@ -90,12 +129,12 @@ public sealed class HeatmapPreviewControl : Control
     private void FitTo(GeoBounds area)
     {
         var f = FrameRect();
-        if (f.Width <= 0) { _hasView = false; return; }
+        if (f.Width <= 0 || !Finite(area)) { _hasView = false; return; }
         _zoom = WebMercator.ZoomToFit(area, f.Width, f.Height, 22);
         _lon = WebMercator.Lon((WebMercator.X(area.West, _zoom) + WebMercator.X(area.East, _zoom)) / 2, _zoom);
         _lat = WebMercator.Lat((WebMercator.Y(area.North, _zoom) + WebMercator.Y(area.South, _zoom)) / 2, _zoom);
         _hasView = true;
-        _emitted = null;
+        _emitted.Clear();
         InvalidateVisual();
     }
 
@@ -122,6 +161,8 @@ public sealed class HeatmapPreviewControl : Control
 
     public override void Render(DrawingContext ctx)
     {
+        // The bands beside the picture take the mouse too (scroll and drag work anywhere in the preview).
+        ctx.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
         var f = FrameRect();
         if (f.Width <= 0) return;
         using (ctx.PushClip(f))
@@ -166,7 +207,8 @@ public sealed class HeatmapPreviewControl : Control
         if (_dragFrom is not { } from) return;
         var d = e.GetPosition(this) - from;
         _lon = WebMercator.Lon(_dragX - d.X, _zoom);
-        _lat = Math.Clamp(WebMercator.Lat(_dragY - d.Y, _zoom), -85, 85);
+        _lat = WebMercator.Lat(_dragY - d.Y, _zoom);
+        ClampView(FrameRect());
         InvalidateVisual();
     }
 
@@ -209,7 +251,8 @@ public sealed class HeatmapPreviewControl : Control
     private void PanBy(double dx, double dy)
     {
         _lon = WebMercator.Lon(WebMercator.X(_lon, _zoom) + dx, _zoom);
-        _lat = Math.Clamp(WebMercator.Lat(WebMercator.Y(_lat, _zoom) + dy, _zoom), -85, 85);
+        _lat = WebMercator.Lat(WebMercator.Y(_lat, _zoom) + dy, _zoom);
+        ClampView(FrameRect());
         InvalidateVisual();
         _settle.Stop();
         _settle.Start();
@@ -221,11 +264,13 @@ public sealed class HeatmapPreviewControl : Control
         var f = FrameRect();
         if (!_hasView || f.Width <= 0) return;
         var at = ToGeo(about, f);
-        // Don't zoom in past what the exported image can draw sharply.
-        double maxZoom = HeatmapRenderer.MaxZoom + Math.Log2(f.Width / Math.Max(1, Source?.PixelSize.Width ?? 1)) + 1;
+        // Not past what the picture (and so the export) can be drawn at: the next picture would come back wider and
+        // the view would jump out again.
+        double maxZoom = MaxSourceZoom + Math.Log2(f.Width / Math.Max(1, Source?.PixelSize.Width ?? 1));
         _zoom = Math.Clamp(_zoom + delta, 1, Math.Max(2, maxZoom));
         _lon = WebMercator.Lon(WebMercator.X(at.Lon, _zoom) - (about.X - f.Center.X), _zoom);
-        _lat = Math.Clamp(WebMercator.Lat(WebMercator.Y(at.Lat, _zoom) - (about.Y - f.Center.Y), _zoom), -85, 85);
+        _lat = WebMercator.Lat(WebMercator.Y(at.Lat, _zoom) - (about.Y - f.Center.Y), _zoom);
+        ClampView(f);
         InvalidateVisual();
         _settle.Stop();
         _settle.Start();
@@ -233,8 +278,9 @@ public sealed class HeatmapPreviewControl : Control
 
     private void EmitView()
     {
-        if (_dragFrom != null || ViewBounds is not { } b) return;
-        _emitted = b;
+        if (_dragFrom != null || ViewBounds is not { } b || !Finite(b)) return;
+        _emitted.Add(b);
+        if (_emitted.Count > 50) _emitted.RemoveAt(0);
         ViewChanged?.Invoke(b);
     }
 }
