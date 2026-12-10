@@ -13,4 +13,7 @@ public sealed class SettingsViewModel
     public GarminDialogViewModel Garmin { get; }
     public MainWindowViewModel Main { get; }
     public int StartTab { get; }
+
+    /// <summary>Your data → Backup files: their icon and what opens them.</summary>
+    public FileTypeViewModel FileType { get; } = new();
 }

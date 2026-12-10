@@ -49,7 +49,13 @@ public partial class App : Application
             if (Program.OpenFile is { } opened) Dispatcher.UIThread.Post(() => OpenBackup(opened), DispatcherPriority.Background);
 
             // Installed copies own the .acwrbackup file type: icon, double-click to restore, ride-count thumbnails.
-            if (_vm.Update.IsInstalled) Task.Run(FileAssociation.Register);
+            // A copy you build yourself does once you've pressed Set up in Settings → Your data; after that it keeps
+            // the registration up to date too (e.g. a newly built thumbnail handler).
+            bool installed = _vm.Update.IsInstalled;
+            Task.Run(() =>
+            {
+                if (installed || FileAssociation.Status().Owner == FileAssociation.Owner.ThisCopy) FileAssociation.Register();
+            });
 
             // Look for an update shortly after starting, then twice a day (the app may live in the tray for days).
             DispatcherTimer.RunOnce(() => _ = _vm.Update.CheckAsync(userAsked: false), TimeSpan.FromSeconds(10));

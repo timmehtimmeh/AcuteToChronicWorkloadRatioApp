@@ -7,7 +7,8 @@ namespace AcwrApp.Services;
 /// Registers .acwrbackup files with the system, for the current user only (no admin rights): their own icon,
 /// double-click to restore, and on Windows a thumbnail handler that draws the number of rides on each file's icon.
 /// Done at every start of an installed copy (it's quick and keeps paths right after updates or moving the AppImage),
-/// and undone when the app is uninstalled.
+/// and undone when the app is uninstalled. A copy you build or unzip yourself isn't installed: Settings → Your data
+/// has a button to set the file type up for it (after which it, too, keeps it up to date at every start).
 /// </summary>
 public static partial class FileAssociation
 {
@@ -25,17 +26,72 @@ public static partial class FileAssociation
 
     private static string AppFile(string name) => Path.Combine(AppContext.BaseDirectory, name);
 
+    /// <summary>
+    /// How to start this copy, without the file argument: the app itself, or when it was started as
+    /// "dotnet AcwrApp.dll" (a build you run yourself), dotnet with the app's DLL.
+    /// </summary>
+    private static string? StartCommand
+    {
+        get
+        {
+            if (Executable is not { } exe) return null;
+            return Path.GetFileNameWithoutExtension(exe).Equals("dotnet", StringComparison.OrdinalIgnoreCase)
+                ? $"\"{exe}\" \"{AppFile("AcwrApp.dll")}\""
+                : $"\"{exe}\"";
+        }
+    }
+
+    /// <summary>Whether this system can have the file type set up (Windows and Linux).</summary>
+    public static bool Supported => OperatingSystem.IsWindows() || OperatingSystem.IsLinux();
+
+    /// <summary>Whether the ride-count thumbnail handler (AcwrThumbnails.dll) came with this copy (Windows).</summary>
+    public static bool HasThumbnailHandler => OperatingSystem.IsWindows() && File.Exists(AppFile("AcwrThumbnails.dll"));
+
+    /// <summary>Who .acwrbackup files belong to: no one, this copy of the app, or another copy.</summary>
+    public enum Owner { NoOne, ThisCopy, OtherCopy }
+
+    /// <summary>Whether .acwrbackup files are set up, and for which copy of the app; and (Windows) whether ride-count thumbnails are on.</summary>
+    public static (Owner Owner, bool Thumbnails) Status()
+    {
+        try
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                using var classes = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Classes");
+                if (classes?.OpenSubKey(Extension)?.GetValue("") as string != ProgId) return (Owner.NoOne, false);
+                var cmd = classes.OpenSubKey(ProgId + @"\shell\open\command")?.GetValue("") as string;
+                bool thumbs = classes.OpenSubKey($@"{Extension}\ShellEx\{IThumbnailProviderKey}")?.GetValue("") as string == ThumbnailClsid
+                              && classes.OpenSubKey($@"CLSID\{ThumbnailClsid}\InprocServer32")?.GetValue("") is string dll && File.Exists(dll);
+                return (cmd == $"{StartCommand} \"%1\"" ? Owner.ThisCopy : Owner.OtherCopy, thumbs);
+            }
+            if (OperatingSystem.IsLinux())
+            {
+                if (!File.Exists(DesktopFile) || !File.Exists(MimeFile)) return (Owner.NoOne, false);
+                bool here = File.ReadAllLines(DesktopFile).Contains($"Exec={StartCommand} %f");
+                return (here ? Owner.ThisCopy : Owner.OtherCopy, false);
+            }
+        }
+        catch { /* treat as not set up */ }
+        return (Owner.NoOne, false);
+    }
+
     public static void Register()
     {
         try
         {
-            if (OperatingSystem.IsWindows()) RegisterWindows();
-            else if (OperatingSystem.IsLinux()) RegisterLinux();
+            RegisterOrThrow();
         }
         catch
         {
             // Never stop the app over this.
         }
+    }
+
+    /// <summary>Sets the file type up for this copy (for the Set up button, which reports errors).</summary>
+    public static void RegisterOrThrow()
+    {
+        if (OperatingSystem.IsWindows()) RegisterWindows();
+        else if (OperatingSystem.IsLinux()) RegisterLinux();
     }
 
     public static void Unregister()
@@ -53,14 +109,14 @@ public static partial class FileAssociation
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     private static void RegisterWindows()
     {
-        if (Executable is not { } exe) return;
+        if (StartCommand is not { } start) return;
         bool changed = false;
         using var classes = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Classes");
         changed |= Set(classes, Extension, "", ProgId);
         changed |= Set(classes, Extension, "Content Type", MimeType);
         changed |= Set(classes, ProgId, "", Description);
         changed |= Set(classes, ProgId + @"\DefaultIcon", "", AppFile("backup-file.ico"));
-        changed |= Set(classes, ProgId + @"\shell\open\command", "", $"\"{exe}\" \"%1\"");
+        changed |= Set(classes, ProgId + @"\shell\open\command", "", $"{start} \"%1\"");
 
         if (InstallHandlerCopy() is { } handler)
         {
@@ -145,7 +201,7 @@ public static partial class FileAssociation
 
     private static void RegisterLinux()
     {
-        if (Executable is not { } exe) return;
+        if (StartCommand is not { } start) return;
         bool mime = Write(MimeFile, $"""
             <?xml version="1.0" encoding="UTF-8"?>
             <mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
@@ -163,7 +219,7 @@ public static partial class FileAssociation
             Type=Application
             Name=Workload Ratio
             Comment=Acute:chronic workload ratio from your Garmin workouts
-            Exec="{exe}" %f
+            Exec={start} %f
             Icon={AppFile("logo.png")}
             Terminal=false
             Categories=Utility;Sports;

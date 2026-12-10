@@ -284,6 +284,12 @@ Acute and chronic loads are shown per day, like ATL and CTL in TrainingPeaks. Ra
 
 **Backup files on your computer.** An installed copy of the app gives `.acwrbackup` files their own icon, and double-clicking one opens the app at the restore step. On Windows, each backup's icon also shows **how many rides it holds** (in the Medium, Large and Extra large icon views, and in Tiles). A small thumbnail handler draws it, which the app registers for your account only, with no admin rights needed. Backups made before this feature show the plain icon. On Linux, backups get the icon and open with the app, but no ride count: Ubuntu's Files app only runs thumbnail drawers installed system-wide. On macOS, backups don't get their own icon yet.
 
+**A copy you build or unzip yourself** isn't installed, so it doesn't set this up by itself. Press **Set up** under **Settings → Your data → Backup files**. After that it keeps the registration up to date every time it starts, and **Remove** undoes it. This also works when you start the app with `dotnet AcwrApp.dll`. The ride count needs `AcwrThumbnails.dll` next to the app:
+- Building on Windows (Visual Studio or `dotnet build`) makes it automatically if Visual Studio's **Desktop development with C++** workload is installed. Native AOT needs its linker. The first build takes about half a minute longer, and later builds only redo it when the handler's code changes.
+- Without that workload, the build says it's skipping the handler and backups show the plain icon.
+- Turn it off with `-p:BuildThumbnailHandler=false`.
+- After the DLL appears, start the app once (or press **Set up again**). Then open a new Explorer window. Explorer caches thumbnails, so an old plain icon can linger until you clear the cache: Disk Cleanup → *Thumbnails*.
+
 Either way, the current data is first saved to `backups/` in the data folder, and Ctrl+Z undoes the restore. The Garmin key isn't in backups (it's encrypted for one computer), so add it again in Settings on the new computer. Map tiles aren't included; they download again when needed.
 
 ## Where your data lives
@@ -324,7 +330,7 @@ The folder is `%LOCALAPPDATA%\WorkloadRatio` on Windows (earlier versions used `
 | Updates | `src/AcwrApp/Services/UpdateService.cs`, `src/AcwrApp/ViewModels/UpdateViewModel.cs`, `.github/workflows/release.yml` |
 | Icon | `src/AcwrApp/Assets/`: `icon.svg` (48 px and up) and `icon-small.svg` (16–32 px) are the editable sources for `app.ico` and `logo.png` |
 | Backup file type: icon, double-click to restore | `src/AcwrApp/Services/FileAssociation.cs`, `src/AcwrApp/Assets/backup-file.svg` |
-| Explorer thumbnail handler (ride count on backup icons) | `src/AcwrApp.Thumbnails/`, a Native AOT DLL built on Windows by the release workflow (`dotnet publish src/AcwrApp.Thumbnails -c Release -r win-x64`) |
+| Explorer thumbnail handler (ride count on backup icons) | `src/AcwrApp.Thumbnails/`, a Native AOT DLL built on Windows by the release workflow (`dotnet publish src/AcwrApp.Thumbnails -c Release -r win-x64`), and by local Windows builds of the app when the C++ tools are there (the `BuildThumbnailHandler` target in `AcwrApp.csproj`) |
 | Tests | `tests/AcwrApp.Core.Tests/` |
 
 The Garmin Personal API is meant for personal use. Garmin states it isn't intended for commercial apps that serve many users.

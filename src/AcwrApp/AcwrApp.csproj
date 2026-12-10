@@ -58,4 +58,53 @@
     <ProjectReference Include="..\AcwrApp.Core\AcwrApp.Core.csproj" />
   </ItemGroup>
 
+  <!--
+    Windows builds you make yourself (Visual Studio, dotnet build): also build the ride-count thumbnail handler for
+    backup files (AcwrThumbnails.dll, Native AOT) and put it next to the app, when this computer can: Native AOT needs
+    Visual Studio's "Desktop development with C++" workload. Without it the build just says so and carries on; backup
+    files then get the plain icon. Only rebuilt when the handler's sources change. Turn off with
+    -p:BuildThumbnailHandler=false. (Release builds get the handler from the release workflow instead.)
+  -->
+  <PropertyGroup>
+    <BuildThumbnailHandler Condition="'$(BuildThumbnailHandler)' == '' and '$(OS)' == 'Windows_NT' and '$(AcwrWindows)' == 'true'">true</BuildThumbnailHandler>
+    <ThumbnailHandlerRid Condition="'$(ThumbnailHandlerRid)' == '' and $(NETCoreSdkRuntimeIdentifier.StartsWith('win-'))">$(NETCoreSdkRuntimeIdentifier)</ThumbnailHandlerRid>
+    <ThumbnailHandlerRid Condition="'$(ThumbnailHandlerRid)' == ''">win-x64</ThumbnailHandlerRid>
+    <_ThumbnailHandlerDir>$(MSBuildProjectDirectory)\..\AcwrApp.Thumbnails\</_ThumbnailHandlerDir>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(BuildThumbnailHandler)' == 'true'">
+    <ThumbnailHandlerSource Include="$(_ThumbnailHandlerDir)**\*.cs;$(_ThumbnailHandlerDir)Resources\*;$(_ThumbnailHandlerDir)*.csproj"
+                            Exclude="$(_ThumbnailHandlerDir)obj\**;$(_ThumbnailHandlerDir)bin\**" />
+  </ItemGroup>
+
+  <Target Name="BuildThumbnailHandler" AfterTargets="Build" Condition="'$(BuildThumbnailHandler)' == 'true'"
+          Inputs="@(ThumbnailHandlerSource)" Outputs="$(OutDir)AcwrThumbnails.dll">
+    <PropertyGroup>
+      <!-- Set here, not at the top: the obj path isn't known yet when the project's own properties are read. -->
+      <_ThumbnailHandlerOut>$(MSBuildProjectDirectory)\$(IntermediateOutputPath)thumbnail-handler\</_ThumbnailHandlerOut>
+      <_VsWhere>$(MSBuildProgramFiles32)\Microsoft Visual Studio\Installer\vswhere.exe</_VsWhere>
+      <_DotnetHost>$(DOTNET_HOST_PATH)</_DotnetHost>
+      <_DotnetHost Condition="'$(_DotnetHost)' == ''">dotnet</_DotnetHost>
+    </PropertyGroup>
+    <Exec Condition="Exists('$(_VsWhere)')" IgnoreExitCode="true" ConsoleToMSBuild="true" StandardOutputImportance="low"
+          Command="&quot;$(_VsWhere)&quot; -latest -prerelease -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath">
+      <Output TaskParameter="ConsoleOutput" PropertyName="_VcTools" />
+    </Exec>
+    <Message Importance="high" Condition="'$(_VcTools)' == ''"
+             Text="Skipping the backup-file thumbnail handler (AcwrThumbnails.dll): building it needs Visual Studio's 'Desktop development with C++' workload. Backup files will show the plain icon." />
+    <!-- A separate artifacts folder, so this doesn't trip over the solution's own build of the project. -->
+    <Exec Condition="'$(_VcTools)' != ''" ContinueOnError="true"
+          EnvironmentVariables="MSBuildSDKsPath=;MSBuildExtensionsPath=;MSBUILD_EXE_PATH="
+          Command="&quot;$(_DotnetHost)&quot; publish &quot;$(_ThumbnailHandlerDir)AcwrApp.Thumbnails.csproj&quot; -c Release -r $(ThumbnailHandlerRid) -o &quot;$(_ThumbnailHandlerOut)publish&quot; --artifacts-path &quot;$(_ThumbnailHandlerOut)artifacts&quot; -nologo" />
+    <Copy Condition="Exists('$(_ThumbnailHandlerOut)publish\AcwrThumbnails.dll')"
+          SourceFiles="$(_ThumbnailHandlerOut)publish\AcwrThumbnails.dll" DestinationFolder="$(OutDir)" ContinueOnError="true" />
+  </Target>
+
+  <!-- dotnet publish of the app takes the handler along when the build made one. -->
+  <Target Name="PublishThumbnailHandler" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(BuildThumbnailHandler)' == 'true'">
+    <ItemGroup Condition="Exists('$(OutDir)AcwrThumbnails.dll')">
+      <ResolvedFileToPublish Include="$(OutDir)AcwrThumbnails.dll" RelativePath="AcwrThumbnails.dll" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+
 </Project>
