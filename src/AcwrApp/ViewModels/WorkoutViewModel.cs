@@ -198,6 +198,7 @@ public sealed class WorkoutViewModel : ReactiveObject
                 WorkoutSource.Garmin => "Garmin Connect",
                 WorkoutSource.FitFile => "FIT file",
                 WorkoutSource.Csv => "CSV",
+                WorkoutSource.Strava => "Strava export",
                 _ => "Added by you",
             };
             return $"{Model.TypeLabel} · {Model.StartLocal.ToString("t", CultureInfo.CurrentCulture)} · " +
@@ -228,7 +229,7 @@ public sealed class WorkoutViewModel : ReactiveObject
     public int? Rpe => Model.EffectiveRpe;
 
     public string RpeText => Model.EffectiveRpe is { } r
-        ? $"{r} – {Format.Rpe(r)}" + (Model.RpeFromWatch ? " (from your watch)" : "")
+        ? $"{r} – {Format.Rpe(r)}" + (Model.RpeFromWatch ? " (from your watch)" : Model.RpeFromStrava ? " (from Strava)" : "")
         : "Not entered yet";
 
     public string SessionRpeText => Model.SessionRpeLoad is { } l

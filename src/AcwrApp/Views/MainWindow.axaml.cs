@@ -234,6 +234,28 @@ public partial class MainWindow : Window
         return await choice.Task;
     }
 
+    /// <summary>Shows what's in a Strava export and asks whether to import it: true to import.</summary>
+    public async Task<bool> AskStravaImportAsync(StravaImportViewModel svm)
+    {
+        var choice = new TaskCompletionSource<bool>();
+        var sheet = new StravaImportSheet(svm);
+        sheet.Chosen += c => { choice.TrySetResult(c); CloseSheet(); };
+        var closed = ShowSheet(sheet, 560, fill: false);
+        await Task.WhenAny(choice.Task, closed);
+        choice.TrySetResult(false);
+        return await choice.Task;
+    }
+
+    private async void OnImportStravaZipClick(object? sender, RoutedEventArgs e)
+    {
+        if (Vm is { } vm) await StravaImportSheet.PickAndRunAsync(this, vm, folder: false);
+    }
+
+    private async void OnImportStravaFolderClick(object? sender, RoutedEventArgs e)
+    {
+        if (Vm is { } vm) await StravaImportSheet.PickAndRunAsync(this, vm, folder: true);
+    }
+
     private void OnSheetScrimPressed(object? sender, PointerPressedEventArgs e)
     {
         CloseSheet();
@@ -259,12 +281,20 @@ public partial class MainWindow : Window
         await ImportOrRestoreAsync(vm, paths);
     }
 
-    /// <summary>Backups (from Export all my data) go to restore; everything else is imported as workouts.</summary>
+    /// <summary>
+    /// Backups (from Export all my data) go to restore, Strava exports (a zip or a folder) to the Strava import, and
+    /// everything else is imported as workouts.
+    /// </summary>
     private async Task ImportOrRestoreAsync(MainWindowViewModel vm, List<string> paths)
     {
         var backups = paths.Where(Core.Backup.DataBackup.IsBackup).ToList();
-        await vm.ImportFilesAsync(paths.Except(backups).ToList());
+        var strava = paths.Except(backups).Where(Core.Import.StravaArchive.IsArchive).ToList();
+        var folders = paths.Where(Directory.Exists).Except(strava).ToList();
+        await vm.ImportFilesAsync(paths.Except(backups).Except(strava).Except(folders).ToList());
         foreach (var b in backups) await RestoreSheet.RunAsync(this, vm, b);
+        foreach (var x in strava) await StravaImportSheet.RunAsync(this, vm, x);
+        if (folders.Count > 0 && strava.Count == 0)
+            vm.StatusText = $"{Path.GetFileName(Path.TrimEndingDirectorySeparator(folders[0]))} isn't a Strava export (no activities.csv or activities folder). Drop the files themselves to import them.";
     }
 
     private void OnDragOver(object? sender, DragEventArgs e)

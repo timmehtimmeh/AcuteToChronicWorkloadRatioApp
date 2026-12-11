@@ -12,6 +12,9 @@ public enum WorkoutSource
 
     /// <summary>A ride you've planned but not done yet. Never counts towards the ratio.</summary>
     Planned,
+
+    /// <summary>From Strava's "Download your data" archive.</summary>
+    Strava,
 }
 
 /// <summary>
@@ -27,6 +30,9 @@ public sealed class Workout
 
     /// <summary>Garmin Connect's activity ID, when known. Used to match re-syncs and file imports.</summary>
     public long? GarminActivityId { get; set; }
+
+    /// <summary>Strava's activity ID, when it came from (or was matched by) a Strava export. Used to match re-imports.</summary>
+    public long? StravaActivityId { get; set; }
 
     /// <summary>Start time on the wall clock where the workout happened (no time zone).</summary>
     public DateTime StartLocal { get; set; }
@@ -98,6 +104,9 @@ public sealed class Workout
     /// <summary>Perceived effort (1–10) recorded on the watch after the activity, when Garmin has it.</summary>
     public int? GarminRpe { get; set; }
 
+    /// <summary>Perceived exertion (1–10) entered on Strava, from a Strava export.</summary>
+    public int? StravaRpe { get; set; }
+
     // ---- What you enter ----
 
     /// <summary>Your perceived effort, 1–10. Takes precedence over <see cref="GarminRpe"/>.</summary>
@@ -135,8 +144,9 @@ public sealed class Workout
     /// <summary>How <see cref="EstimatedTss"/> was worked out, e.g. "NP 240 W at FTP 250 W".</summary>
     [JsonIgnore] public string EstimatedTssBasis { get; set; } = "";
 
-    [JsonIgnore] public int? EffectiveRpe => Rpe ?? GarminRpe;
+    [JsonIgnore] public int? EffectiveRpe => Rpe ?? GarminRpe ?? StravaRpe;
     [JsonIgnore] public bool RpeFromWatch => Rpe is null && GarminRpe is not null;
+    [JsonIgnore] public bool RpeFromStrava => Rpe is null && GarminRpe is null && StravaRpe is not null;
 
     /// <summary>Your override, else the imported TSS, else the estimate from power and FTP.</summary>
     [JsonIgnore] public double? EffectiveTss => TssOverride ?? Tss ?? EstimatedTss;
@@ -189,8 +199,39 @@ public sealed class Workout
         HasGps |= other.HasGps;
         TrackFetched |= other.TrackFetched;
         if (other.PendingTrack is { Count: > 1 }) PendingTrack = other.PendingTrack;
+        StravaActivityId = other.StravaActivityId ?? StravaActivityId;
+        StravaRpe = other.StravaRpe ?? StravaRpe;
         // A Garmin sync is the most complete source, so it wins over a file import.
         if (other.Source == WorkoutSource.Garmin) Source = WorkoutSource.Garmin;
+    }
+
+    /// <summary>
+    /// For a Strava export of a workout that's already here from Garmin or a file: fills in only what this one is
+    /// missing (a track, power, effort, a name), and remembers the Strava ID. Garmin's own data is left as it is.
+    /// </summary>
+    public void FillGapsFrom(Workout other)
+    {
+        StravaActivityId = other.StravaActivityId ?? StravaActivityId;
+        StravaRpe = other.StravaRpe ?? StravaRpe;
+        if (Name.Length == 0) Name = other.Name;
+        if (TypeKey.Length == 0 || TypeKey is "cycling" or "running" or "generic") TypeKey = other.TypeKey.Length > 0 ? other.TypeKey : TypeKey;
+        if (DurationSeconds <= 0) DurationSeconds = other.DurationSeconds;
+        DistanceMeters ??= other.DistanceMeters;
+        AverageHr ??= other.AverageHr;
+        if (PowerCurve is null && other.PowerCurve is not null)
+        {
+            PowerCurve = other.PowerCurve;
+            AveragePower ??= other.AveragePower;
+            NormalizedPower ??= other.NormalizedPower;
+        }
+        else
+        {
+            AveragePower ??= other.AveragePower;
+            NormalizedPower ??= other.NormalizedPower;
+        }
+        Tss ??= other.Tss;
+        HasGps |= other.HasGps;
+        if (!HasTrack && other.PendingTrack is { Count: > 1 }) PendingTrack = other.PendingTrack;
     }
 }
 

@@ -597,8 +597,17 @@
               <TextBlock Text="{Binding SyncButtonText}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
-          <Button Content="Import…" Click="OnImportClick" IsEnabled="{Binding !IsBusy}"
-                  ToolTip.Tip="Import files: FIT files, ZIPs from Garmin's Export Original, or Garmin's activities CSV. You can also drop files on the window." />
+          <Button Content="Import…" IsEnabled="{Binding !IsBusy}"
+                  ToolTip.Tip="Import workout files, or Strava's &quot;Download your data&quot; export. You can also drop files, or a Strava export, on the window.">
+            <Button.Flyout>
+              <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                <MenuItem Header="Workout files (FIT, Garmin ZIP or CSV)…" Click="OnImportClick" />
+                <Separator />
+                <MenuItem Header="Strava export (the zip Strava sends)…" Click="OnImportStravaZipClick" />
+                <MenuItem Header="Strava export (already unzipped folder)…" Click="OnImportStravaFolderClick" />
+              </MenuFlyout>
+            </Button.Flyout>
+          </Button>
           <Button Content="Settings…" Click="OnSettingsClick"
                   ToolTip.Tip="Garmin key, reminders and notifications, updates" />
         </StackPanel>

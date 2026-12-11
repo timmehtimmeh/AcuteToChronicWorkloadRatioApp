@@ -69,7 +69,7 @@ How syncing works:
 
 ### Import files
 
-**Import files…** (or drag files onto the window) accepts:
+**Import… → Workout files** (or drag files onto the window) accepts:
 
 - **`.fit` activity files.** The app reads the session summary, including TSS and watch RPE when the file has them. Files named `<activityId>_ACTIVITY.fit`, as Garmin names them, get linked to the matching synced activity.
 - **`.zip` files** from Garmin's *Export Original*.
@@ -77,6 +77,17 @@ How syncing works:
 - **Your own CSV** with a `Date` column and any of `Minutes` / `Duration` / `Time`, `RPE`, `TSS`, `Title`, `Type`, `Notes`.
 
 When an import overlaps something already in the app (same Garmin activity ID, or a start within 2 minutes and a similar duration), the existing workout is updated rather than duplicated. **An import or sync never overwrites your RPE, your TSS override or your notes.**
+
+### Import from Strava
+
+Strava can send you everything in your account: on strava.com go to *Settings → My Account → Download or Delete Your Account → Request your archive*, and Strava emails a link to a zip (it can take a few hours). Then use **Import… → Strava export (the zip Strava sends)**, or, if you've already unzipped it, **Strava export (already unzipped folder)**. Dropping the zip or the folder on the window works too, and so does picking the zip with **Workout files**.
+
+- A sheet says what's in the export (how many activities, rides and virtual rides, over which dates) and what importing would do. **Only rides** and **Leave out virtual rides** start out the same as your Garmin import filters.
+- Each activity takes its name, type and description (as notes) from the export's `activities.csv`. Its GPS track, power, heart rate and power curve come from its own `.fit`, `.gpx` or `.tcx` file (gzipped ones too).
+- The **perceived exertion** you entered on Strava is used as the RPE (shown as *from Strava*), unless your watch recorded one or you've entered your own.
+- **Activities already here** (synced from Garmin, say) are matched by start time and duration and only get what they're missing: a GPS track, power, the effort from Strava. Garmin's name, type, duration and TSS stay as they are. Importing the same export again adds nothing new, and **Ctrl+Z** undoes an import.
+- Strava's activity times are in UTC. An activity with a FIT file gets its local time from the file. Without one, its start is placed using this computer's time zone, so a ride recorded while travelling may show at a different hour.
+- An export in another language has an `activities.csv` the app can't read, so each activity file is read on its own instead, without the names and efforts.
 
 ## Using it
 
@@ -338,7 +349,7 @@ The folder is `%LOCALAPPDATA%\WorkloadRatio` on Windows (earlier versions used `
 | Power tab and chart | `src/AcwrApp/ViewModels/PowerViewModel.cs`, `src/AcwrApp/Controls/PowerCurveChart.cs` |
 | Storage and merging | `src/AcwrApp.Core/WorkoutStore.cs` |
 | Garmin Personal API | `src/AcwrApp.Core/Garmin/` (`GarminConnectService`, `GarminActivityParser`, `GarminFtpParser`, `GarminSync`) |
-| FIT / CSV import | `src/AcwrApp.Core/Import/` |
+| FIT / CSV / GPX / TCX import, Strava export | `src/AcwrApp.Core/Import/` |
 | Window, calendar, day panel | `src/AcwrApp/Views/MainWindow.axaml`, `src/AcwrApp/ViewModels/` |
 | Ratio chart (with dashed projection) | `src/AcwrApp/Controls/AcwrChart.cs` |
 | Planner, go / no-go, reminder rules | `src/AcwrApp.Core/Planning/` (`RidePlanner`, `RideCheck`, `RideCatalog`, `Baseline`, `ReminderRules`, `PlanRules`), `src/AcwrApp.Core/LoadProjector.cs` |

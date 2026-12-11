@@ -124,7 +124,10 @@ public sealed class WorkoutStore
             }
             else
             {
-                match.UpdateMeasuredFieldsFrom(w);
+                // A Strava export of something that's already here from Garmin or a file only fills the gaps.
+                if (w.Source == WorkoutSource.Strava && match.HasTrack) w.PendingTrack = null; // nothing new to save
+                if (w.Source == WorkoutSource.Strava && match.Source != WorkoutSource.Strava) match.FillGapsFrom(w);
+                else match.UpdateMeasuredFieldsFrom(w);
                 updated++;
             }
         }
@@ -168,8 +171,16 @@ public sealed class WorkoutStore
         return (added, filled, matched);
     }
 
+    /// <summary>The workout here that <paramref name="w"/> would be merged into, if any (removed ones included).</summary>
+    public Workout? WouldMatch(Workout w) => FindMatch(w);
+
     private Workout? FindMatch(Workout w)
     {
+        if (w.StravaActivityId is { } sid)
+        {
+            var bySid = _workouts.FirstOrDefault(x => x.StravaActivityId == sid);
+            if (bySid != null) return bySid;
+        }
         if (w.GarminActivityId is { } id)
         {
             var byId = _workouts.FirstOrDefault(x => x.GarminActivityId == id);
@@ -180,6 +191,7 @@ public sealed class WorkoutStore
         return _workouts
             .Where(x => x.Source is not (WorkoutSource.Manual or WorkoutSource.Planned))
             .Where(x => x.GarminActivityId is null || w.GarminActivityId is null)
+            .Where(x => x.StravaActivityId is null || w.StravaActivityId is null)
             .Where(x => (x.StartLocal - w.StartLocal).Duration() <= SameStartTolerance)
             .Where(x => SimilarDuration(x.DurationSeconds, w.DurationSeconds))
             .OrderBy(x => (x.StartLocal - w.StartLocal).Duration())

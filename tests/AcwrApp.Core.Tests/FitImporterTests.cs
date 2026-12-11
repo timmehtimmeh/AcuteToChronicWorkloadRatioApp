@@ -8,7 +8,7 @@ namespace AcwrApp.Core.Tests;
 public class FitImporterTests
 {
     /// <summary>Writes a minimal activity file: file_id, one session and an activity with a local timestamp.</summary>
-    private static byte[] MakeFit(DateTime startUtc, TimeSpan utcOffset, float timerSeconds, float? tss, byte? workoutRpe)
+    internal static byte[] MakeFit(DateTime startUtc, TimeSpan utcOffset, float timerSeconds, float? tss, byte? workoutRpe)
     {
         using var ms = new MemoryStream();
         var enc = new Encode(ProtocolVersion.V20);

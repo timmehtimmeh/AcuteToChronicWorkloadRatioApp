@@ -1,0 +1,26 @@
+<!-- Import a Strava export: what's in it and what importing would do, as a sheet over the main window. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AcwrApp.ViewModels"
+             x:Class="AcwrApp.Views.StravaImportSheet"
+             x:DataType="vm:StravaImportViewModel">
+  <StackPanel Margin="20" Spacing="12">
+    <TextBlock Text="Import from Strava" FontSize="20" FontWeight="SemiBold" />
+    <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" TextWrapping="Wrap" />
+    <TextBlock Text="{Binding Contents}" TextWrapping="Wrap" />
+    <Border Classes="subtle" IsVisible="{Binding HasRows}">
+      <StackPanel Spacing="6">
+        <CheckBox Content="Only rides" IsChecked="{Binding RidesOnly}" />
+        <CheckBox Content="Leave out virtual rides (Zwift, MyWhoosh…)" IsChecked="{Binding SkipVirtual}" />
+      </StackPanel>
+    </Border>
+    <TextBlock Text="{Binding Plan}" TextWrapping="Wrap" />
+    <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+               Text="GPS tracks, power and heart rate come from each activity's file. Strava's activity times are in UTC, so an activity without a FIT file is placed using this computer's time zone. Ctrl+Z undoes the import." />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button Content="Cancel" MinWidth="90" HorizontalContentAlignment="Center" Click="OnCancel" />
+      <Button Content="{Binding ImportButtonText}" Classes="accent" MinWidth="110" HorizontalContentAlignment="Center"
+              IsEnabled="{Binding CanImport}" Click="OnImport" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>
