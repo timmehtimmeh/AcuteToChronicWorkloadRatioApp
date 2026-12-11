@@ -71,12 +71,28 @@ How syncing works:
 
 **Import… → Workout files** (or drag files onto the window) accepts:
 
+- **`.gpx` and `.tcx` files**, gzipped or not: GPS track, power and heart rate.
 - **`.fit` activity files.** The app reads the session summary, including TSS and watch RPE when the file has them. Files named `<activityId>_ACTIVITY.fit`, as Garmin names them, get linked to the matching synced activity.
 - **`.zip` files** from Garmin's *Export Original*.
 - **Garmin Connect's activities CSV**: on connect.garmin.com go to *Activities → All Activities*, scroll until everything you want has loaded, then press **Export CSV**. The *Training Stress Score®* column comes in as TSS.
 - **Your own CSV** with a `Date` column and any of `Minutes` / `Duration` / `Time`, `RPE`, `TSS`, `Title`, `Type`, `Notes`.
 
 When an import overlaps something already in the app (same Garmin activity ID, or a start within 2 minutes and a similar duration), the existing workout is updated rather than duplicated. **An import or sync never overwrites your RPE, your TSS override or your notes.**
+
+### Auto-import folders
+
+The sections of **Settings → Your data** (auto-import folders, backups, backup files, the data folder) can each be collapsed; collapsed ones stay that way next time.
+
+**Settings → Your data → Auto-import folders** lists folders whose new activity files come in by themselves. Use **Add a folder…**, or the **Add Zwift** / **Add Wahoo (Dropbox)** buttons that appear when the app finds those folders on your computer.
+
+- **What it picks up:** `.fit`, `.gpx` and `.tcx` files (gzipped too), Garmin *Export Original* zips, and Strava exports (the zip, or an unzipped export folder), in subfolders as well.
+- **Where they come from:** Zwift saves a FIT file of every ride in *Documents/Zwift/Activities*. The Wahoo app can save every ride to Dropbox: authorise Dropbox in the Wahoo app and turn on auto-sharing. With the Dropbox app installed, they then appear in *Dropbox/Apps/WahooFitness*.
+- **When:** shortly after the app starts (catching up on files that arrived while it was closed), a few seconds after anything in a folder changes, and every 15 minutes in case a change went unnoticed (network and cloud folders don't always say). **Check now** looks straight away. A file still being written (changed in the last 20 seconds, or Zwift's *inProgressActivity.fit* during a ride) waits until it's finished.
+- Files already read are remembered (`auto-import.json` in the data folder) and only read again if they change. **Remove** stops watching a folder; what it imported stays.
+- **Matching:** a workout already here (synced from Garmin, say) only gets what it's missing from the file, such as a GPS track, power or TSS. Its name, type and duration stay. A workout you removed stays removed, and **Ctrl+Z** undoes an auto-import.
+- Files named only by date and device (as Wahoo and Zwift name them) get the kind of activity as their name ("Road biking", "Virtual ride").
+- Auto-imported files aren't filtered, so add Zwift's folder only if you want virtual rides. Strava exports found in a folder use your Garmin import filters.
+- The folders are paths on this computer, so restoring a backup from another computer keeps this computer's list.
 
 ### Import from Strava
 

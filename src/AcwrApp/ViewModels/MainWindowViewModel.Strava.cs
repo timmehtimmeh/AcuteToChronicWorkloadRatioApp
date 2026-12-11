@@ -3,9 +3,35 @@ using AcwrApp.Core.Import;
 
 namespace AcwrApp.ViewModels;
 
-// Importing Strava's "Download your data" export (the zip, or the folder it unzips to).
+// Importing Strava's "Download your data" export (the zip, or the folder it unzips to), and auto-import folders.
 public partial class MainWindowViewModel
 {
+    private AutoImportViewModel? _autoImport;
+
+    /// <summary>Settings → Your data → Auto-import folders.</summary>
+    public AutoImportViewModel AutoImport =>
+        _autoImport ??= new AutoImportViewModel(this, _settings, _saveEnabled ? Path.Combine(Services.AppPaths.DataDir, "auto-import.json") : null);
+
+    /// <summary>
+    /// Puts in workouts read from auto-import folders. Ones already here (from Garmin, say) only get what they're
+    /// missing. Returns null if there was nothing to do.
+    /// </summary>
+    internal MergeResult? ApplyAutoImport(IReadOnlyList<Workout> workouts)
+    {
+        var merge = _store.Merge(workouts, fillGapsOnly: true);
+        if (merge.Added == 0 && merge.Updated == 0) return merge;
+        if (Tracks.SavePending(_store.All) > 0) RaiseTracksChanged();
+        TssEstimator.Apply(_store.All, _settings.Ftp);
+        SaveNow();
+        Checkpoint("auto-import");
+        BuildCalendar();
+        Recompute();
+        if (merge.Added > 0)
+            StatusText = $"Auto-imported {merge.Added:#,0} new workout{(merge.Added == 1 ? "" : "s")}" +
+                         (workouts.Count == 1 && workouts[0].Name.Length > 0 ? $": {workouts[0].Name}" : "") + ".";
+        return merge;
+    }
+
     /// <summary>
     /// Reads what's in a Strava export (activities.csv only, so it's quick) for the sheet that asks before importing.
     /// Null, with a message in the status bar, if it can't be read.

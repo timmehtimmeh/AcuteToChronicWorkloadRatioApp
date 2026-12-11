@@ -72,7 +72,12 @@ public partial class MainWindowViewModel
         if (replace)
         {
             _store.ReplaceAll(b.Workouts);
-            if (b.Settings != null) _settings.CopyFrom(b.Settings);
+            if (b.Settings != null)
+            {
+                var folders = _settings.AutoImportFolders; // paths on this computer, not the backup's
+                _settings.CopyFrom(b.Settings);
+                _settings.AutoImportFolders = folders;
+            }
             foreach (var (id, text) in b.Tracks)
             {
                 Tracks.WriteRaw(id, text);

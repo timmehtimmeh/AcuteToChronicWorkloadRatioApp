@@ -199,6 +199,7 @@ public sealed class WorkoutViewModel : ReactiveObject
                 WorkoutSource.FitFile => "FIT file",
                 WorkoutSource.Csv => "CSV",
                 WorkoutSource.Strava => "Strava export",
+                WorkoutSource.GpsFile => "GPX/TCX file",
                 _ => "Added by you",
             };
             return $"{Model.TypeLabel} · {Model.StartLocal.ToString("t", CultureInfo.CurrentCulture)} · " +

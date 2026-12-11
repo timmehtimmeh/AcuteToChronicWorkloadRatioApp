@@ -69,6 +69,8 @@ public partial class App : Application
             dayTimer.Start();
             // Catch up on an automatic sync that came due while the computer was off.
             DispatcherTimer.RunOnce(() => _vm.CheckAutoSync(), TimeSpan.FromSeconds(20));
+            // Watch the auto-import folders, and look through them for anything that arrived while the app was closed.
+            _vm.AutoImport.Start(TimeSpan.FromSeconds(8));
 
             var updateTimer = new DispatcherTimer { Interval = TimeSpan.FromHours(12) };
             updateTimer.Tick += (_, _) => _ = _vm.Update.CheckAsync(userAsked: false);

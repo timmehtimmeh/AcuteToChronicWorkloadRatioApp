@@ -271,7 +271,7 @@ public partial class MainWindow : Window
             AllowMultiple = true,
             FileTypeFilter = new[]
             {
-                new FilePickerFileType("Workout files") { Patterns = new[] { "*.fit", "*.FIT", "*.zip", "*.csv", "*" + Core.Backup.DataBackup.Extension } },
+                new FilePickerFileType("Workout files") { Patterns = new[] { "*.fit", "*.FIT", "*.gpx", "*.tcx", "*.gz", "*.zip", "*.csv", "*" + Core.Backup.DataBackup.Extension } },
                 new FilePickerFileType("FIT files") { Patterns = new[] { "*.fit", "*.FIT" } },
                 new FilePickerFileType("Garmin CSV export") { Patterns = new[] { "*.csv" } },
                 new FilePickerFileType("All files") { Patterns = new[] { "*" } },

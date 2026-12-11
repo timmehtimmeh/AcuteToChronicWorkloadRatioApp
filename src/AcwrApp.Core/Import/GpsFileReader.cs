@@ -88,6 +88,7 @@ public static class GpsFileReader
 
         return new Workout
         {
+            Source = WorkoutSource.GpsFile,
             StartLocal = toLocal(startUtc),
             Name = name,
             TypeKey = sport.Length > 0 ? StravaArchiveImporter.TypeKeyFor(sport) : "",

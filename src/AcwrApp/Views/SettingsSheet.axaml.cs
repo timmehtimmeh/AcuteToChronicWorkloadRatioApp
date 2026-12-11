@@ -48,5 +48,15 @@ public partial class SettingsSheet : UserControl
         if (Owner is { } owner) await owner.Launcher.LaunchUriAsync(new Uri(UpdateService.ReleasesUrl));
     }
 
+    private async void OnAddAutoImportFolder(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not SettingsViewModel vm || TopLevel.GetTopLevel(this) is not { } top) return;
+        var dirs = await top.StorageProvider.OpenFolderPickerAsync(new Avalonia.Platform.Storage.FolderPickerOpenOptions
+        {
+            Title = "Choose a folder to import new activity files from",
+        });
+        if (dirs.FirstOrDefault()?.TryGetLocalPath() is { } path) await vm.Main.AutoImport.AddAsync(path);
+    }
+
     private void OnClose(object? sender, RoutedEventArgs e) => CloseRequested?.Invoke(this, EventArgs.Empty);
 }

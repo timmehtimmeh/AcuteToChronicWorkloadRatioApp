@@ -87,6 +87,15 @@ public sealed class AppSettings
     /// <summary>Only get rides from Garmin (no runs, gym sessions or other activities).</summary>
     public bool GarminRidesOnly { get; set; }
 
+    /// <summary>
+    /// Folders on this computer whose new activity files are imported automatically (Zwift's, a Dropbox folder the
+    /// Wahoo app saves to…). Paths on this computer, so restoring a backup from another one keeps this computer's.
+    /// </summary>
+    public List<string> AutoImportFolders { get; set; } = new();
+
+    /// <summary>Sections of Settings you've collapsed (e.g. "backup"), so they stay collapsed next time.</summary>
+    public List<string> CollapsedSettingsSections { get; set; } = new();
+
     /// <summary>Whether an activity from Garmin passes the two filters above.</summary>
     public bool KeepFromGarmin(Workout w) => !(GarminSkipVirtual && w.IsVirtual) && !(GarminRidesOnly && !w.IsRide);
 

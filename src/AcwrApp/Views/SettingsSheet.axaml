@@ -155,32 +155,92 @@
       <TabItem Header="Your data" FontSize="15">
         <ScrollViewer HorizontalScrollBarVisibility="Disabled">
           <StackPanel Spacing="12" Margin="2,8,16,48">
-            <TextBlock Text="Move to another computer, or keep a backup" FontSize="15" FontWeight="SemiBold" />
-            <TextBlock TextWrapping="Wrap" FontSize="13"
-                       Text="Export saves everything in one file: your workouts with their RPE, notes and TSS overrides, planned rides, power curves, GPS tracks and settings. On the other computer, install the app and use Restore (or drop the file on the window)." />
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <Button Content="Export all my data…" Classes="accent" Click="OnExportData" />
-              <Button Content="Restore from a backup…" Click="OnRestoreData" />
-            </StackPanel>
-            <TextBlock TextWrapping="Wrap" FontSize="12" Classes="muted"
-                       Text="Your Garmin key isn't included (it's locked to this computer), so add it again on the new one. Map tiles aren't included either; they download again when needed." />
-            <Separator />
-            <StackPanel Spacing="8" DataContext="{Binding FileType}" x:DataType="vm:FileTypeViewModel">
-              <TextBlock Text="Backup files" FontSize="15" FontWeight="SemiBold" />
-              <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="13" />
-              <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Supported}">
-                <Button Content="{Binding SetUpText}" Command="{Binding SetUpCommand}"
-                        ToolTip.Tip="Give .acwrbackup files their icon and make them open with this copy of the app (for your user only; no admin rights needed)" />
-                <Button Content="Remove" Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemove}" />
+            <Expander IsExpanded="{Binding AutoImportExpanded, Mode=TwoWay}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+              <Expander.Header>
+                <TextBlock Text="Auto-import folders" FontSize="15" FontWeight="SemiBold" />
+              </Expander.Header>
+              <StackPanel Spacing="8" DataContext="{Binding Main.AutoImport}" x:DataType="vm:AutoImportViewModel">
+                <TextBlock TextWrapping="Wrap" FontSize="13"
+                           Text="New activity files that turn up in these folders are imported by themselves: .fit, .gpx and .tcx files (gzipped too), Garmin zips and Strava exports, in subfolders as well. Point it at Zwift's Activities folder, or a Dropbox folder the Wahoo app saves rides to." />
+                <ItemsControl ItemsSource="{Binding Folders}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:AutoImportFolderViewModel">
+                      <Grid ColumnDefinitions="*,Auto" Margin="0,2">
+                        <StackPanel VerticalAlignment="Center">
+                          <TextBlock Text="{Binding Path}" FontSize="13" TextTrimming="PathSegmentEllipsis" ToolTip.Tip="{Binding Path}" />
+                          <TextBlock Text="{Binding Status}" FontSize="12" Classes="muted" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="Remove" Command="{Binding RemoveCommand}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                ToolTip.Tip="Stop importing from this folder. What it already imported stays." />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <ItemsControl ItemsSource="{Binding Suggestions}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:AutoImportSuggestion">
+                      <Button Command="{Binding AddCommand}" Margin="0,2" ToolTip.Tip="{Binding Path}">
+                        <TextBlock>
+                          <Run Text="Add" />
+                          <Run Text="{Binding Label}" FontWeight="SemiBold" />
+                          <Run Text="(found on this computer)" />
+                        </TextBlock>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Content="Add a folder…" Click="OnAddAutoImportFolder" />
+                  <Button Content="Check now" Command="{Binding ImportNowCommand}" IsVisible="{Binding HasFolders}"
+                          ToolTip.Tip="Look through the folders now (the app also does this when it starts, when files change, and every 15 minutes)." />
+                </StackPanel>
+                <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" FontSize="12" Classes="muted"
+                           IsVisible="{Binding StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <TextBlock TextWrapping="Wrap" FontSize="12" Classes="muted"
+                           Text="Workouts already here (from Garmin, say) are matched up and only get what they're missing, such as a GPS track or power. Removing a workout keeps it out. Ctrl+Z undoes an import." />
               </StackPanel>
-              <TextBlock Text="{Binding Result}" TextWrapping="Wrap" FontSize="12" Classes="muted"
-                         IsVisible="{Binding Result, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-            </StackPanel>
-            <Separator />
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <Button Content="Open the data folder" Click="OnOpenDataFolder" />
-            </StackPanel>
-            <TextBlock x:Name="DataFolderText" TextWrapping="Wrap" FontSize="12" Classes="muted" />
+            </Expander>
+            <Expander IsExpanded="{Binding BackupExpanded, Mode=TwoWay}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+              <Expander.Header>
+                <TextBlock Text="Move to another computer, or keep a backup" FontSize="15" FontWeight="SemiBold" />
+              </Expander.Header>
+              <StackPanel Spacing="12">
+                <TextBlock TextWrapping="Wrap" FontSize="13"
+                           Text="Export saves everything in one file: your workouts with their RPE, notes and TSS overrides, planned rides, power curves, GPS tracks and settings. On the other computer, install the app and use Restore (or drop the file on the window)." />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Content="Export all my data…" Classes="accent" Click="OnExportData" />
+                  <Button Content="Restore from a backup…" Click="OnRestoreData" />
+                </StackPanel>
+                <TextBlock TextWrapping="Wrap" FontSize="12" Classes="muted"
+                           Text="Your Garmin key isn't included (it's locked to this computer), so add it again on the new one. Map tiles aren't included either; they download again when needed." />
+              </StackPanel>
+            </Expander>
+            <Expander IsExpanded="{Binding BackupFilesExpanded, Mode=TwoWay}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+              <Expander.Header>
+                <TextBlock Text="Backup files" FontSize="15" FontWeight="SemiBold" />
+              </Expander.Header>
+              <StackPanel Spacing="8" DataContext="{Binding FileType}" x:DataType="vm:FileTypeViewModel">
+                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="13" />
+                <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Supported}">
+                  <Button Content="{Binding SetUpText}" Command="{Binding SetUpCommand}"
+                          ToolTip.Tip="Give .acwrbackup files their icon and make them open with this copy of the app (for your user only; no admin rights needed)" />
+                  <Button Content="Remove" Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemove}" />
+                </StackPanel>
+                <TextBlock Text="{Binding Result}" TextWrapping="Wrap" FontSize="12" Classes="muted"
+                           IsVisible="{Binding Result, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
+            </Expander>
+            <Expander IsExpanded="{Binding DataFolderExpanded, Mode=TwoWay}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+              <Expander.Header>
+                <TextBlock Text="Data folder" FontSize="15" FontWeight="SemiBold" />
+              </Expander.Header>
+              <StackPanel Spacing="8">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Content="Open the data folder" Click="OnOpenDataFolder" />
+                </StackPanel>
+                <TextBlock x:Name="DataFolderText" TextWrapping="Wrap" FontSize="12" Classes="muted" />
+              </StackPanel>
+            </Expander>
           </StackPanel>
         </ScrollViewer>
       </TabItem>

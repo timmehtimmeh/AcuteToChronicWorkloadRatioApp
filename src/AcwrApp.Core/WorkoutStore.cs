@@ -105,8 +105,11 @@ public sealed class WorkoutStore
         return Planned.Where(p => p.Date >= today && !doneDays.Contains(p.Date));
     }
 
-    /// <summary>Adds new workouts and refreshes the measured fields of ones already here.</summary>
-    public MergeResult Merge(IEnumerable<Workout> incoming)
+    /// <summary>
+    /// Adds new workouts and refreshes the measured fields of ones already here. With <paramref name="fillGapsOnly"/>
+    /// (files that turned up in an auto-import folder), ones already here only get what they're missing.
+    /// </summary>
+    public MergeResult Merge(IEnumerable<Workout> incoming, bool fillGapsOnly = false)
     {
         int added = 0, updated = 0, skipped = 0;
         foreach (var w in incoming)
@@ -125,8 +128,8 @@ public sealed class WorkoutStore
             else
             {
                 // A Strava export of something that's already here from Garmin or a file only fills the gaps.
-                if (w.Source == WorkoutSource.Strava && match.HasTrack) w.PendingTrack = null; // nothing new to save
-                if (w.Source == WorkoutSource.Strava && match.Source != WorkoutSource.Strava) match.FillGapsFrom(w);
+                if ((fillGapsOnly || w.Source == WorkoutSource.Strava) && match.HasTrack) w.PendingTrack = null; // nothing new to save
+                if (fillGapsOnly || (w.Source == WorkoutSource.Strava && match.Source != WorkoutSource.Strava)) match.FillGapsFrom(w);
                 else match.UpdateMeasuredFieldsFrom(w);
                 updated++;
             }

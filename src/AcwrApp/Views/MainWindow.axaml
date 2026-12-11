@@ -601,7 +601,7 @@
                   ToolTip.Tip="Import workout files, or Strava's &quot;Download your data&quot; export. You can also drop files, or a Strava export, on the window.">
             <Button.Flyout>
               <MenuFlyout Placement="BottomEdgeAlignedLeft">
-                <MenuItem Header="Workout files (FIT, Garmin ZIP or CSV)…" Click="OnImportClick" />
+                <MenuItem Header="Workout files (FIT, GPX, TCX, Garmin ZIP or CSV)…" Click="OnImportClick" />
                 <Separator />
                 <MenuItem Header="Strava export (the zip Strava sends)…" Click="OnImportStravaZipClick" />
                 <MenuItem Header="Strava export (already unzipped folder)…" Click="OnImportStravaFolderClick" />

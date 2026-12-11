@@ -15,6 +15,9 @@ public enum WorkoutSource
 
     /// <summary>From Strava's "Download your data" archive.</summary>
     Strava,
+
+    /// <summary>From a GPX or TCX file.</summary>
+    GpsFile,
 }
 
 /// <summary>
@@ -211,8 +214,10 @@ public sealed class Workout
     /// </summary>
     public void FillGapsFrom(Workout other)
     {
+        GarminActivityId ??= other.GarminActivityId;
         StravaActivityId = other.StravaActivityId ?? StravaActivityId;
         StravaRpe = other.StravaRpe ?? StravaRpe;
+        GarminRpe ??= other.GarminRpe;
         if (Name.Length == 0) Name = other.Name;
         if (TypeKey.Length == 0 || TypeKey is "cycling" or "running" or "generic") TypeKey = other.TypeKey.Length > 0 ? other.TypeKey : TypeKey;
         if (DurationSeconds <= 0) DurationSeconds = other.DurationSeconds;
@@ -221,6 +226,7 @@ public sealed class Workout
         if (PowerCurve is null && other.PowerCurve is not null)
         {
             PowerCurve = other.PowerCurve;
+            PowerDataFetched = true; // no need to fetch it from Garmin any more
             AveragePower ??= other.AveragePower;
             NormalizedPower ??= other.NormalizedPower;
         }
@@ -231,7 +237,11 @@ public sealed class Workout
         }
         Tss ??= other.Tss;
         HasGps |= other.HasGps;
-        if (!HasTrack && other.PendingTrack is { Count: > 1 }) PendingTrack = other.PendingTrack;
+        if (!HasTrack && other.PendingTrack is { Count: > 1 })
+        {
+            PendingTrack = other.PendingTrack;
+            TrackFetched = true;
+        }
     }
 }
 

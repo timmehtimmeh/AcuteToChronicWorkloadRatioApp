@@ -817,23 +817,19 @@ public sealed partial class MainWindowViewModel : ReactiveObject
             var name = Path.GetFileName(p);
             try
             {
-                switch (Path.GetExtension(p).ToLowerInvariant())
+                if (Path.GetExtension(p).Equals(".csv", StringComparison.OrdinalIgnoreCase))
                 {
-                    case ".fit":
-                    case ".zip":
-                        var fit = FitImporter.ReadFile(p);
-                        if (fit.Count == 0) problems.Add($"{name}: no activity summary found");
-                        all.AddRange(fit);
-                        break;
-                    case ".csv":
-                        var csv = CsvImporter.ReadFile(p);
-                        if (csv.SkippedRows > 0) problems.Add($"{name}: {csv.SkippedRows} rows without a readable date");
-                        all.AddRange(csv.Workouts);
-                        break;
-                    default:
-                        problems.Add($"{name}: not a .fit, .zip or .csv file");
-                        break;
+                    var csv = CsvImporter.ReadFile(p);
+                    if (csv.SkippedRows > 0) problems.Add($"{name}: {csv.SkippedRows} rows without a readable date");
+                    all.AddRange(csv.Workouts);
                 }
+                else if (ActivityFileReader.IsActivityFile(p))
+                {
+                    var read = ActivityFileReader.ReadFile(p);
+                    if (read.Count == 0) problems.Add($"{name}: no activity summary found");
+                    all.AddRange(read);
+                }
+                else problems.Add($"{name}: not a .fit, .gpx, .tcx, .zip or .csv file");
             }
             catch (Exception ex)
             {
