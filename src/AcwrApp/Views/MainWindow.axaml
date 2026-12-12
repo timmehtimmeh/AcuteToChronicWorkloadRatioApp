@@ -459,8 +459,21 @@
                 <Button Content="Show map" Command="{Binding ShowMapCommand}" Classes="link" IsVisible="{Binding HasMap}"
                         Margin="0,0,4,0" ToolTip.Tip="Show this ride's GPS track on a map" />
                 <Button Content="Show on power curve" Command="{Binding ShowPowerCommand}" Classes="link"
-                        IsVisible="{Binding HasPowerCurve}"
+                        IsVisible="{Binding HasPowerCurve}" Margin="0,0,4,0"
                         ToolTip.Tip="Open the Power tab with this ride drawn over your best power curve" />
+                <Button Content="Export…" Classes="link" IsVisible="{Binding CanExport}"
+                        ToolTip.Tip="Save this workout as a file: the original from Garmin, its GPS track, or a summary">
+                  <Button.Flyout>
+                    <MenuFlyout Placement="TopEdgeAlignedLeft">
+                      <MenuItem Header="Original FIT file (from Garmin)…" Click="OnExportFit" IsVisible="{Binding CanExportFit}"
+                                ToolTip.Tip="Downloads the ride's original file from Garmin again: every second of GPS, power and heart rate. Upload it to Strava, TrainingPeaks and the like." />
+                      <MenuItem Header="GPS track (GPX)…" Click="OnExportGpx" IsVisible="{Binding CanExportGpx}"
+                                ToolTip.Tip="The route only, without times: for maps and route planners" />
+                      <MenuItem Header="Summary (CSV)…" Click="OnExportCsv"
+                                ToolTip.Tip="Date, duration, distance, RPE, session load, TSS, power and heart rate, power bests and notes, for a spreadsheet" />
+                    </MenuFlyout>
+                  </Button.Flyout>
+                </Button>
               </WrapPanel>
             </DockPanel>
           </StackPanel>

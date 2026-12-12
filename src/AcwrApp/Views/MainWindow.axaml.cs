@@ -246,6 +246,61 @@ public partial class MainWindow : Window
         return await choice.Task;
     }
 
+    // ---- Export… on a workout card ----
+
+    private static WorkoutViewModel? CardOf(object? sender) => (sender as Control)?.DataContext as WorkoutViewModel;
+
+    /// <summary>Asks where to save, suggesting a file name from the workout's date and name. Null if cancelled.</summary>
+    private async Task<IStorageFile?> AskSaveAsync(Core.Workout w, string extension, string typeName)
+    {
+        return await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Export " + (w.Name.Length > 0 ? w.Name : "workout"),
+            SuggestedFileName = Core.Export.RideExport.FileNameFor(w, extension),
+            DefaultExtension = extension,
+            FileTypeChoices = new[] { new FilePickerFileType(typeName) { Patterns = new[] { "*." + extension } } },
+            ShowOverwritePrompt = true,
+        });
+    }
+
+    private async Task SaveAsync(IStorageFile file, byte[] bytes, string what)
+    {
+        if (Vm is not { } vm) return;
+        try
+        {
+            await using var s = await file.OpenWriteAsync();
+            s.SetLength(0);
+            await s.WriteAsync(bytes);
+            vm.StatusText = $"Saved {what}: {file.Name}";
+        }
+        catch (Exception ex)
+        {
+            vm.StatusText = $"Couldn't save {file.Name}: {ex.Message}";
+        }
+    }
+
+    private async void OnExportFit(object? sender, RoutedEventArgs e)
+    {
+        if (Vm is not { } vm || CardOf(sender)?.Model is not { } w) return;
+        // Ask first, so the download isn't wasted if you cancel.
+        if (await AskSaveAsync(w, "fit", "FIT file") is not { } file) return;
+        if (await vm.DownloadOriginalFitAsync(w) is { } bytes) await SaveAsync(file, bytes, "the original FIT file");
+    }
+
+    private async void OnExportGpx(object? sender, RoutedEventArgs e)
+    {
+        if (Vm is not { } vm || CardOf(sender)?.Model is not { } w) return;
+        if (vm.GpxFor(w) is not { } gpx) { vm.StatusText = "This ride's GPS track isn't here yet."; return; }
+        if (await AskSaveAsync(w, "gpx", "GPX file") is { } file) await SaveAsync(file, System.Text.Encoding.UTF8.GetBytes(gpx), "the GPS track");
+    }
+
+    private async void OnExportCsv(object? sender, RoutedEventArgs e)
+    {
+        if (Vm is null || CardOf(sender)?.Model is not { } w) return;
+        if (await AskSaveAsync(w, "csv", "CSV file") is { } file)
+            await SaveAsync(file, System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(MainWindowViewModel.CsvFor(w))).ToArray(), "the summary");
+    }
+
     private async void OnImportStravaZipClick(object? sender, RoutedEventArgs e)
     {
         if (Vm is { } vm) await StravaImportSheet.PickAndRunAsync(this, vm, folder: false);

@@ -153,6 +153,11 @@ public sealed class WorkoutViewModel : ReactiveObject
     /// <summary>Opens the Power tab with this ride on the curve.</summary>
     public Action<Workout>? ShowPower { get; init; }
     public bool HasPowerCurve => Model.PowerCurve != null && ShowPower != null;
+
+    // Export… on the card: what can be exported. Not for planned rides or rest days.
+    public bool CanExport => !Model.IsPlanned && !Model.IsRestDay;
+    public bool CanExportFit => Model.GarminActivityId is not null;
+    public bool CanExportGpx => Model.HasTrack;
     public ReactiveCommand<Unit, Unit> ShowPowerCommand { get; }
     public ReactiveCommand<Unit, Unit> SkipCommand { get; }
 

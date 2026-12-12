@@ -79,6 +79,16 @@ How syncing works:
 
 When an import overlaps something already in the app (same Garmin activity ID, or a start within 2 minutes and a similar duration), the existing workout is updated rather than duplicated. **An import or sync never overwrites your RPE, your TSS override or your notes.**
 
+### Export a workout
+
+Each workout's card in the day panel has **Export…** next to its other links (not on planned rides or rest days):
+
+- **Original FIT file (from Garmin)**, for workouts synced from Garmin. The app doesn't keep original files, so it downloads the ride from Garmin again (your Garmin key is needed). This is the full recording, every second of GPS, power and heart rate, so you can upload it to Strava, TrainingPeaks and the like.
+- **GPS track (GPX)**, when the app has the ride's track. It's the route only (a simplified path without times): good for maps and route planners, but sites that want a recorded activity need the FIT file.
+- **Summary (CSV)**, for any workout: date, start, name, type, duration, distance, RPE (and where it came from), session RPE load, TSS (and where it came from), normalized and average power, intensity factor, average heart rate, power bests (5 s, 1, 5, 20 and 60 min), Garmin and Strava activity IDs, and notes.
+
+The file name is suggested from the date and the workout's name, e.g. *2026-12-11 San Diego Road Cycling.fit*.
+
 ### Auto-import folders
 
 The sections of **Settings → Your data** (auto-import folders, backups, backup files, the data folder) can each be collapsed; collapsed ones stay that way next time.
