@@ -93,6 +93,11 @@ public sealed class AppSettings
     /// </summary>
     public List<string> AutoImportFolders { get; set; } = new();
 
+    /// <summary>Count workouts shorter than <see cref="ShortWorkoutMinutes"/> as RPE 1 when they have no RPE.</summary>
+    public bool ShortWorkoutRpeOn { get; set; }
+
+    public int ShortWorkoutMinutes { get; set; } = ShortWorkoutRpe.DefaultMinutes;
+
     /// <summary>Sections of Settings you've collapsed (e.g. "backup"), so they stay collapsed next time.</summary>
     public List<string> CollapsedSettingsSections { get; set; } = new();
 

@@ -59,7 +59,8 @@ public sealed partial class MainWindowViewModel
         SaveNow();
         SaveSettings();
         foreach (var name in new[] { nameof(Ftp), nameof(FtpStatus), nameof(MethodIndex), nameof(IsRolling),
-                     nameof(AcuteDays), nameof(ChronicDays), nameof(Uncoupled), nameof(MethodDescription) })
+                     nameof(AcuteDays), nameof(ChronicDays), nameof(Uncoupled), nameof(MethodDescription),
+                     nameof(ShortWorkoutRpeOn), nameof(ShortWorkoutMinutes), nameof(ShortWorkoutSummary) })
             this.RaisePropertyChanged(name);
         RefreshAllDays();
         Recompute();

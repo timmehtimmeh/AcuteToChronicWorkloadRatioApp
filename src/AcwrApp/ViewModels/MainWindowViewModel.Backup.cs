@@ -106,7 +106,8 @@ public partial class MainWindowViewModel
         SaveSettings();
         Checkpoint(replace ? "restore a backup" : "add a backup");
         foreach (var name in new[] { nameof(Ftp), nameof(FtpStatus), nameof(MethodIndex), nameof(IsRolling),
-                     nameof(AcuteDays), nameof(ChronicDays), nameof(Uncoupled), nameof(MethodDescription) })
+                     nameof(AcuteDays), nameof(ChronicDays), nameof(Uncoupled), nameof(MethodDescription),
+                     nameof(ShortWorkoutRpeOn), nameof(ShortWorkoutMinutes), nameof(ShortWorkoutSummary) })
             this.RaisePropertyChanged(name);
         ShowMonth(_displayMonth); // rebuilds the calendar (the week may start on another day now)
         RefreshReminderBar();

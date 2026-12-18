@@ -215,6 +215,7 @@ public sealed partial class MainWindowViewModel : ReactiveObject
 
     private void BuildCalendar()
     {
+        ApplyShortWorkoutRpe();
         CalendarItems.Clear();
         _cells.Clear();
         _weeks.Clear();
@@ -491,6 +492,7 @@ public sealed partial class MainWindowViewModel : ReactiveObject
 
     public void Recompute()
     {
+        ApplyShortWorkoutRpe(); // after any import, sync, undo or restore
         _garminImport?.RefreshHere(); // e.g. after an undo brings filtered activities back
         var opt = _settings.ToOptions();
         var through = _today();
@@ -618,6 +620,61 @@ public sealed partial class MainWindowViewModel : ReactiveObject
     }
 
     /// <summary>Re-estimates TSS for every workout without one and refreshes everything that shows TSS.</summary>
+    // ---- Settings → Ratio → Short workouts ----
+
+    private void ApplyShortWorkoutRpe() =>
+        ShortWorkoutRpe.Apply(_store.All, _settings.ShortWorkoutRpeOn ? _settings.ShortWorkoutMinutes : null);
+
+    /// <summary>Count workouts shorter than <see cref="ShortWorkoutMinutes"/> as RPE 1 when they have no RPE.</summary>
+    public bool ShortWorkoutRpeOn
+    {
+        get => _settings.ShortWorkoutRpeOn;
+        set
+        {
+            if (value == _settings.ShortWorkoutRpeOn) return;
+            _settings.ShortWorkoutRpeOn = value;
+            this.RaisePropertyChanged();
+            ShortWorkoutRuleChanged(value ? "count short workouts as RPE 1" : "stop counting short workouts as RPE 1");
+        }
+    }
+
+    public decimal ShortWorkoutMinutes
+    {
+        get => _settings.ShortWorkoutMinutes;
+        set
+        {
+            int m = Math.Clamp((int)Math.Round(value), ShortWorkoutRpe.MinMinutes, ShortWorkoutRpe.MaxMinutes);
+            if (m == _settings.ShortWorkoutMinutes) return;
+            _settings.ShortWorkoutMinutes = m;
+            this.RaisePropertyChanged();
+            ShortWorkoutRuleChanged($"count workouts under {m} min as RPE 1", "short-minutes");
+        }
+    }
+
+    /// <summary>What the rule does to the workouts already here, for under the switch.</summary>
+    public string ShortWorkoutSummary
+    {
+        get
+        {
+            int m = _settings.ShortWorkoutMinutes;
+            int n = ShortWorkoutRpe.CountWithoutRpe(_store.All, m);
+            string them = n == 1 ? "1 workout" : $"{n:#,0} workouts";
+            return n == 0 ? $"No workouts here are under {m} minutes without an RPE."
+                : _settings.ShortWorkoutRpeOn ? $"{them} under {m} minutes now {(n == 1 ? "counts" : "count")} as RPE 1, and new ones will too."
+                : $"{them} here {(n == 1 ? "is" : "are")} under {m} minutes and {(n == 1 ? "has" : "have")} no RPE.";
+        }
+    }
+
+    private void ShortWorkoutRuleChanged(string undoLabel, string? mergeKey = null)
+    {
+        if (_settingsPath != null) _settings.Save(_settingsPath);
+        RefreshAllDays();
+        Recompute();
+        Select(_selectedDate);
+        this.RaisePropertyChanged(nameof(ShortWorkoutSummary));
+        Checkpoint(undoLabel, mergeKey);
+    }
+
     private void ApplyFtp()
     {
         TssEstimator.Apply(_store.All, _settings.Ftp);

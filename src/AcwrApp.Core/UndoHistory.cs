@@ -4,7 +4,7 @@ namespace AcwrApp.Core;
 
 /// <summary>
 /// Everything undo/redo puts back: all workouts (including planned rides and removed ones) and the settings that
-/// change the numbers (FTP and the ratio method).
+/// change the numbers (FTP, the ratio method, counting short workouts as RPE 1).
 /// </summary>
 public sealed class UndoSnapshot
 {
@@ -16,6 +16,10 @@ public sealed class UndoSnapshot
     public int ChronicDays { get; set; }
     public bool Uncoupled { get; set; }
 
+    // Nullable: undo history saved before these existed leaves them as they are.
+    public bool? ShortWorkoutRpeOn { get; set; }
+    public int? ShortWorkoutMinutes { get; set; }
+
     public static string Capture(WorkoutStore store, AppSettings settings) =>
         JsonSerializer.Serialize(new UndoSnapshot
         {
@@ -26,6 +30,8 @@ public sealed class UndoSnapshot
             AcuteDays = settings.AcuteDays,
             ChronicDays = settings.ChronicDays,
             Uncoupled = settings.Uncoupled,
+            ShortWorkoutRpeOn = settings.ShortWorkoutRpeOn,
+            ShortWorkoutMinutes = settings.ShortWorkoutMinutes,
         }, WorkoutStore.JsonOptions);
 
     /// <summary>
@@ -46,6 +52,8 @@ public sealed class UndoSnapshot
         settings.AcuteDays = snap.AcuteDays;
         settings.ChronicDays = snap.ChronicDays;
         settings.Uncoupled = snap.Uncoupled;
+        if (snap.ShortWorkoutRpeOn is { } on) settings.ShortWorkoutRpeOn = on;
+        if (snap.ShortWorkoutMinutes is { } m) settings.ShortWorkoutMinutes = m;
     }
 }
 

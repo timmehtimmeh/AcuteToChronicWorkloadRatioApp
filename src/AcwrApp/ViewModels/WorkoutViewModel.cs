@@ -235,7 +235,7 @@ public sealed class WorkoutViewModel : ReactiveObject
     public int? Rpe => Model.EffectiveRpe;
 
     public string RpeText => Model.EffectiveRpe is { } r
-        ? $"{r} – {Format.Rpe(r)}" + (Model.RpeFromWatch ? " (from your watch)" : Model.RpeFromStrava ? " (from Strava)" : "")
+        ? $"{r} – {Format.Rpe(r)}" + (Model.RpeFromWatch ? " (from your watch)" : Model.RpeFromStrava ? " (from Strava)" : Model.RpeFromShortRule ? " (short workout)" : "")
         : "Not entered yet";
 
     public string SessionRpeText => Model.SessionRpeLoad is { } l

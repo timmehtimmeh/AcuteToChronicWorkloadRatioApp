@@ -66,7 +66,7 @@ public static class RideExport
         foreach (var w in workouts)
         {
             var t = TimeSpan.FromSeconds(Math.Max(0, Math.Round(w.DurationSeconds)));
-            string rpeFrom = w.Rpe is not null ? "you" : w.GarminRpe is not null ? "watch" : w.StravaRpe is not null ? "Strava" : "";
+            string rpeFrom = w.Rpe is not null ? "you" : w.GarminRpe is not null ? "watch" : w.StravaRpe is not null ? "Strava" : w.AutoRpe is not null ? "short workout" : "";
             string tssFrom = w.TssOverride is not null ? "you" : w.Tss is not null ? "Garmin or file" : w.EstimatedTss is not null ? "estimated" : "";
             var cells = new[]
             {

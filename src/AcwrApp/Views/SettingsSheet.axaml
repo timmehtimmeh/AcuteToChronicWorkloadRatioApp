@@ -102,6 +102,17 @@
           <TextBlock TextWrapping="Wrap" FontSize="13"
                      Text="One method only: the app always uses it, and the other one and the switches are hidden." />
           <Separator />
+          <TextBlock Text="Short workouts" FontSize="15" FontWeight="SemiBold" />
+          <WrapPanel>
+            <CheckBox IsChecked="{Binding ShortWorkoutRpeOn}" VerticalAlignment="Center" Content="Count workouts under" />
+            <NumericUpDown Value="{Binding ShortWorkoutMinutes}" Minimum="1" Maximum="60" Increment="1" FormatString="0"
+                           Width="110" Margin="6,0" VerticalAlignment="Center" />
+            <TextBlock Text="minutes as RPE 1" VerticalAlignment="Center" />
+          </WrapPanel>
+          <TextBlock Text="{Binding ShortWorkoutSummary}" TextWrapping="Wrap" FontSize="13" />
+          <TextBlock TextWrapping="Wrap" FontSize="12" Classes="muted"
+                     Text="For warm-ups, a few minutes on the rollers or a ride cut short: they stop asking for an effort and add their small load to the ratio. It applies to the workouts already here and to new ones as they arrive. An RPE you enter, your watch's or Strava's always comes first, and turning this off takes the 1s away again." />
+          <Separator />
           <TextBlock TextWrapping="Wrap" FontSize="12" Classes="muted"
                      Text="EWMA (exponentially weighted moving averages) counts recent days more than older ones, so the ratio responds smoothly and doesn't jump when a big day drops out of the window." />
           <TextBlock TextWrapping="Wrap" FontSize="12" Classes="muted"

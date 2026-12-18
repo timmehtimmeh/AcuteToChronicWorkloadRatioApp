@@ -147,7 +147,14 @@ public sealed class Workout
     /// <summary>How <see cref="EstimatedTss"/> was worked out, e.g. "NP 240 W at FTP 250 W".</summary>
     [JsonIgnore] public string EstimatedTssBasis { get; set; } = "";
 
-    [JsonIgnore] public int? EffectiveRpe => Rpe ?? GarminRpe ?? StravaRpe;
+    /// <summary>
+    /// The RPE a rule gives this workout when nothing else does (a short workout counts as RPE 1, if that's turned on in
+    /// Settings → Ratio). Worked out again each time, never saved, so changing or switching off the rule undoes it.
+    /// </summary>
+    [JsonIgnore] public int? AutoRpe { get; set; }
+
+    [JsonIgnore] public int? EffectiveRpe => Rpe ?? GarminRpe ?? StravaRpe ?? AutoRpe;
+    [JsonIgnore] public bool RpeFromShortRule => Rpe is null && GarminRpe is null && StravaRpe is null && AutoRpe is not null;
     [JsonIgnore] public bool RpeFromWatch => Rpe is null && GarminRpe is not null;
     [JsonIgnore] public bool RpeFromStrava => Rpe is null && GarminRpe is null && StravaRpe is not null;
 
