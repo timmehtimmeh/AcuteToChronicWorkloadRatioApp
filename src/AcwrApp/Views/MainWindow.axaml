@@ -637,8 +637,9 @@
           <Button Content="Download" Classes="accent" Command="{Binding Update.DownloadCommand}" IsVisible="{Binding Update.IsAvailable}" />
           <ProgressBar Minimum="0" Maximum="100" Value="{Binding Update.Progress}" Width="160" VerticalAlignment="Center"
                        IsVisible="{Binding Update.IsDownloading}" />
-          <Button Content="Restart and install" Classes="accent" Command="{Binding Update.RestartCommand}" IsVisible="{Binding Update.IsReady}" />
-          <Button Content="Install when I quit" Command="{Binding Update.InstallOnExitCommand}" IsVisible="{Binding Update.IsReady}" />
+          <Button Content="Restart now" Classes="accent" Command="{Binding Update.RestartCommand}" IsVisible="{Binding Update.IsReady}"
+                  ToolTip.Tip="Restart now on the new version" />
+          <Button Content="Install when I quit" Command="{Binding Update.InstallOnExitCommand}" IsVisible="{Binding Update.ShowInstallWhenQuitting}" />
           <Button Content="Not now" Command="{Binding Update.DismissCommand}" />
         </StackPanel>
       </Grid>

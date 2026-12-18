@@ -211,7 +211,12 @@ The app follows your system's light or dark setting and switches as soon as you 
 
 ## Updates
 
-An installed copy checks the GitHub Releases page 10 seconds after it starts and then every 12 hours. When there's a newer version, a blue bar asks whether to **Download** it (**What's new** opens the release notes). Once it's downloaded, choose **Restart and install** or **Install when I quit**. Nothing is downloaded or installed without your OK. **Settings… → Updates**, or *Check for updates* in the status bar, checks straight away.
+An installed copy checks the GitHub Releases page 10 seconds after it starts and then every 12 hours. **Settings… → Updates**, or *Check for updates* in the status bar, checks straight away.
+
+- **Automatically (the default).** A new version downloads quietly (Settings → Updates shows the progress). Then a blue bar says it's ready, with **Restart now** and **What's new**. If you don't restart, it installs when you quit, or as soon as the window is closed to the tray: the app saves, restarts into the tray on the new version, and reminders carry on. If the app is already in the tray (started at sign-in, say), it installs right after downloading. It waits for a running sync or import to finish first. If a download fails, the bar offers **Download** instead and the next check tries again.
+- **Asking first.** Untick *Download and install updates automatically* in Settings → Updates. A bar then asks whether to **Download** a new version; once it's downloaded, choose **Restart now** or **Install when I quit**.
+
+This takes effect from the version that has it: a copy of 1.1.0 or earlier still asks before its next update.
 
 Updates are read from this repository's public releases, so **the repository has to be public** for updates to work.
 

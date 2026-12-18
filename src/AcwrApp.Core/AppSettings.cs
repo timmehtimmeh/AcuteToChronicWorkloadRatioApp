@@ -96,6 +96,9 @@ public sealed class AppSettings
     /// <summary>Count workouts shorter than <see cref="ShortWorkoutMinutes"/> as RPE 1 when they have no RPE.</summary>
     public bool ShortWorkoutRpeOn { get; set; }
 
+    /// <summary>Download new versions by themselves and install them on quitting or when the window goes to the tray.</summary>
+    public bool AutoUpdate { get; set; } = true;
+
     public int ShortWorkoutMinutes { get; set; } = ShortWorkoutRpe.DefaultMinutes;
 
     /// <summary>Sections of Settings you've collapsed (e.g. "backup"), so they stay collapsed next time.</summary>

@@ -260,8 +260,11 @@
         <ScrollViewer HorizontalScrollBarVisibility="Disabled">
           <StackPanel Spacing="12" Margin="2,8,16,48" DataContext="{Binding Main}" x:DataType="vm:MainWindowViewModel">
             <TextBlock Text="{Binding Update.VersionText}" FontSize="15" FontWeight="SemiBold" />
+            <CheckBox Content="Download and install updates automatically" IsChecked="{Binding Update.AutoUpdate}" />
             <TextBlock TextWrapping="Wrap" FontSize="13"
-                       Text="The app checks GitHub Releases when it starts and twice a day. When there's a new version it asks before downloading, then lets you restart now or install when you quit." />
+                       Text="The app checks GitHub Releases when it starts and twice a day. With automatic updates, a new version downloads quietly and installs when you quit, or when you close the window to the tray (the app restarts into the tray, so reminders carry on). A bar says when one is ready, with Restart now if you'd rather not wait." />
+            <TextBlock TextWrapping="Wrap" FontSize="13" Classes="muted"
+                       Text="Turned off, the app asks before downloading, then lets you restart now or install when you quit." />
             <StackPanel Orientation="Horizontal" Spacing="8">
               <Button Content="Check for updates now" Command="{Binding CheckUpdatesCommand}" />
               <Button Content="Open the Releases page" Click="OnOpenReleases" />

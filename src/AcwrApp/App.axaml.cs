@@ -57,6 +57,8 @@ public partial class App : Application
                 if (installed || FileAssociation.Status().Owner == FileAssociation.Owner.ThisCopy) FileAssociation.Register();
             });
 
+            // The window is "in the background" when it's hidden in the tray (or the app started there).
+            _vm.Update.IsInBackground = () => _window is null || !_window.IsVisible;
             // Look for an update shortly after starting, then twice a day (the app may live in the tray for days).
             DispatcherTimer.RunOnce(() => _ = _vm.Update.CheckAsync(userAsked: false), TimeSpan.FromSeconds(10));
             // Roll "today" over at midnight (the app can sit in the tray for days).
@@ -117,6 +119,7 @@ public partial class App : Application
             // Hide instead of closing so reminders keep working; the tray icon brings it back.
             e.Cancel = true;
             _window?.Hide();
+            _vm.Update.OnWentToBackground(); // a downloaded update installs now (restarting into the tray)
         }
         else
         {
@@ -128,6 +131,7 @@ public partial class App : Application
     {
         _quitting = true;
         _vm?.SaveNow();
+        _vm?.Update.OnQuitting(); // a downloaded update installs as the app exits
         _desktop?.Shutdown();
     }
 

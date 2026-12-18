@@ -66,7 +66,7 @@ public sealed partial class MainWindowViewModel : ReactiveObject
         _notifier = notifier;
         Tracks = new TrackStore(AppPaths.TracksDir);
         _openUrl = openUrl ?? (_ => { });
-        Update = new UpdateViewModel(updates ?? new UpdateService(), _openUrl);
+        Update = new UpdateViewModel(updates ?? new UpdateService(), _openUrl, _settings, SaveSettings, SaveNow, () => IsBusy);
         LoadNumbers.UseMethod = m => MethodIndex = m == AcwrMethod.Ewma ? 0 : 1;
         RpeSummary = new AcwrSummaryViewModel("Session RPE", () => Palette.RpeSeries, () => ToggleMissingHighlight(LoadMetric.SessionRpe));
         TssSummary = new AcwrSummaryViewModel("TSS", () => Palette.TssSeries, () => ToggleMissingHighlight(LoadMetric.Tss));
