@@ -19,6 +19,7 @@ public sealed class UndoSnapshot
     // Nullable: undo history saved before these existed leaves them as they are.
     public bool? ShortWorkoutRpeOn { get; set; }
     public int? ShortWorkoutMinutes { get; set; }
+    public bool? EstimateMissingRpe { get; set; }
     public int? Lthr { get; set; }
     public HrTssMethod? HrTssMethod { get; set; }
 
@@ -34,6 +35,7 @@ public sealed class UndoSnapshot
             Uncoupled = settings.Uncoupled,
             ShortWorkoutRpeOn = settings.ShortWorkoutRpeOn,
             ShortWorkoutMinutes = settings.ShortWorkoutMinutes,
+            EstimateMissingRpe = settings.EstimateMissingRpe,
             Lthr = settings.Lthr,
             HrTssMethod = settings.HrTssMethod,
         }, WorkoutStore.JsonOptions);
@@ -58,6 +60,7 @@ public sealed class UndoSnapshot
         settings.Uncoupled = snap.Uncoupled;
         if (snap.ShortWorkoutRpeOn is { } on) settings.ShortWorkoutRpeOn = on;
         if (snap.ShortWorkoutMinutes is { } m) settings.ShortWorkoutMinutes = m;
+        if (snap.EstimateMissingRpe is { } est) settings.EstimateMissingRpe = est;
         if (snap.HrTssMethod is { } hm) { settings.HrTssMethod = hm; settings.Lthr = snap.Lthr; } // saved together
     }
 }

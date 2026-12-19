@@ -251,9 +251,11 @@ public sealed class WorkoutViewModel : ReactiveObject
         ? $"{r} – {Format.Rpe(r)}" + (Model.RpeFromWatch ? " (from your watch)" : Model.RpeFromStrava ? " (from Strava)" : Model.RpeFromShortRule ? " (short workout)" : "")
         : "Not entered yet";
 
-    public string SessionRpeText => Model.SessionRpeLoad is { } l
-        ? $"Session RPE load: {Format.Whole(l)}  ({Model.EffectiveRpe} × {Model.DurationMinutes:0} min)"
-        : "Pick an effort to count this workout in the RPE ratio.";
+    public string SessionRpeText => Model.SessionRpeIsEstimated && Model.SessionRpeLoad is { } e
+        ? $"Session RPE load: ≈{Format.Whole(e)}, estimated from its TSS. Pick an effort to use yours instead."
+        : Model.SessionRpeLoad is { } l
+            ? $"Session RPE load: {Format.Whole(l)}  ({Model.EffectiveRpe} × {Model.DurationMinutes:0} min)"
+            : "Pick an effort to count this workout in the RPE ratio.";
 
     public bool NeedsRpe => Model.EffectiveRpe is null;
 

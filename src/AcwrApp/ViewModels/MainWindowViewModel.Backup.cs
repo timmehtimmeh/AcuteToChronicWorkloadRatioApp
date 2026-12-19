@@ -108,7 +108,8 @@ public partial class MainWindowViewModel
         foreach (var name in new[] { nameof(Ftp), nameof(FtpStatus), nameof(MethodIndex), nameof(IsRolling),
                      nameof(AcuteDays), nameof(ChronicDays), nameof(Uncoupled), nameof(MethodDescription),
                      nameof(ShortWorkoutRpeOn), nameof(ShortWorkoutMinutes), nameof(ShortWorkoutSummary),
-                     nameof(Lthr), nameof(HrTss), nameof(HrTssMethodIndex), nameof(HrTssSummary) })
+                     nameof(Lthr), nameof(HrTss), nameof(HrTssMethodIndex), nameof(HrTssSummary),
+                     nameof(EstimateMissingRpe), nameof(MissingRpeSummary) })
             this.RaisePropertyChanged(name);
         ShowMonth(_displayMonth); // rebuilds the calendar (the week may start on another day now)
         RefreshReminderBar();

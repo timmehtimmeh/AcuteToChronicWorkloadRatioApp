@@ -171,11 +171,50 @@ public static class RidePlanner
                 if (IsOutside(r.TssRatio)) parts.Add($"TSS {r.TssRatio:0.00}");
                 return $"{r.Date:ddd MMM d} ({string.Join(", ", parts)})";
             }
-            var why = restTarget is not null ? "the rest days you asked for, the rides already planned" : "the rides already planned";
-            notes.Add($"Not every day could be kept in the green zone with {why} and the load you're coming from: " +
+            bool anyPlanned = result.Any(r => r.AlreadyPlanned.Count > 0);
+            var reasons = new List<string>();
+            if (restTarget is not null) reasons.Add("the rest days you asked for");
+            if (anyPlanned) reasons.Add("the rides already planned");
+            reasons.Add("the load you're coming from");
+            var why = reasons.Count == 1 ? reasons[0] : string.Join(", ", reasons.Take(reasons.Count - 1)) + " and " + reasons[^1];
+            notes.Add($"Not every day could be kept in the green zone with {why}: " +
                       $"{string.Join("; ", outside.Select(Day))}. Those days are as close as the planner could get.");
         }
+        if (useRpe && useTss && HeldBack(result, request.TargetRatio, all, today, start, opt) is { } held) notes.Add(held);
         return new PlanSuggestion(result, notes);
+    }
+
+    /// <summary>
+    /// When one ratio is holding the plan back (it's at the target or 1.3 while the other stays well under the
+    /// target), says which and, where it can tell, why: workouts with no RPE count as zero session-RPE load (or with
+    /// no TSS, as zero TSS), which keeps that ratio's chronic load low.
+    /// </summary>
+    internal static string? HeldBack(IReadOnlyList<PlanDay> days, double target, IReadOnlyCollection<Workout> all, DateOnly today,
+        DateOnly start, AcwrOptions opt)
+    {
+        var both = days.Where(d => d.RpeRatio is not null && d.TssRatio is not null).ToList();
+        if (both.Count == 0) return null;
+        double rpe = both.Average(d => d.RpeRatio!.Value), tss = both.Average(d => d.TssRatio!.Value);
+        double cap = Math.Min(target, AcwrCalculator.HighAbove);
+        bool rpeHolds = rpe > tss;
+        double high = Math.Max(rpe, tss), low = Math.Min(rpe, tss);
+        if (cap - low < 0.12 || high < cap - 0.1 || high - low < 0.12) return null;
+
+        var (holder, other, metric) = rpeHolds ? ("session-RPE", "TSS", LoadMetric.SessionRpe) : ("TSS", "session-RPE", LoadMetric.Tss);
+        double? now = AcwrCalculator.Compute(all, metric, opt, today).LastOrDefault()?.Ratio;
+        var text = $"Your {holder} ratio is holding this plan back" +
+                   (now is { } n ? $": it's at {n:0.00} now, and" : ":") +
+                   $" keeping it at or under {cap:0.0#} leaves your {other} ratio averaging {low:0.00} instead of {target:0.0#}.";
+        int missing = AcwrCalculator.MissingInWindow(all, metric, start.AddDays(-1), opt.ChronicDays);
+        if (missing > 0)
+            text += rpeHolds
+                ? $" That's partly because {missing} workout{(missing == 1 ? "" : "s")} in the last {opt.ChronicDays} days {(missing == 1 ? "has" : "have")} no RPE, " +
+                  "so they count as zero session-RPE load. Enter their RPE, or turn on Estimate missing RPE from TSS in Settings → Ratio."
+                : $" That's partly because {missing} workout{(missing == 1 ? "" : "s")} in the last {opt.ChronicDays} days {(missing == 1 ? "has" : "have")} no TSS, " +
+                  "so they count as zero. Set your FTP, turn on TSS from heart rate in Settings → Ratio, or type their TSS in.";
+        else
+            text += $" Your recent workouts bring a different mix of {holder} and {other} load than the planner's rides, so {holder} reaches the limit first.";
+        return text;
     }
 
     private static bool IsOutside(double? r) => r is < AcwrCalculator.LowBelow or > AcwrCalculator.HighAbove;

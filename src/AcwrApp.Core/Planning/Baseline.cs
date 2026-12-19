@@ -49,12 +49,7 @@ public sealed class Baseline
         var rpe = Project(history, LoadMetric.SessionRpe, opt, through);
         var tss = Project(history, LoadMetric.Tss, opt, through);
 
-        var ratios = actual
-            .Where(w => w.SessionRpeLoad is > 0 && w.EffectiveTss is > 0)
-            .Select(w => w.SessionRpeLoad!.Value / w.EffectiveTss!.Value)
-            .OrderBy(x => x)
-            .ToList();
-        double? k = ratios.Count >= 3 ? ratios[ratios.Count / 2] : null;
+        double? k = MissingRpeEstimate.RpePerTss(actual); // rated workouts only, not estimates
 
         return new Baseline(rpe, tss, assumed, k);
     }

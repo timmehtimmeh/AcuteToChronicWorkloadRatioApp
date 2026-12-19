@@ -719,8 +719,44 @@ public sealed partial class MainWindowViewModel : ReactiveObject
 
     // ---- Settings → Ratio → Short workouts ----
 
-    private void ApplyShortWorkoutRpe() =>
+    private void ApplyShortWorkoutRpe()
+    {
         ShortWorkoutRpe.Apply(_store.All, _settings.ShortWorkoutRpeOn ? _settings.ShortWorkoutMinutes : null);
+        MissingRpeEstimate.Apply(_store.All, _settings.EstimateMissingRpe); // after the short rule: it gives RPE 1 first
+    }
+
+    // ---- Settings → Ratio → Workouts without an RPE ----
+
+    /// <summary>Give workouts with a TSS but no RPE a session-RPE load estimated from their TSS.</summary>
+    public bool EstimateMissingRpe
+    {
+        get => _settings.EstimateMissingRpe;
+        set
+        {
+            if (value == _settings.EstimateMissingRpe) return;
+            _settings.EstimateMissingRpe = value;
+            this.RaisePropertyChanged();
+            ShortWorkoutRuleChanged(value ? "estimate missing RPE from TSS" : "stop estimating missing RPE");
+        }
+    }
+
+    /// <summary>What the estimate does to the workouts here, for under the switch.</summary>
+    public string MissingRpeSummary
+    {
+        get
+        {
+            int n = MissingRpeEstimate.CountCovered(_store.All);
+            var k = MissingRpeEstimate.RpePerTss(_store.All);
+            int recent = _store.All.Count(w => MissingRpeEstimate.Covers(w) && w.Date > TodayDate.AddDays(-_settings.ChronicDays));
+            string them = n == 1 ? "1 workout has" : $"{n:#,0} workouts have";
+            if (n == 0) return "Every workout with a TSS has an RPE.";
+            if (k is null) return $"{them} a TSS but no RPE. Enter RPE on at least 3 workouts that have a TSS so there's something to estimate from.";
+            string window = recent > 0 ? $" ({recent:#,0} in the last {_settings.ChronicDays} days)" : "";
+            return _settings.EstimateMissingRpe
+                ? $"{them} a TSS but no RPE{window}; they count {k:0.0} session-RPE load per TSS point, like your rated workouts."
+                : $"{them} a TSS but no RPE{window}, so they count as zero session-RPE load. Your rated workouts average {k:0.0} per TSS point.";
+        }
+    }
 
     /// <summary>Count workouts shorter than <see cref="ShortWorkoutMinutes"/> as RPE 1 when they have no RPE.</summary>
     public bool ShortWorkoutRpeOn
@@ -769,6 +805,7 @@ public sealed partial class MainWindowViewModel : ReactiveObject
         Recompute();
         Select(_selectedDate);
         this.RaisePropertyChanged(nameof(ShortWorkoutSummary));
+        this.RaisePropertyChanged(nameof(MissingRpeSummary));
         Checkpoint(undoLabel, mergeKey);
     }
 

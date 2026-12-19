@@ -174,8 +174,15 @@ public sealed class Workout
     [JsonIgnore] public DateOnly Date => DateOnly.FromDateTime(StartLocal);
     [JsonIgnore] public double DurationMinutes => DurationSeconds / 60.0;
 
-    /// <summary>Foster's session RPE: effort (1–10) × duration in minutes. Null when no effort has been entered.</summary>
-    [JsonIgnore] public double? SessionRpeLoad => EffectiveRpe is { } r ? r * DurationMinutes : null;
+    /// <summary>A session-RPE load worked out from the TSS, for a workout with no RPE (see
+    /// <see cref="MissingRpeEstimate"/>); not saved.</summary>
+    [JsonIgnore] public double? EstimatedSessionRpe { get; set; }
+
+    [JsonIgnore] public bool SessionRpeIsEstimated => EffectiveRpe is null && EstimatedSessionRpe is not null;
+
+    /// <summary>Foster's session RPE: effort (1–10) × duration in minutes. Without an effort, the estimate from TSS
+    /// when that's turned on; otherwise null.</summary>
+    [JsonIgnore] public double? SessionRpeLoad => EffectiveRpe is { } r ? r * DurationMinutes : EstimatedSessionRpe;
 
     public double? Load(LoadMetric metric) => metric switch
     {
