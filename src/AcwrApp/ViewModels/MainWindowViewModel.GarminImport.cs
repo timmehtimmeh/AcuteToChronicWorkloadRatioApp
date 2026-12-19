@@ -53,7 +53,7 @@ public partial class MainWindowViewModel
                 _settings.LastSyncUtc = DateTime.UtcNow;
                 SaveSettings();
             }
-            int details = ActivityDetailFetcher.Candidates(_store.All, _today(), WantHrSamples).Count;
+            int details = ActivityDetailFetcher.Candidates(_store.All, _today(), WantHrSamples, HrSince).Count;
             StatusText = ImportSummary(what, fetched.Count, merge, all.Count - fetched.Count, details);
             RaiseTracksChanged();
             more = details > 0;

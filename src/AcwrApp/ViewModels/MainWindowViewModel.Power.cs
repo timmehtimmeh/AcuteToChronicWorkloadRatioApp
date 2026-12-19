@@ -70,7 +70,7 @@ public sealed partial class MainWindowViewModel
             if (!IsBusy) RingFinish(false);
             return;
         }
-        var rides = ActivityDetailFetcher.Candidates(_store.All, _today(), WantHrSamples);
+        var rides = ActivityDetailFetcher.Candidates(_store.All, _today(), WantHrSamples, HrSince);
         if (rides.Count == 0)
         {
             if (!IsBusy) RingFinish(true);

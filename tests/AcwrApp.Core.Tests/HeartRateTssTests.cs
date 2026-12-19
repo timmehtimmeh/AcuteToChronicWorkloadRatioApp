@@ -167,9 +167,14 @@ public sealed class HeartRateTssTests
         w.GarminActivityId = 123;
         Assert.Empty(ActivityDetailFetcher.Candidates(new[] { w }, today));
         Assert.Single(ActivityDetailFetcher.Candidates(new[] { w }, today, wantHr: true));
-        Assert.Single(ActivityDetailFetcher.HrCandidates(new[] { w }, today));
+        Assert.Single(ActivityDetailFetcher.HrCandidates(new[] { w }, null));
+        Assert.Single(ActivityDetailFetcher.HrCandidates(new[] { w }, w.Date));
+        Assert.Empty(ActivityDetailFetcher.HrCandidates(new[] { w }, w.Date.AddDays(1))); // before the import period
+        var old = Run(60, 150); old.GarminActivityId = 9; old.StartLocal = new DateTime(2019, 3, 1, 7, 0, 0);
+        Assert.Single(ActivityDetailFetcher.HrCandidates(new[] { old }, null)); // "Everything on Garmin": no year limit
+        Assert.Empty(ActivityDetailFetcher.Candidates(new[] { old }, today, wantHr: true, hrSince: new DateOnly(2025, 1, 1)));
         w.HrDataFetched = true;
-        Assert.Empty(ActivityDetailFetcher.HrCandidates(new[] { w }, today));
+        Assert.Empty(ActivityDetailFetcher.HrCandidates(new[] { w }, null));
     }
 
     [Fact]
@@ -193,5 +198,18 @@ public sealed class HeartRateTssTests
         // A snapshot from before heart-rate TSS leaves it alone.
         UndoSnapshot.Restore("{\"Workouts\":[],\"AcuteDays\":7,\"ChronicDays\":28}", store, settings);
         Assert.Equal(168, settings.Lthr);
+    }
+}
+
+public sealed class GarminSpanStartTests
+{
+    [Fact]
+    public void SpanStartFollowsTheImportPeriod()
+    {
+        var now = new DateTime(2026, 12, 19);
+        Assert.Equal(DateTime.MinValue, new AppSettings { GarminPeriod = GarminPeriod.Everything }.GarminSpan(now).From);
+        Assert.Equal(new DateTime(2024, 1, 1),
+            new AppSettings { GarminPeriod = GarminPeriod.DateRange, ImportFrom = new DateOnly(2024, 1, 1) }.GarminSpan(now).From);
+        Assert.Equal(now.AddDays(-730), new AppSettings { GarminPeriod = GarminPeriod.LastDays, FirstSyncDays = 730 }.GarminSpan(now).From);
     }
 }

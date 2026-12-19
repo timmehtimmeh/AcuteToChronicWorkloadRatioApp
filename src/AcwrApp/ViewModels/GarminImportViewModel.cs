@@ -179,5 +179,6 @@ public sealed class GarminImportViewModel : ReactiveObject
     {
         foreach (var n in names) this.RaisePropertyChanged(n);
         _save();
+        _host.GarminPeriodChanged();
     }
 }

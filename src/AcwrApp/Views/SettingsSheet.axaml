@@ -115,7 +115,7 @@
           <ComboBox ItemsSource="{Binding HrTssMethodNames}" SelectedIndex="{Binding HrTssMethodIndex}" MinWidth="280"
                     IsEnabled="{Binding HrTss, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <TextBlock TextWrapping="Wrap" FontSize="12" Classes="muted"
-                     Text="Average heart rate works straight away for every workout, but an average hides surges, so intervals come out low. Time in heart-rate zones counts each stretch by its own intensity, so hard efforts weigh more; it needs each workout's heart rate, which is downloaded from Garmin in the background for the last year (imported files already have it). Either way, heart rate lags behind sprints and short intervals, so those are undercounted: RPE still captures them." />
+                     Text="Average heart rate works straight away for every workout, but an average hides surges, so intervals come out low. Time in heart-rate zones counts each stretch by its own intensity, so hard efforts weigh more; it needs each workout's heart rate, which is downloaded from Garmin in the background, going back as far as Import from Garmin on the Garmin tab (imported files already have it). Either way, heart rate lags behind sprints and short intervals, so those are undercounted: RPE still captures them." />
           <TextBlock Text="{Binding HrTssSummary}" TextWrapping="Wrap" FontSize="13" />
           <Separator />
           <TextBlock Text="Short workouts" FontSize="15" FontWeight="SemiBold" />

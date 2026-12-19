@@ -628,6 +628,22 @@ public sealed partial class MainWindowViewModel : ReactiveObject
     /// <summary>Download workout files for their heart rate too (only when TSS from heart-rate zones is chosen).</summary>
     private bool WantHrSamples => HrTss?.Method == HrTssMethod.Zones;
 
+    /// <summary>
+    /// How far back heart rate is downloaded for: the start of Settings → Garmin → Import from Garmin (null for
+    /// "Everything on Garmin"). Only the start: syncs keep adding newer activities after a date range ends.
+    /// </summary>
+    public DateOnly? HrSince
+    {
+        get
+        {
+            var from = _settings.GarminSpan(_today().ToDateTime(TimeOnly.MinValue)).From;
+            return from == DateTime.MinValue ? null : DateOnly.FromDateTime(from);
+        }
+    }
+
+    /// <summary>The Import from Garmin period changed: heart rate may now be wanted for more (or fewer) workouts.</summary>
+    internal void GarminPeriodChanged() => this.RaisePropertyChanged(nameof(HrTssSummary));
+
     /// <summary>Lactate threshold heart rate; empty turns TSS from heart rate off.</summary>
     public decimal? Lthr
     {
@@ -679,9 +695,9 @@ public sealed partial class MainWindowViewModel : ReactiveObject
             if (hr.Method == HrTssMethod.Zones)
             {
                 int withSamples = live.Count(w => w.EstimatedTss is not null && NoPower(w) && w.HrHistogram is not null);
-                int waiting = ActivityDetailFetcher.HrCandidates(_store.All, _today()).Count;
+                int waiting = ActivityDetailFetcher.HrCandidates(_store.All, HrSince).Count;
                 s += $" {withSamples:#,0} from their heart-rate zones, the rest from their average"
-                     + (waiting > 0 ? $"; {waiting:#,0} from the last year are downloading from Garmin in the background (or will at the next sync)." : ".");
+                     + (waiting > 0 ? $"; {waiting:#,0} are downloading from Garmin in the background (or will at the next sync), going back as far as Settings → Garmin → Import from Garmin." : ".");
             }
             return s;
         }
@@ -698,7 +714,7 @@ public sealed partial class MainWindowViewModel : ReactiveObject
         this.RaisePropertyChanged(nameof(HrTssSummary));
         Checkpoint(undoLabel, mergeKey);
         // Zones need each workout's heart rate: fetch the files in the background.
-        if (WantHrSamples && ActivityDetailFetcher.HrCandidates(_store.All, _today()).Count > 0 && _garmin.HasKey) _ = FetchDetailsAsync();
+        if (WantHrSamples && ActivityDetailFetcher.HrCandidates(_store.All, HrSince).Count > 0 && _garmin.HasKey) _ = FetchDetailsAsync();
     }
 
     // ---- Settings → Ratio → Short workouts ----
@@ -869,7 +885,7 @@ public sealed partial class MainWindowViewModel : ReactiveObject
             _holdCheckpoints = false;
             Checkpoint("Garmin sync");
             // Fetch power curves and GPS tracks for new activities, in the background.
-            more = ActivityDetailFetcher.Candidates(_store.All, _today(), WantHrSamples).Count > 0;
+            more = ActivityDetailFetcher.Candidates(_store.All, _today(), WantHrSamples, HrSince).Count > 0;
             if (more)
                 Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = FetchDetailsAsync());
             ok = true;

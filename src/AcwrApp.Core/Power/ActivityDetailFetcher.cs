@@ -21,14 +21,18 @@ public static class ActivityDetailFetcher
 
     private static bool NeedsTrack(Workout w) => w.HasGps && !w.HasTrack && !w.TrackFetched;
 
-    /// <summary>For TSS from time in heart-rate zones: a recent workout with heart rate but no power, not read for it yet.</summary>
-    private static bool NeedsHr(Workout w, DateOnly today) =>
+    /// <summary>
+    /// For TSS from time in heart-rate zones: a workout with heart rate but no power or TSS, not read for it yet, from
+    /// <paramref name="since"/> on (the start of the Import from Garmin period; null = any date).
+    /// </summary>
+    private static bool NeedsHr(Workout w, DateOnly? since) =>
         !w.HrDataFetched && w.HrHistogram is null && w.AverageHr is > 0 && w.NormalizedPower is null && w.AveragePower is null
-        && w.Tss is null && w.Date >= today.AddDays(-MaxAgeDays);
+        && w.Tss is null && (since is null || w.Date >= since.Value);
 
-    /// <summary>Workouts whose file is wanted for heart rate (only when TSS from heart-rate zones is chosen), newest first.</summary>
-    public static List<Workout> HrCandidates(IEnumerable<Workout> workouts, DateOnly today) =>
-        workouts.Where(w => Synced(w) && NeedsHr(w, today)).OrderByDescending(w => w.StartLocal).ToList();
+    /// <summary>Workouts whose file is wanted for heart rate (only when TSS from heart-rate zones is chosen), from
+    /// <paramref name="since"/> on (null = any date), newest first.</summary>
+    public static List<Workout> HrCandidates(IEnumerable<Workout> workouts, DateOnly? since) =>
+        workouts.Where(w => Synced(w) && NeedsHr(w, since)).OrderByDescending(w => w.StartLocal).ToList();
 
     /// <summary>Synced rides with power whose detailed power data hasn't been fetched yet, newest first.</summary>
     public static List<Workout> PowerCandidates(IEnumerable<Workout> workouts, DateOnly today) =>
@@ -38,10 +42,10 @@ public static class ActivityDetailFetcher
     public static List<Workout> TrackCandidates(IEnumerable<Workout> workouts) =>
         workouts.Where(w => Synced(w) && NeedsTrack(w)).OrderByDescending(w => w.StartLocal).ToList();
 
-    /// <summary>Everything that needs its file downloaded (power, track, or with <paramref name="wantHr"/> heart rate),
-    /// newest first.</summary>
-    public static List<Workout> Candidates(IEnumerable<Workout> workouts, DateOnly today, bool wantHr = false) =>
-        workouts.Where(w => Synced(w) && (NeedsPower(w, today) || NeedsTrack(w) || wantHr && NeedsHr(w, today)))
+    /// <summary>Everything that needs its file downloaded (power, track, or with <paramref name="wantHr"/> heart rate
+    /// from <paramref name="hrSince"/> on), newest first.</summary>
+    public static List<Workout> Candidates(IEnumerable<Workout> workouts, DateOnly today, bool wantHr = false, DateOnly? hrSince = null) =>
+        workouts.Where(w => Synced(w) && (NeedsPower(w, today) || NeedsTrack(w) || wantHr && NeedsHr(w, hrSince)))
             .OrderByDescending(w => w.StartLocal).ToList();
 
     /// <summary>
