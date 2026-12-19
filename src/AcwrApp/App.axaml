@@ -15,6 +15,8 @@
           <SolidColorBrush x:Key="LineBrush" Color="#E2E4E8" />
           <SolidColorBrush x:Key="MutedTextBrush" Color="#6B7280" />
           <SolidColorBrush x:Key="WarningTextBrush" Color="#B45309" />
+          <SolidColorBrush x:Key="DangerBrush" Color="#DC2626" />
+          <SolidColorBrush x:Key="DangerHoverBrush" Color="#FEE2E2" />
           <SolidColorBrush x:Key="DayHoverBrush" Color="#F5F8FF" />
           <SolidColorBrush x:Key="DayHoverBorderBrush" Color="#BFD0F5" />
           <SolidColorBrush x:Key="DayPressedBrush" Color="#EAF0FF" />
@@ -37,6 +39,8 @@
           <SolidColorBrush x:Key="LineBrush" Color="#363B43" />
           <SolidColorBrush x:Key="MutedTextBrush" Color="#9CA3AF" />
           <SolidColorBrush x:Key="WarningTextBrush" Color="#F5A524" />
+          <SolidColorBrush x:Key="DangerBrush" Color="#F87171" />
+          <SolidColorBrush x:Key="DangerHoverBrush" Color="#3B2326" />
           <SolidColorBrush x:Key="DayHoverBrush" Color="#262D3B" />
           <SolidColorBrush x:Key="DayHoverBorderBrush" Color="#3C5182" />
           <SolidColorBrush x:Key="DayPressedBrush" Color="#2C3650" />
@@ -92,6 +96,33 @@
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
       <Setter Property="Padding" Value="4,2" />
+    </Style>
+    <!-- A small icon button for removing something: muted, red on hover. -->
+    <Style Selector="Button.trash">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+      <Setter Property="Padding" Value="6" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.trash /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+    </Style>
+    <Style Selector="Button.trash:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource DangerHoverBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+    </Style>
+    <Style Selector="Button.trash:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource DangerHoverBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+    </Style>
+    <!-- The icon's own colour (it doesn't follow the button's). -->
+    <Style Selector="Button.trash PathIcon">
+      <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+    </Style>
+    <Style Selector="Button.trash:pointerover PathIcon, Button.trash:pressed PathIcon">
+      <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
     </Style>
   </Application.Styles>
 </Application>

@@ -450,11 +450,15 @@
             </StackPanel>
 
             <TextBox Text="{Binding Notes}" Watermark="Notes" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="48" />
-            <!-- Remove keeps its place on the right; the links wrap onto a second line when the card is narrow. -->
+            <!-- The trash can keeps its place on the right; the links wrap onto a second line when the card is narrow. -->
             <DockPanel>
-              <Button DockPanel.Dock="Right" Content="Remove" Command="{Binding RemoveCommand}" Classes="link"
+              <Button DockPanel.Dock="Right" Command="{Binding RemoveCommand}" Classes="trash"
                       VerticalAlignment="Top" Margin="8,0,0,0"
-                      ToolTip.Tip="Take this off the calendar. A Garmin re-sync won't bring it back." />
+                      ToolTip.Tip="{Binding RemoveTip}" AutomationProperties.Name="{Binding RemoveTip}">
+                <!-- A trash can, drawn like the toolbar's icons -->
+                <PathIcon Width="16" Height="16" Classes="stroke"
+                          Data="M3,6 H21 M8,6 V4 A1,1 0 0 1 9,3 H15 A1,1 0 0 1 16,4 V6 M19,6 L18,20 A1,1 0 0 1 17,21 H7 A1,1 0 0 1 6,20 L5,6 M10,11 V17 M14,11 V17" />
+              </Button>
               <WrapPanel>
                 <Button Content="Show map" Command="{Binding ShowMapCommand}" Classes="link" IsVisible="{Binding HasMap}"
                         Margin="0,0,4,0" ToolTip.Tip="Show this ride's GPS track on a map" />

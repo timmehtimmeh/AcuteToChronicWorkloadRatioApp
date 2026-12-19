@@ -154,6 +154,19 @@ public sealed class WorkoutViewModel : ReactiveObject
     public Action<Workout>? ShowPower { get; init; }
     public bool HasPowerCurve => Model.PowerCurve != null && ShowPower != null;
 
+    /// <summary>The trash can's tooltip: "Remove ride", "Remove run", "Remove walk" or "Remove workout".</summary>
+    public string RemoveTip => "Remove " + (Model.IsRestDay ? "rest day" : ActivityNoun(Model));
+
+    /// <summary>What to call a workout in a short label: ride, run, walk, or workout for anything else.</summary>
+    public static string ActivityNoun(Workout w)
+    {
+        if (w.IsRide) return "ride";
+        var k = w.TypeKey.ToLowerInvariant();
+        if (k.Contains("run")) return "run";       // running, trail_running, treadmill_running, virtual_run…
+        if (k.Contains("walk") || k.Contains("hik")) return "walk"; // walking, hiking
+        return "workout";
+    }
+
     // Export… on the card: what can be exported. Not for planned rides or rest days.
     public bool CanExport => !Model.IsPlanned && !Model.IsRestDay;
     public bool CanExportFit => Model.GarminActivityId is not null;
