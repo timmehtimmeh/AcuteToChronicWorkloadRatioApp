@@ -16,6 +16,10 @@ public sealed partial class MainWindowViewModel
     public bool CanUndo => _history?.CanUndo == true;
     public bool CanRedo => _history?.CanRedo == true;
 
+    // The shortcuts as this computer writes them (there are no buttons; the status bar says what each did).
+    private static string UndoKeys => OperatingSystem.IsMacOS() ? "⌘Z" : "Ctrl+Z";
+    private static string RedoKeys => OperatingSystem.IsMacOS() ? "⌘⇧Z" : "Ctrl+Y";
+
     public string UndoToolTip => _history?.UndoDescription is { } d ? $"Undo: {d} (Ctrl+Z)" : "Nothing to undo";
     public string RedoToolTip => _history?.RedoDescription is { } d ? $"Redo: {d} (Ctrl+Y)" : "Nothing to redo";
 
@@ -42,14 +46,14 @@ public sealed partial class MainWindowViewModel
     {
         if (_history?.Undo() is not { } step) return;
         Restore(step.State);
-        StatusText = $"Undid: {step.Description}.";
+        StatusText = $"Undid: {step.Description}. {RedoKeys} redoes it.";
     }
 
     public void Redo()
     {
         if (_history?.Redo() is not { } step) return;
         Restore(step.State);
-        StatusText = $"Redid: {step.Description}.";
+        StatusText = $"Redid: {step.Description}. {UndoKeys} undoes it again.";
     }
 
     private void Restore(string state)

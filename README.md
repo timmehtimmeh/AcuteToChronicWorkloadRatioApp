@@ -150,7 +150,7 @@ The app opens maximized. Drag the borders between the calendar, the day panel an
 
 ## Undo and redo
 
-**Ctrl+Z** undoes and **Ctrl+Y** (or Ctrl+Shift+Z) redoes; on a Mac use ⌘Z and ⌘⇧Z. The ↶ ↷ buttons next to *Today* do the same, and hovering over them shows what they'll undo or redo. Undo covers everything you change: RPE, TSS overrides, notes, names and durations; adding, removing, planning, skipping or logging workouts; clearing planned rides; FTP; the ratio method and windows; and Garmin syncs and file imports. It goes back up to 100 steps.
+**Ctrl+Z** undoes and **Ctrl+Y** (or Ctrl+Shift+Z) redoes; on a Mac use ⌘Z and ⌘⇧Z. The status bar says what each one undid or redid. Undo covers everything you change: RPE, TSS overrides, notes, names and durations; adding, removing, planning, skipping or logging workouts; clearing planned rides; FTP; the ratio method and windows; and Garmin syncs and file imports. It goes back up to 100 steps.
 
 - Quick repeated edits to the same thing (typing in a box, clicking a spinner) count as one step.
 - While you're typing in a text box, Ctrl+Z first undoes the typing in that box, as usual.
