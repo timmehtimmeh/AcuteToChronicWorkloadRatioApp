@@ -96,6 +96,11 @@ public sealed class AppSettings
     /// <summary>Count workouts shorter than <see cref="ShortWorkoutMinutes"/> as RPE 1 when they have no RPE.</summary>
     public bool ShortWorkoutRpeOn { get; set; }
 
+    /// <summary>Lactate threshold heart rate: when set, workouts without power get a TSS from heart rate.</summary>
+    public int? Lthr { get; set; }
+
+    public HrTssMethod HrTssMethod { get; set; } = HrTssMethod.Average;
+
     /// <summary>Download new versions by themselves and install them on quitting or when the window goes to the tray.</summary>
     public bool AutoUpdate { get; set; } = true;
 

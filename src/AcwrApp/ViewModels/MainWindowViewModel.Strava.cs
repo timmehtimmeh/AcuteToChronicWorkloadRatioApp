@@ -21,7 +21,7 @@ public partial class MainWindowViewModel
         var merge = _store.Merge(workouts, fillGapsOnly: true);
         if (merge.Added == 0 && merge.Updated == 0) return merge;
         if (Tracks.SavePending(_store.All) > 0) RaiseTracksChanged();
-        TssEstimator.Apply(_store.All, _settings.Ftp);
+        TssEstimator.Apply(_store.All, _settings.Ftp, HrTss);
         SaveNow();
         Checkpoint("auto-import");
         BuildCalendar();
@@ -85,7 +85,7 @@ public partial class MainWindowViewModel
             var merge = _store.Merge(result.Workouts);
             int tracks = Tracks.SavePending(_store.All);
             if (tracks > 0) RaiseTracksChanged();
-            TssEstimator.Apply(_store.All, _settings.Ftp);
+            TssEstimator.Apply(_store.All, _settings.Ftp, HrTss);
             SaveNow();
             Checkpoint("import a Strava export");
             BuildCalendar();

@@ -34,6 +34,15 @@ public sealed class Workout
     /// <summary>Garmin Connect's activity ID, when known. Used to match re-syncs and file imports.</summary>
     public long? GarminActivityId { get; set; }
 
+    /// <summary>
+    /// Seconds spent at each heart rate (1-bpm bands), from the workout's file: for TSS from time in heart-rate zones.
+    /// Null when it hasn't been read (or the workout has no heart rate).
+    /// </summary>
+    public Dictionary<int, double>? HrHistogram { get; set; }
+
+    /// <summary>The file has been looked at for heart rate (so it isn't downloaded again just for that).</summary>
+    public bool HrDataFetched { get; set; }
+
     /// <summary>Strava's activity ID, when it came from (or was matched by) a Strava export. Used to match re-imports.</summary>
     public long? StravaActivityId { get; set; }
 
@@ -211,6 +220,7 @@ public sealed class Workout
         if (other.PendingTrack is { Count: > 1 }) PendingTrack = other.PendingTrack;
         StravaActivityId = other.StravaActivityId ?? StravaActivityId;
         StravaRpe = other.StravaRpe ?? StravaRpe;
+        if (other.HrHistogram != null) { HrHistogram = other.HrHistogram; HrDataFetched = true; }
         // A Garmin sync is the most complete source, so it wins over a file import.
         if (other.Source == WorkoutSource.Garmin) Source = WorkoutSource.Garmin;
     }
@@ -243,6 +253,7 @@ public sealed class Workout
             NormalizedPower ??= other.NormalizedPower;
         }
         Tss ??= other.Tss;
+        if (HrHistogram is null && other.HrHistogram != null) { HrHistogram = other.HrHistogram; HrDataFetched = true; }
         HasGps |= other.HasGps;
         if (!HasTrack && other.PendingTrack is { Count: > 1 })
         {

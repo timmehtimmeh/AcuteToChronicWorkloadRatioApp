@@ -21,6 +21,15 @@ public static class ActivityDetailFetcher
 
     private static bool NeedsTrack(Workout w) => w.HasGps && !w.HasTrack && !w.TrackFetched;
 
+    /// <summary>For TSS from time in heart-rate zones: a recent workout with heart rate but no power, not read for it yet.</summary>
+    private static bool NeedsHr(Workout w, DateOnly today) =>
+        !w.HrDataFetched && w.HrHistogram is null && w.AverageHr is > 0 && w.NormalizedPower is null && w.AveragePower is null
+        && w.Tss is null && w.Date >= today.AddDays(-MaxAgeDays);
+
+    /// <summary>Workouts whose file is wanted for heart rate (only when TSS from heart-rate zones is chosen), newest first.</summary>
+    public static List<Workout> HrCandidates(IEnumerable<Workout> workouts, DateOnly today) =>
+        workouts.Where(w => Synced(w) && NeedsHr(w, today)).OrderByDescending(w => w.StartLocal).ToList();
+
     /// <summary>Synced rides with power whose detailed power data hasn't been fetched yet, newest first.</summary>
     public static List<Workout> PowerCandidates(IEnumerable<Workout> workouts, DateOnly today) =>
         workouts.Where(w => Synced(w) && NeedsPower(w, today)).OrderByDescending(w => w.StartLocal).ToList();
@@ -29,20 +38,24 @@ public static class ActivityDetailFetcher
     public static List<Workout> TrackCandidates(IEnumerable<Workout> workouts) =>
         workouts.Where(w => Synced(w) && NeedsTrack(w)).OrderByDescending(w => w.StartLocal).ToList();
 
-    /// <summary>Everything that needs its file downloaded (power, track or both), newest first.</summary>
-    public static List<Workout> Candidates(IEnumerable<Workout> workouts, DateOnly today) =>
-        workouts.Where(w => Synced(w) && (NeedsPower(w, today) || NeedsTrack(w))).OrderByDescending(w => w.StartLocal).ToList();
+    /// <summary>Everything that needs its file downloaded (power, track, or with <paramref name="wantHr"/> heart rate),
+    /// newest first.</summary>
+    public static List<Workout> Candidates(IEnumerable<Workout> workouts, DateOnly today, bool wantHr = false) =>
+        workouts.Where(w => Synced(w) && (NeedsPower(w, today) || NeedsTrack(w) || wantHr && NeedsHr(w, today)))
+            .OrderByDescending(w => w.StartLocal).ToList();
 
     /// <summary>
     /// The power curve (and NP / average power) and GPS track from a downloaded .fit file, for the given ride. The
     /// track is left in <see cref="Workout.PendingTrack"/> for <see cref="TrackStore.SavePending"/>. Returns true if
-    /// the file had power or GPS.
+    /// the file had power, GPS or heart rate.
     /// </summary>
     public static bool ApplyFit(Workout ride, byte[] fit)
     {
         ride.PowerDataFetched = true;
         ride.TrackFetched = true;
+        ride.HrDataFetched = true;
         var sessions = FitImporter.Read(fit, $"{ride.GarminActivityId}_ACTIVITY.fit");
+        ride.HrHistogram ??= HeartRateTss.Merge(sessions.Select(s => s.HrHistogram));
 
         var tracks = sessions.Where(s => s.PendingTrack is { Count: > 1 }).SelectMany(s => s.PendingTrack!).ToList();
         if (tracks.Count > 1)
@@ -52,7 +65,7 @@ public static class ActivityDetailFetcher
         }
 
         var curves = sessions.Where(s => s.PowerCurve != null).ToList();
-        if (curves.Count == 0) return tracks.Count > 1;
+        if (curves.Count == 0) return tracks.Count > 1 || ride.HrHistogram != null;
 
         // Multisport files: keep the best of each duration across the sessions.
         var merged = new Dictionary<int, double>();
@@ -101,12 +114,14 @@ public static class ActivityDetailFetcher
             {
                 rides[i].PowerDataFetched = true; // unreadable file: don't keep retrying it
                 rides[i].TrackFetched = true;
+                rides[i].HrDataFetched = true;
                 errorsInARow = 0;
             }
             catch (GarminException ex) when (OnlyThisActivity(ex))
             {
                 rides[i].PowerDataFetched = true; // nothing to download for this one: don't ask again
                 rides[i].TrackFetched = true;
+                rides[i].HrDataFetched = true;
                 noFile++;
                 errorsInARow = 0;
             }

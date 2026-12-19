@@ -85,6 +85,7 @@ public static class GpsFileReader
             curve = PowerCurve.FromSamples(power);
         }
         var hrs = timed.Where(p => p.Hr is > 0).Select(p => p.Hr!.Value).ToList();
+        var hrHist = HeartRateTss.Histogram(timed.Where(p => p.Hr is > 0).Select(p => (p.Time!.Value, p.Hr!.Value)).ToList());
 
         return new Workout
         {
@@ -102,6 +103,8 @@ public static class GpsFileReader
             PendingTrack = simplified,
             HasGps = simplified is { Count: > 1 },
             TrackFetched = true,
+            HrHistogram = hrHist,
+            HrDataFetched = true,
         };
     }
 

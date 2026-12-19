@@ -12,26 +12,46 @@ public static class TssEstimator
 
     public static bool IsValidFtp(int? ftp) => ftp is >= MinFtp and <= MaxFtp;
 
-    /// <summary>The estimate for one workout, or null when it has no power data or the FTP isn't usable.</summary>
-    public static double? Estimate(Workout w, int? ftp, out string basis)
+    /// <summary>
+    /// The estimate for one workout: from power when it has power and the FTP is usable; otherwise, with heart-rate
+    /// TSS turned on (<paramref name="hr"/>), from heart rate. Null when neither works.
+    /// </summary>
+    public static double? Estimate(Workout w, int? ftp, out string basis, HrTssOptions? hr = null)
     {
         basis = "";
-        if (!IsValidFtp(ftp) || w.DurationSeconds <= 0) return null;
+        if (w.DurationSeconds <= 0) return null;
         var (power, label) = w.NormalizedPower is { } np ? (np, "NP") : w.AveragePower is { } ap ? (ap, "avg power") : (0.0, "");
-        if (power <= 0) return null;
+        if (power > 0 && IsValidFtp(ftp))
+        {
+            double intensity = power / ftp!.Value;
+            basis = $"{label} {power:0} W at FTP {ftp} W (IF {intensity:0.00})";
+            return w.DurationSeconds / 3600.0 * intensity * intensity * 100;
+        }
+        if (power > 0 || hr is null || w.IsPlanned) return null; // power without a usable FTP: not from heart rate either
 
-        double intensity = power / ftp!.Value;
-        basis = $"{label} {power:0} W at FTP {ftp} W (IF {intensity:0.00})";
-        return w.DurationSeconds / 3600.0 * intensity * intensity * 100;
+        if (hr.Method == HrTssMethod.Zones && w.HrHistogram is { Count: > 0 } hist)
+        {
+            double tss = HeartRateTss.FromHistogram(hist, hr.Lthr, w.DurationSeconds);
+            string zones = HeartRateTss.MainZones(hist, hr.Lthr);
+            basis = $"time in heart-rate zones ({zones}) at LTHR {hr.Lthr} bpm";
+            return tss;
+        }
+        if (w.AverageHr is { } avg and > 0)
+        {
+            basis = $"avg HR {avg:0} bpm at LTHR {hr.Lthr} bpm (IF {avg / hr.Lthr:0.00})"
+                    + (hr.Method == HrTssMethod.Zones && w.GarminActivityId != null && !w.HrDataFetched ? ", until its heart-rate samples download" : "");
+            return HeartRateTss.FromAverage(avg, w.DurationSeconds, hr.Lthr);
+        }
+        return null;
     }
 
     /// <summary>Fills in <see cref="Workout.EstimatedTss"/> for every workout without its own TSS; clears it on the rest.</summary>
-    public static int Apply(IEnumerable<Workout> workouts, int? ftp)
+    public static int Apply(IEnumerable<Workout> workouts, int? ftp, HrTssOptions? hr = null)
     {
         int count = 0;
         foreach (var w in workouts)
         {
-            if (w.Tss is null && Estimate(w, ftp, out var basis) is { } tss)
+            if (w.Tss is null && Estimate(w, ftp, out var basis, hr) is { } tss)
             {
                 w.EstimatedTss = tss;
                 w.EstimatedTssBasis = basis;

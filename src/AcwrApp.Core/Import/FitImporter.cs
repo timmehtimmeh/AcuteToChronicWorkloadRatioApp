@@ -84,6 +84,7 @@ public static partial class FitImporter
             var samples = PowerSamples(msgs, startUtc.Value, s.GetTotalElapsedTime() ?? s.GetTotalTimerTime() ?? 0);
             Dictionary<int, double>? curve = null;
             var track = TrackPoints(msgs, startUtc.Value, s.GetTotalElapsedTime() ?? s.GetTotalTimerTime() ?? 0);
+            var hrHist = HeartRateTss.Histogram(HrSamples(msgs, startUtc.Value, s.GetTotalElapsedTime() ?? s.GetTotalTimerTime() ?? 0));
             if (samples.Count > 0 && samples.Any(x => x.Watts > 0))
             {
                 np ??= TssEstimator.NormalizedPower(samples);
@@ -112,6 +113,8 @@ public static partial class FitImporter
                 PendingTrack = track,
                 HasGps = track is { Count: > 1 },
                 TrackFetched = true,
+                HrHistogram = hrHist,
+                HrDataFetched = true,
             });
         }
         return result;
@@ -142,6 +145,20 @@ public static partial class FitImporter
             if (r.GetPower() is not { } p || r.GetTimestamp()?.GetDateTime() is not { } t) continue;
             if (t < startUtc || t > end) continue;
             list.Add((t, p));
+        }
+        return list;
+    }
+
+    /// <summary>Heart rate from the record messages that fall inside a session.</summary>
+    private static List<(DateTime Time, double Bpm)> HrSamples(FitMessages msgs, DateTime startUtc, double elapsedSeconds)
+    {
+        var end = elapsedSeconds > 0 ? startUtc.AddSeconds(elapsedSeconds + 1) : DateTime.MaxValue;
+        var list = new List<(DateTime, double)>();
+        foreach (var r in msgs.RecordMesgs)
+        {
+            if (r.GetHeartRate() is not { } hr || hr == 0 || r.GetTimestamp()?.GetDateTime() is not { } t) continue;
+            if (t < startUtc || t > end) continue;
+            list.Add((t, hr));
         }
         return list;
     }

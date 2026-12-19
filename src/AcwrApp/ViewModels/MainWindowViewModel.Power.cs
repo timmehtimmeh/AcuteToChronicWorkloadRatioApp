@@ -70,7 +70,7 @@ public sealed partial class MainWindowViewModel
             if (!IsBusy) RingFinish(false);
             return;
         }
-        var rides = ActivityDetailFetcher.Candidates(_store.All, _today());
+        var rides = ActivityDetailFetcher.Candidates(_store.All, _today(), WantHrSamples);
         if (rides.Count == 0)
         {
             if (!IsBusy) RingFinish(true);
@@ -114,7 +114,7 @@ public sealed partial class MainWindowViewModel
             DetailsStatus = "";
             Tracks.SavePending(_store.All);
             RaiseTracksChanged();
-            TssEstimator.Apply(_store.All, _settings.Ftp); // NP may have been filled in
+            TssEstimator.Apply(_store.All, _settings.Ftp, HrTss); // NP may have been filled in
             SaveNow();
             AcceptWithoutUndo(); // fetched data isn't an edit to undo
             RefreshAllDays();

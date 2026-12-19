@@ -42,7 +42,7 @@ public partial class MainWindowViewModel
                 (_settings.LastSyncedActivityStart is null || newest > _settings.LastSyncedActivityStart))
                 _settings.LastSyncedActivityStart = newest;
             SaveSettings();
-            TssEstimator.Apply(_store.All, _settings.Ftp);
+            TssEstimator.Apply(_store.All, _settings.Ftp, HrTss);
             SaveNow();
             BuildCalendar();
             Recompute();
@@ -53,7 +53,7 @@ public partial class MainWindowViewModel
                 _settings.LastSyncUtc = DateTime.UtcNow;
                 SaveSettings();
             }
-            int details = ActivityDetailFetcher.Candidates(_store.All, _today()).Count;
+            int details = ActivityDetailFetcher.Candidates(_store.All, _today(), WantHrSamples).Count;
             StatusText = ImportSummary(what, fetched.Count, merge, all.Count - fetched.Count, details);
             RaiseTracksChanged();
             more = details > 0;

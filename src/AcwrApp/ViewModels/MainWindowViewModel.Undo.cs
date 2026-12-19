@@ -59,12 +59,13 @@ public sealed partial class MainWindowViewModel
     private void Restore(string state)
     {
         UndoSnapshot.Restore(state, _store, _settings);
-        TssEstimator.Apply(_store.All, _settings.Ftp);
+        TssEstimator.Apply(_store.All, _settings.Ftp, HrTss);
         SaveNow();
         SaveSettings();
         foreach (var name in new[] { nameof(Ftp), nameof(FtpStatus), nameof(MethodIndex), nameof(IsRolling),
                      nameof(AcuteDays), nameof(ChronicDays), nameof(Uncoupled), nameof(MethodDescription),
-                     nameof(ShortWorkoutRpeOn), nameof(ShortWorkoutMinutes), nameof(ShortWorkoutSummary) })
+                     nameof(ShortWorkoutRpeOn), nameof(ShortWorkoutMinutes), nameof(ShortWorkoutSummary),
+                     nameof(Lthr), nameof(HrTssMethodIndex), nameof(HrTssSummary) })
             this.RaisePropertyChanged(name);
         RefreshAllDays();
         Recompute();

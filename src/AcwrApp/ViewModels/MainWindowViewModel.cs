@@ -92,7 +92,7 @@ public sealed partial class MainWindowViewModel : ReactiveObject
         // Notes are saved a moment after you stop typing; everything else saves almost immediately too.
         _saveRequests.Throttle(TimeSpan.FromMilliseconds(400)).ObserveOn(RxSchedulers.MainThreadScheduler).Subscribe(_ => SaveNow());
 
-        TssEstimator.Apply(_store.All, _settings.Ftp);
+        TssEstimator.Apply(_store.All, _settings.Ftp, HrTss);
         BuildCalendar();
         Recompute();
         Select(_selectedDate);
@@ -620,6 +620,86 @@ public sealed partial class MainWindowViewModel : ReactiveObject
     }
 
     /// <summary>Re-estimates TSS for every workout without one and refreshes everything that shows TSS.</summary>
+    // ---- Settings → Ratio → TSS from heart rate ----
+
+    /// <summary>Heart-rate TSS as set up (null when it's off: no usable LTHR).</summary>
+    public HrTssOptions? HrTss => HrTssOptions.From(_settings.Lthr, _settings.HrTssMethod);
+
+    /// <summary>Download workout files for their heart rate too (only when TSS from heart-rate zones is chosen).</summary>
+    private bool WantHrSamples => HrTss?.Method == HrTssMethod.Zones;
+
+    /// <summary>Lactate threshold heart rate; empty turns TSS from heart rate off.</summary>
+    public decimal? Lthr
+    {
+        get => _settings.Lthr;
+        set
+        {
+            int? v = value is { } d ? (int)Math.Round(d) : null;
+            if (v is { } x && !HrTssOptions.IsValidLthr(x)) v = Math.Clamp(x, HrTssOptions.MinLthr, HrTssOptions.MaxLthr);
+            if (v == _settings.Lthr) return;
+            _settings.Lthr = v;
+            this.RaisePropertyChanged();
+            HrTssChanged(v is { } b ? $"set LTHR to {b} bpm" : "turn off TSS from heart rate", "lthr");
+        }
+    }
+
+    public IReadOnlyList<string> HrTssMethodNames { get; } = new[]
+    {
+        "From average heart rate",
+        "From time in heart-rate zones",
+    };
+
+    public int HrTssMethodIndex
+    {
+        get => (int)_settings.HrTssMethod;
+        set
+        {
+            var m = value == 1 ? HrTssMethod.Zones : HrTssMethod.Average;
+            if (m == _settings.HrTssMethod) return;
+            _settings.HrTssMethod = m;
+            this.RaisePropertyChanged();
+            HrTssChanged(m == HrTssMethod.Zones ? "estimate TSS from heart-rate zones" : "estimate TSS from average heart rate");
+        }
+    }
+
+    /// <summary>What heart-rate TSS does to the workouts here, for under the settings.</summary>
+    public string HrTssSummary
+    {
+        get
+        {
+            var live = _store.All.Where(w => !w.IsDeleted && !w.IsPlanned).ToList();
+            bool NoPower(Workout w) => w.NormalizedPower is null && w.AveragePower is null;
+            int candidates = live.Count(w => w.Tss is null && NoPower(w) && w.AverageHr is > 0 && w.DurationSeconds > 0);
+            if (HrTss is not { } hr)
+                return candidates == 0 ? "No workouts here have heart rate without power or a TSS."
+                    : $"{candidates:#,0} workouts here have heart rate but no power or TSS. Enter your LTHR to give them one.";
+            int fromHr = live.Count(w => w.EstimatedTss is not null && NoPower(w));
+            var s = $"{fromHr:#,0} workouts get a TSS from heart rate.";
+            if (hr.Method == HrTssMethod.Zones)
+            {
+                int withSamples = live.Count(w => w.EstimatedTss is not null && NoPower(w) && w.HrHistogram is not null);
+                int waiting = ActivityDetailFetcher.HrCandidates(_store.All, _today()).Count;
+                s += $" {withSamples:#,0} from their heart-rate zones, the rest from their average"
+                     + (waiting > 0 ? $"; {waiting:#,0} from the last year are downloading from Garmin in the background (or will at the next sync)." : ".");
+            }
+            return s;
+        }
+    }
+
+    private void HrTssChanged(string undoLabel, string? mergeKey = null)
+    {
+        if (_settingsPath != null) _settings.Save(_settingsPath);
+        TssEstimator.Apply(_store.All, _settings.Ftp, HrTss);
+        SaveNow();
+        RefreshAllDays();
+        Recompute();
+        Select(_selectedDate);
+        this.RaisePropertyChanged(nameof(HrTssSummary));
+        Checkpoint(undoLabel, mergeKey);
+        // Zones need each workout's heart rate: fetch the files in the background.
+        if (WantHrSamples && ActivityDetailFetcher.HrCandidates(_store.All, _today()).Count > 0 && _garmin.HasKey) _ = FetchDetailsAsync();
+    }
+
     // ---- Settings → Ratio → Short workouts ----
 
     private void ApplyShortWorkoutRpe() =>
@@ -677,7 +757,7 @@ public sealed partial class MainWindowViewModel : ReactiveObject
 
     private void ApplyFtp()
     {
-        TssEstimator.Apply(_store.All, _settings.Ftp);
+        TssEstimator.Apply(_store.All, _settings.Ftp, HrTss);
         RefreshAllDays();
         Recompute();
         Select(_selectedDate);
@@ -775,7 +855,7 @@ public sealed partial class MainWindowViewModel : ReactiveObject
             var merge = _store.Merge(fetched);
             // Keep the FTP current unless you typed one in yourself.
             if (_settings.FtpSource != FtpSourceManual) await FetchFtpAsync(quiet: true);
-            TssEstimator.Apply(_store.All, _settings.Ftp);
+            TssEstimator.Apply(_store.All, _settings.Ftp, HrTss);
             if (GarminSync.Newest(everything) is { } newest && // left-out activities count as seen too
                 (_settings.LastSyncedActivityStart is null || newest > _settings.LastSyncedActivityStart))
                 _settings.LastSyncedActivityStart = newest;
@@ -788,7 +868,7 @@ public sealed partial class MainWindowViewModel : ReactiveObject
             _holdCheckpoints = false;
             Checkpoint("Garmin sync");
             // Fetch power curves and GPS tracks for new activities, in the background.
-            more = ActivityDetailFetcher.Candidates(_store.All, _today()).Count > 0;
+            more = ActivityDetailFetcher.Candidates(_store.All, _today(), WantHrSamples).Count > 0;
             if (more)
                 Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = FetchDetailsAsync());
             ok = true;
@@ -838,7 +918,7 @@ public sealed partial class MainWindowViewModel : ReactiveObject
 
             var merge = _store.Merge(workouts);
             if (Tracks.SavePending(_store.All) > 0) RaiseTracksChanged();
-            TssEstimator.Apply(_store.All, _settings.Ftp);
+            TssEstimator.Apply(_store.All, _settings.Ftp, HrTss);
             SaveNow();
             Checkpoint(paths.Count == 1 ? $"import {Path.GetFileName(paths[0])}" : $"import {paths.Count} files");
 

@@ -64,7 +64,7 @@ How syncing works:
 - If Garmin has no file for an activity (one entered by hand, for example), the download skips it, doesn't ask for it again and carries on. If Garmin has trouble with one, that activity is tried again on the next sync. The download only stops for problems that affect every request: the key, the connection, five server errors in a row, or a rate limit that doesn't clear. Settings then says why it stopped, and **Sync Garmin** carries on from there.
 - If Garmin says the app is making too many requests, the app waits and tries again: up to four times over about three and a half minutes, or as long as Garmin asks. The status line says how long it's waiting. Requests are spaced out a little so big imports are less likely to hit the limit.
 - From each activity the app takes the start time, duration, distance, average HR, average power, NP, IF, **TSS**, Garmin's own training load, and the **perceived effort your watch asked for** after the workout, when there is one.
-- Garmin only calculates TSS for activities with power data and an FTP set. For activities with power but no TSS (or a TSS of 0), the app estimates one from your FTP (see *FTP and estimated TSS* below). Activities without power have no TSS until you type one in.
+- Garmin only calculates TSS for activities with power data and an FTP set. For activities with power but no TSS (or a TSS of 0), the app estimates one from your FTP (see *FTP and estimated TSS* below). Activities without power have no TSS until you type one in, unless you turn on *TSS from heart rate*.
 - The key is kept encrypted by your operating system and unlocked automatically when the app starts: on **Windows** in `garmin-api-key.dat` in the data folder, encrypted for your Windows account (DPAPI); on **macOS** in your login **Keychain** (*Workload Ratio* in Keychain Access); on **Linux** in your desktop **keyring** (GNOME Keyring, KDE Wallet or another Secret Service keyring; `secret-tool lookup application AcwrApp kind garmin-personal-api-key` shows it). Settings says where yours is. On a Linux desktop without a keyring it falls back to `garmin-api-key.dat`, readable only by you, and moves into the keyring if one turns up later, as does a key saved by an earlier version. Because the app isn't signed with an Apple developer ID, macOS may ask once after an update whether the app may use its Keychain item; choose *Always Allow*. You can also set the `GARMIN_PERSONAL_API_KEY` environment variable instead.
 
 ### Import files
@@ -150,7 +150,7 @@ The app opens maximized. Drag the borders between the calendar, the day panel an
 
 ## Undo and redo
 
-**Ctrl+Z** undoes and **Ctrl+Y** (or Ctrl+Shift+Z) redoes; on a Mac use ⌘Z and ⌘⇧Z. The status bar says what each one undid or redid. Undo covers everything you change: RPE, TSS overrides, notes, names and durations; adding, removing, planning, skipping or logging workouts; clearing planned rides; FTP; the ratio method and windows; and Garmin syncs and file imports. It goes back up to 100 steps.
+**Ctrl+Z** undoes and **Ctrl+Y** (or Ctrl+Shift+Z) redoes; on a Mac use ⌘Z and ⌘⇧Z. The status bar says what each one undid or redid. Undo covers everything you change: RPE, TSS overrides, notes, names and durations; adding, removing, planning, skipping or logging workouts; clearing planned rides; FTP; the ratio method and windows; the short-workout and heart-rate TSS settings; and Garmin syncs and file imports. It goes back up to 100 steps.
 
 - Quick repeated edits to the same thing (typing in a box, clicking a spinner) count as one step.
 - While you're typing in a text box, Ctrl+Z first undoes the typing in that box, as usual.
@@ -302,6 +302,15 @@ TSS = hours × IF² × 100        (1 hour at FTP = 100)
 - Estimates show with a **≈** in the calendar and as *Estimated TSS: …, from NP … W at FTP … W* in the day panel. They count towards the TSS ratio.
 - Estimates aren't saved. They're recalculated whenever the app starts, you import or sync, or you change your FTP, so changing FTP updates every estimate immediately. A TSS from Garmin, or one you typed in, is never replaced by an estimate.
 - The app keeps a single FTP. Older rides are estimated with today's FTP, not the FTP you had at the time.
+
+### TSS from heart rate
+
+Workouts with heart rate but no power and no TSS from Garmin (runs, rides without a power meter, gym sessions with a strap) can get a TSS from heart rate too. Turn it on in **Settings → Ratio → TSS from heart rate** by entering your **lactate threshold heart rate** (LTHR): the heart rate you can hold for about an hour flat out, roughly your average over the last 20 minutes of a hard 30-minute solo effort. Many Garmin watches estimate it. Leave the box empty to turn it off. Like power TSS, an hour at threshold scores 100. Then pick how it's worked out:
+
+- **From average heart rate**: `hours × (average HR ÷ LTHR)² × 100`. Works straight away for every workout. An average hides surges, so interval sessions come out low.
+- **From time in heart-rate zones**: each stretch of the workout counts by its own `(HR ÷ LTHR)²`, added up second by second, so hard efforts weigh more than in an average. The day panel names the zones the workout mostly sat in (Joe Friel's cycling zones: Z1 below 81 % of LTHR, Z2 81–89 %, Z3 90–93 %, Z4 94–99 %, Z5a 100–102 %, Z5b 103–106 %, Z5c above that). It needs each workout's heart rate: imported FIT, GPX and TCX files already have it, and for Garmin workouts from the last year the files are downloaded in the background (once each). Until a workout's file has arrived, or if it has no heart-rate samples, it uses the average.
+
+Power comes first: a workout with power is estimated from power, never heart rate, and one with power but no usable FTP gets no estimate until you set your FTP. A TSS from Garmin or one you typed in is never replaced. Heart-rate estimates show with a **≈** like power ones, and the day panel says which formula was used. Heart rate lags behind sprints and short intervals, so those are undercounted either way: session RPE still captures them. Ctrl+Z undoes changes to these settings.
 
 ## How the ratio is calculated
 

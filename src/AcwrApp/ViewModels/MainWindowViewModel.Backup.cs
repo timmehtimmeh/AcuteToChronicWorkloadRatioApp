@@ -101,13 +101,14 @@ public partial class MainWindowViewModel
             summary = $"Added {added:#,0} workouts from the backup, filled in RPE or notes on {filled:#,0} and added {tracksWritten:#,0} GPS tracks";
         }
 
-        TssEstimator.Apply(_store.All, _settings.Ftp);
+        TssEstimator.Apply(_store.All, _settings.Ftp, HrTss);
         SaveNow();
         SaveSettings();
         Checkpoint(replace ? "restore a backup" : "add a backup");
         foreach (var name in new[] { nameof(Ftp), nameof(FtpStatus), nameof(MethodIndex), nameof(IsRolling),
                      nameof(AcuteDays), nameof(ChronicDays), nameof(Uncoupled), nameof(MethodDescription),
-                     nameof(ShortWorkoutRpeOn), nameof(ShortWorkoutMinutes), nameof(ShortWorkoutSummary) })
+                     nameof(ShortWorkoutRpeOn), nameof(ShortWorkoutMinutes), nameof(ShortWorkoutSummary),
+                     nameof(Lthr), nameof(HrTssMethodIndex), nameof(HrTssSummary) })
             this.RaisePropertyChanged(name);
         ShowMonth(_displayMonth); // rebuilds the calendar (the week may start on another day now)
         RefreshReminderBar();
