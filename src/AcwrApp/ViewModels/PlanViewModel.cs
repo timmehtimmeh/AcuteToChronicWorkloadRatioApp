@@ -274,10 +274,111 @@ public sealed class PlanViewModel : ReactiveObject
         }
     }
 
-    public int CheckDayIndex { get => _checkDayIndex; set => this.RaiseAndSetIfChanged(ref _checkDayIndex, value); }
+    public int CheckDayIndex
+    {
+        get => _checkDayIndex;
+        set { this.RaiseAndSetIfChanged(ref _checkDayIndex, value); RefreshAllowance(); }
+    }
     public string CheckTssText { get => _checkTssText; set => this.RaiseAndSetIfChanged(ref _checkTssText, value); }
-    public decimal? CheckRpe { get => _checkRpe; set => this.RaiseAndSetIfChanged(ref _checkRpe, value); }
-    public decimal? CheckMinutes { get => _checkMinutes; set => this.RaiseAndSetIfChanged(ref _checkMinutes, value); }
+    public decimal? CheckRpe { get => _checkRpe; set { this.RaiseAndSetIfChanged(ref _checkRpe, value); this.RaisePropertyChanged(nameof(AllowanceForInputs)); } }
+    public decimal? CheckMinutes { get => _checkMinutes; set { this.RaiseAndSetIfChanged(ref _checkMinutes, value); this.RaisePropertyChanged(nameof(AllowanceForInputs)); } }
+
+    // ---- What the day has room for, before anything is entered ----
+
+    private DayAllowance? _allowance;
+
+    /// <summary>Works out the chosen day's room again (the day changed, or the ratios were recalculated).</summary>
+    public void RefreshAllowance()
+    {
+        var today = _host.TodayDate;
+        _allowance = RideCheck.Allowance(_host.AllWorkouts, today, today.AddDays(Math.Clamp(CheckDayIndex, 0, 7)), _host.Options);
+        foreach (var n in new[] { nameof(HasAllowance), nameof(AllowanceTitle), nameof(AllowanceLines), nameof(AllowanceForInputs) })
+            this.RaisePropertyChanged(n);
+    }
+
+    private DayAllowance Room
+    {
+        get
+        {
+            if (_allowance is null)
+            {
+                var today = _host.TodayDate;
+                _allowance = RideCheck.Allowance(_host.AllWorkouts, today, today.AddDays(Math.Clamp(CheckDayIndex, 0, 7)), _host.Options);
+            }
+            return _allowance;
+        }
+    }
+
+    public bool HasAllowance => Room.HasAny;
+
+    public string AllowanceTitle
+    {
+        get
+        {
+            var a = Room;
+            string day = CheckDayIndex switch { 0 => "today", 1 => "tomorrow", _ => a.Date.ToString("dddd, MMM d", CultureInfo.CurrentCulture) };
+            if (a.RestOnly) return $"Rest {day}: anything more takes a ratio above 1.3.";
+            if (a.GreenOutOfReach) return $"No ride {day} gets both ratios into the green; this keeps them at or under 1.3:";
+            return $"To stay in the green {day}:";
+        }
+    }
+
+    /// <summary>"Up to 112 TSS (at least 40 to stay above 0.8)", the session-RPE limit with examples, and whether a
+    /// rest day keeps you green.</summary>
+    public IReadOnlyList<string> AllowanceLines
+    {
+        get
+        {
+            var a = Room;
+            var lines = new List<string>();
+            if (a.RestOnly) return lines;
+            bool green = !a.GreenOutOfReach;
+            if (a.TssMax is { } tMax)
+            {
+                var line = $"Up to {Math.Floor(tMax):0} TSS";
+                if (green && a.TssMin is > 0.5 and var tMin) line += $" (at least {Math.Ceiling(tMin):0} to get above 0.8)";
+                lines.Add(line + ".");
+            }
+            if (a.SrpeMax is { } sMax)
+            {
+                var line = $"Up to {Math.Floor(sMax):0} session-RPE load (RPE × minutes)";
+                if (green && a.SrpeMin is > 0.5 and var sMin) line += $", at least {Math.Ceiling(sMin):0}";
+                var examples = new[] { 4, 6, 8 }.Select(r => (Rpe: r, Minutes: sMax / r)).Where(e => e.Minutes >= 10)
+                    .Select(e => $"{FormatMinutes(e.Minutes)} at RPE {e.Rpe}").ToList();
+                lines.Add(line + (examples.Count > 0 ? $": about {string.Join(", ", examples)}." : "."));
+            }
+            if (a.RestIsGreen) lines.Add("A rest day keeps you green too.");
+            else if (a.TssRatioIfRest < AcwrCalculator.LowBelow || a.SrpeRatioIfRest < AcwrCalculator.LowBelow)
+                lines.Add("A rest day would leave you under 0.8 (on the easy side).");
+            return lines;
+        }
+    }
+
+    /// <summary>With a duration or an RPE typed in: the highest RPE for that duration, or the longest ride at that RPE.</summary>
+    public string AllowanceForInputs
+    {
+        get
+        {
+            var a = Room;
+            if (a.SrpeMax is not { } sMax || a.RestOnly) return "";
+            if (CheckMinutes is { } m && m > 0 && CheckRpe is null)
+            {
+                double rpe = sMax / (double)m;
+                return rpe >= 10 ? $"At {FormatMinutes((double)m)}, any RPE stays at or under 1.3."
+                    : rpe < 1 ? $"At {FormatMinutes((double)m)}, even RPE 1 is too much."
+                    : $"At {FormatMinutes((double)m)}: up to RPE {Math.Floor(rpe):0}.";
+            }
+            if (CheckRpe is { } r && r > 0 && CheckMinutes is null)
+                return $"At RPE {r:0}: up to {FormatMinutes(sMax / (double)r)}.";
+            return "";
+        }
+    }
+
+    private static string FormatMinutes(double minutes)
+    {
+        int mins = (int)Math.Floor(minutes);
+        return mins >= 60 ? $"{mins / 60}:{mins % 60:00}" : $"{mins} min";
+    }
 
     public ReactiveCommand<Unit, Unit> CheckCommand { get; }
     public ReactiveCommand<Unit, Unit> AddCheckedCommand { get; }
@@ -355,6 +456,7 @@ public sealed class PlanViewModel : ReactiveObject
     /// </summary>
     public void RefreshCheck()
     {
+        if (_allowance != null) RefreshAllowance();
         if (_lastCheck != null && _result != null) RunCheck();
     }
 

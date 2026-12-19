@@ -2,7 +2,7 @@ namespace AcwrApp.Core;
 
 /// <param name="Start">First day to plan.</param>
 /// <param name="Days">How many days to plan (1–14).</param>
-/// <param name="TargetRatio">Where in the green zone to aim. 1.0 holds fitness steady; up to ~1.2 builds it.</param>
+/// <param name="TargetRatio">Where in the green zone to aim (up to 1.3, its top). 1.0 holds fitness steady; up to ~1.2 builds it.</param>
 /// <param name="RestDays">
 /// Exactly how many rest days the plan should have (rest days you've already planned count), placed where they keep
 /// the ratios greenest. Null lets the planner decide (at least one day off a week).

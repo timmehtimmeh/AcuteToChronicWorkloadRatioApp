@@ -43,9 +43,83 @@ public sealed record RideCheckResult(
     int? Rpe = null,
     double? RpePerTss = null);
 
+/// <summary>
+/// What a day allows before you enter a ride: the most load that keeps both ratios at or under 1.3, and the least
+/// that gets them to 0.8 (null when no ride that day would). Each limit counts both ratios: a TSS comes with the
+/// session-RPE load a ride that size usually brings for you, and the other way round.
+/// </summary>
+/// <param name="TssMax">Most TSS that day (null without TSS history and no way to convert).</param>
+/// <param name="TssMin">Least TSS to get out of the easy zone (0 = even a rest day keeps you green).</param>
+/// <param name="SrpeMax">Most session-RPE load (RPE × minutes) that day.</param>
+/// <param name="SrpeMin">Least session-RPE load to get out of the easy zone.</param>
+public sealed record DayAllowance(
+    DateOnly Date,
+    double? TssMax,
+    double? TssMin,
+    double? SrpeMax,
+    double? SrpeMin,
+    double? RpePerTss,
+    double? TssRatioIfRest,
+    double? SrpeRatioIfRest)
+{
+    public bool HasAny => TssMax is not null || SrpeMax is not null;
+
+    /// <summary>Nothing more that day keeps every ratio at or under 1.3.</summary>
+    public bool RestOnly => (TssMax ?? 1) <= 0.5 || (SrpeMax ?? 1) <= 0.5;
+
+    /// <summary>A rest day (nothing more) keeps every ratio in the green.</summary>
+    public bool RestIsGreen => (TssRatioIfRest is not null || SrpeRatioIfRest is not null)
+                               && !(TssRatioIfRest < AcwrCalculator.LowBelow) && !(SrpeRatioIfRest < AcwrCalculator.LowBelow)
+                               && !(TssRatioIfRest > AcwrCalculator.HighAbove) && !(SrpeRatioIfRest > AcwrCalculator.HighAbove);
+
+    /// <summary>No amount that day lands both ratios in the green (the least for 0.8 is over the most for 1.3).</summary>
+    public bool GreenOutOfReach => TssMin is { } a && TssMax is { } b ? a > b : SrpeMin is { } c && SrpeMax is { } d && c > d;
+}
+
 /// <summary>Go / no-go for a ride you're thinking of doing on a given day.</summary>
 public static class RideCheck
 {
+    /// <summary>How much load <paramref name="date"/> has room for, before any ride is entered.</summary>
+    public static DayAllowance Allowance(IReadOnlyCollection<Workout> all, DateOnly today, DateOnly date, AcwrOptions options)
+    {
+        var opt = options.Validated();
+        if (date < today) date = today;
+        var baseline = Baseline.Build(all, today, date.AddDays(-1), opt);
+        var recorded = all.Where(w => !w.IsDeleted && !w.IsPlanned && w.Date == date).ToList();
+        var srpe = Evaluate(baseline, LoadMetric.SessionRpe, date, recorded, null, false);
+        var tss = Evaluate(baseline, LoadMetric.Tss, date, recorded, null, false);
+        bool hasS = baseline.HasRpe, hasT = baseline.HasTss;
+        var k = baseline.RpePerTss is > 0 ? baseline.RpePerTss : null;
+
+        double? RatioIfRest(LoadMetric m, bool has) => has
+            ? baseline.For(m).RatioIf(date, recorded.Sum(w => w.Load(m) ?? 0))
+            : null;
+
+        double? Max(MetricCheck own, bool hasOwn, MetricCheck other, bool hasOther, Func<double, double> toOwn)
+        {
+            var caps = new List<double>();
+            if (hasOwn) caps.Add(own.MaxLoad);
+            if (hasOther && k is not null) caps.Add(toOwn(other.MaxLoad));
+            return caps.Count > 0 ? caps.Min() : null;
+        }
+        double? Min(MetricCheck own, bool hasOwn, MetricCheck other, bool hasOther, Func<double, double> toOwn)
+        {
+            var needs = new List<double?>();
+            if (hasOwn) needs.Add(own.MinLoad);
+            if (hasOther && k is not null) needs.Add(other.MinLoad is { } m ? toOwn(m) : null);
+            if (needs.Count == 0 || needs.Any(n => n is null)) return null;
+            return needs.Max();
+        }
+
+        bool tssUsable = hasT || hasS && k is not null, srpeUsable = hasS || hasT && k is not null;
+        return new DayAllowance(date,
+            tssUsable ? Max(tss, hasT, srpe, hasS, x => x / k!.Value) : null,
+            tssUsable ? Min(tss, hasT, srpe, hasS, x => x / k!.Value) : null,
+            srpeUsable ? Max(srpe, hasS, tss, hasT, x => x * k!.Value) : null,
+            srpeUsable ? Min(srpe, hasS, tss, hasT, x => x * k!.Value) : null,
+            k, RatioIfRest(LoadMetric.Tss, hasT), RatioIfRest(LoadMetric.SessionRpe, hasS));
+    }
+
     private const double MaxSearchLoad = 5000;
 
     /// <param name="tss">Expected TSS, if you have one.</param>

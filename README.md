@@ -165,7 +165,7 @@ Open the **Plan ahead** tab in the right-hand panel.
 
 Both sections of the tab (*Suggest rides* and *Go / no-go*) start collapsed; click a heading to open it.
 
-Pick where to start (today or tomorrow), how many days (1–14), what ratio to aim for (1.0 holds fitness steady; up to about 1.2 builds it) and, optionally, how many **rest days** you want, then press **Suggest**. For each day you get a ride or a rest day, its target TSS, RPE and duration, a short description, and the projected session-RPE and TSS ratios if you follow the plan.
+Pick where to start (today or tomorrow), how many days (1–14), what ratio to aim for (1.0 holds fitness steady; up to about 1.2 builds it; 1.3, the top of the green zone, rides right up to the limit) and, optionally, how many **rest days** you want, then press **Suggest**. For each day you get a ride or a rest day, its target TSS, RPE and duration, a short description, and the projected session-RPE and TSS ratios if you follow the plan.
 
 - The planner keeps **both** ratios in the green zone (0.8–1.3) and aims for your target. It also follows a few training rules: no more than two hard days (RPE 7+) in a row, at most three hard days in any week, and at least one day off a week. These carry over from what you actually did in the past week.
 - It picks from recovery spins, endurance, long endurance, tempo, threshold and VO2 intervals, track sessions and hard group rides, each in a few lengths. A ride's TSS comes from its length and intensity factor, so it doesn't depend on your FTP.
@@ -176,6 +176,8 @@ Pick where to start (today or tomorrow), how many days (1–14), what ratio to a
 ### Go / no-go
 
 Thinking about a particular ride? Pick the day and enter an expected TSS, or an RPE and a duration, or both, then press **Check**.
+
+Before you enter anything, the panel shows what the chosen day has room for: the most TSS, and the most session-RPE load (RPE × minutes, with examples such as *1:30 at RPE 6*), that keeps **both** ratios at or under 1.3, and how much it takes to get above 0.8 when that's more than nothing. Like the limits after a check, each counts the other metric through your history: a TSS comes with the session-RPE load a ride that size usually brings for you. It also says whether a rest day keeps you green. Type only a duration and it gives the highest RPE for it; type only an RPE and it gives the longest ride. It updates when you pick another day, sync, or change the ratio method. If nothing more fits, it says to rest; if no amount gets both ratios into the green, it says so and gives the limits that keep them at or under 1.3.
 
 - **GO**: every ratio stays in the green zone.
 - **GO (on the easy side)**: nothing goes above 1.3, but a ratio stays under 0.8. It's safe, just lighter than you're used to, and the app says roughly how much would bring you into the green.
