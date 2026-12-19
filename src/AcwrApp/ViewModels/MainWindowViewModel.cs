@@ -639,6 +639,7 @@ public sealed partial class MainWindowViewModel : ReactiveObject
             if (v == _settings.Lthr) return;
             _settings.Lthr = v;
             this.RaisePropertyChanged();
+            this.RaisePropertyChanged(nameof(HrTss)); // turns the method choice on or off
             HrTssChanged(v is { } b ? $"set LTHR to {b} bpm" : "turn off TSS from heart rate", "lthr");
         }
     }
