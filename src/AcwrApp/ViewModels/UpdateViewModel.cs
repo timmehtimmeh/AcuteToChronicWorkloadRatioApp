@@ -51,7 +51,7 @@ public sealed class UpdateViewModel : ReactiveObject
             if (_update == null) return;
             // Velopack's updater only waits a minute for the app to exit, so it's started as the app quits.
             _installWhenQuitting = true;
-            Message = $"Version {AvailableVersion} will be installed when you quit the app.";
+            Say($"Version {AvailableVersion} will be installed when you quit the app.", $"Version {AvailableVersion} installs when you quit");
             Dismiss();
         });
         DismissCommand = ReactiveCommand.Create(Dismiss);
@@ -102,7 +102,29 @@ public sealed class UpdateViewModel : ReactiveObject
         }
     }
 
-    public string Message { get => _message; private set => this.RaiseAndSetIfChanged(ref _message, value); }
+    /// <summary>The full message, for Settings → Updates and the status bar's tooltip.</summary>
+    public string Message
+    {
+        get => _message;
+        private set
+        {
+            _brief = null;
+            this.RaiseAndSetIfChanged(ref _message, value);
+            this.RaisePropertyChanged(nameof(BriefMessage));
+        }
+    }
+
+    private string? _brief;
+
+    /// <summary>A short form of <see cref="Message"/> that fits in the status bar.</summary>
+    public string BriefMessage => _brief ?? _message;
+
+    private void Say(string message, string brief)
+    {
+        Message = message;
+        _brief = brief;
+        this.RaisePropertyChanged(nameof(BriefMessage));
+    }
     public int Progress { get => _progress; private set { this.RaiseAndSetIfChanged(ref _progress, value); this.RaisePropertyChanged(nameof(BarText)); } }
 
     // With automatic updates, the download happens quietly: the bar only appears once it's ready.
@@ -135,7 +157,7 @@ public sealed class UpdateViewModel : ReactiveObject
         if (!_service.IsInstalled)
         {
             if (userAsked)
-                Message = "Updates work in a copy installed from the GitHub Releases page; this copy was built from source.";
+                Say("Updates work in a copy installed from the GitHub Releases page; this copy was built from source.", "Updates need an installed copy");
             return;
         }
         if (State is UpdateState.Downloading or UpdateState.Ready) return;
@@ -162,7 +184,7 @@ public sealed class UpdateViewModel : ReactiveObject
         catch (Exception ex)
         {
             State = UpdateState.Idle;
-            if (userAsked) Message = "Couldn't check for updates: " + ex.Message;
+            if (userAsked) Say("Couldn't check for updates: " + ex.Message, "Couldn't check for updates");
         }
     }
 
@@ -183,7 +205,8 @@ public sealed class UpdateViewModel : ReactiveObject
             if (AutoUpdate)
             {
                 _installWhenQuitting = true;
-                Message = $"Version {AvailableVersion} is downloaded. It installs when you quit, or when you close the window to the tray.";
+                Say($"Version {AvailableVersion} is downloaded. It installs when you quit, or when you close the window to the tray.",
+                    $"Version {AvailableVersion} installs when you quit");
                 OnWentToBackground(); // already in the tray: install now
             }
             else Message = $"Version {AvailableVersion} is ready to install.";
@@ -191,7 +214,7 @@ public sealed class UpdateViewModel : ReactiveObject
         catch (Exception ex)
         {
             State = UpdateState.Available;
-            Message = "The download failed: " + ex.Message.TrimEnd('.') + "." + (AutoUpdate ? " It will try again at the next check." : "");
+            Say("The download failed: " + ex.Message.TrimEnd('.') + "." + (AutoUpdate ? " It will try again at the next check." : ""), "Update download failed");
         }
     }
 
