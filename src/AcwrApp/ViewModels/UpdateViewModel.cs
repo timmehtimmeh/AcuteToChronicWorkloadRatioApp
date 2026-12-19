@@ -44,6 +44,7 @@ public sealed class UpdateViewModel : ReactiveObject
         {
             if (_update == null) return;
             _beforeRestart?.Invoke();
+            RememberWindow?.Invoke();
             _service.InstallAndRestart(_update);
         });
         InstallOnExitCommand = ReactiveCommand.Create(() =>
@@ -60,6 +61,9 @@ public sealed class UpdateViewModel : ReactiveObject
     }
 
     private readonly Action? _beforeRestart;
+
+    /// <summary>Notes whether the window is open and where, so the new version opens it the same way.</summary>
+    public Action? RememberWindow { get; set; }
     private readonly Func<bool>? _isBusy;
 
     /// <summary>Is the main window put away (in the tray)? Set by the app. A good moment to restart for an update.</summary>
@@ -237,6 +241,7 @@ public sealed class UpdateViewModel : ReactiveObject
             return;
         }
         _beforeRestart?.Invoke();
+        RememberWindow?.Invoke();
         _service.InstallAndRestart(_update, new[] { AutoStart.BackgroundArg });
     }
 

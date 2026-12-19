@@ -19,6 +19,9 @@ public static class AppPaths
     public static string TracksDir => Path.Combine(DataDir, "tracks");
     public static string TilesDir => Path.Combine(DataDir, "map-tiles");
 
+    /// <summary>Where the window was, written just before restarting to install an update.</summary>
+    public static string RestartWindowFile => Path.Combine(DataDir, "restart-window.json");
+
     /// <summary>The app's own files and folders (what's moved from the old Windows location).</summary>
     /// <remarks>A property, not a static field: <see cref="DataDir"/> is worked out (and the old data moved) while
     /// this class is still being initialised, before any static field declared after it has been set.</remarks>

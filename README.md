@@ -216,6 +216,8 @@ An installed copy checks the GitHub Releases page 10 seconds after it starts and
 - **Automatically (the default).** A new version downloads quietly (Settings → Updates shows the progress). Then a blue bar says it's ready, with **Restart now** and **What's new**. If you don't restart, it installs when you quit, or as soon as the window is closed to the tray: the app saves, restarts into the tray on the new version, and reminders carry on. If the app is already in the tray (started at sign-in, say), it installs right after downloading. It waits for a running sync or import to finish first. If a download fails, the bar offers **Download** instead and the next check tries again.
 - **Asking first.** Untick *Download and install updates automatically* in Settings → Updates. A bar then asks whether to **Download** a new version; once it's downloaded, choose **Restart now** or **Install when I quit**.
 
+After a restart to install, the window comes back the way it was: open in the same place and size (or maximized on the same screen) if it was open, or in the tray if it was there. This takes effect from the version after 1.3.2, since it's the version being updated from that notes where the window was.
+
 This takes effect from the version that has it: a copy of 1.1.0 or earlier still asks before its next update.
 
 Updates are read from this repository's public releases, so **the repository has to be public** for updates to work.

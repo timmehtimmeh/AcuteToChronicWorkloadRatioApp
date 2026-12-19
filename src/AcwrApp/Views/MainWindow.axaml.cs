@@ -1,3 +1,4 @@
+using AcwrApp.Core;
 using AcwrApp.ViewModels;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -110,6 +111,45 @@ public partial class MainWindow : Window
                 wa.X + (int)((wa.Width - w * screen.Scaling) / 2), wa.Y + (int)((wa.Height - h * screen.Scaling) / 2));
         }
     }
+    // ---- Placement across an update restart ----
+
+    /// <summary>Where this window is now, for the new version to open it in the same place.</summary>
+    public WindowPlacement CapturePlacement()
+    {
+        bool minimized = WindowState == WindowState.Minimized;
+        return new WindowPlacement(IsVisible, minimized ? null : Position.X, minimized ? null : Position.Y,
+            Width, Height, WindowState == WindowState.Maximized, DateTime.UtcNow);
+    }
+
+    /// <summary>
+    /// Puts the window where <paramref name="p"/> says, before it's shown: maximized on the same screen, or a normal
+    /// window at the same position and size. A position that's no longer on any screen (a monitor was unplugged) is
+    /// ignored, and the window opens as usual.
+    /// </summary>
+    public void ApplyPlacement(WindowPlacement p)
+    {
+        bool onScreen = p.X is { } x && p.Y is { } y
+            && Screens.All.Any(s => s.WorkingArea.Contains(new Avalonia.PixelPoint(x + 40, y + 40)));
+        if (p.Maximized)
+        {
+            if (onScreen)
+            {
+                WindowStartupLocation = WindowStartupLocation.Manual;
+                Position = new Avalonia.PixelPoint(p.X!.Value + 40, p.Y!.Value + 40); // maximizes on that screen
+            }
+            WindowState = WindowState.Maximized;
+            return;
+        }
+        WindowState = WindowState.Normal; // runs FitToScreen first; the saved size and position come after
+        Width = Math.Max(MinWidth, p.Width);
+        Height = Math.Max(MinHeight, p.Height);
+        if (onScreen)
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            Position = new Avalonia.PixelPoint(p.X!.Value, p.Y!.Value);
+        }
+    }
+
     // ---- Rides map ----
 
     private void OnRideMapZoomIn(object? sender, RoutedEventArgs e) => RideMapControl.ZoomBy(1);

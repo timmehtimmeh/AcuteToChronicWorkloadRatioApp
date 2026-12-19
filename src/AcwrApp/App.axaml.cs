@@ -23,6 +23,9 @@ public partial class App : Application
     private bool _quitting;
     private TrayIcon? _tray;
 
+    /// <summary>Where the window was before restarting to install an update; used when the window next opens.</summary>
+    private WindowPlacement? _placement;
+
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
     public override void OnFrameworkInitializationCompleted()
@@ -45,7 +48,11 @@ public partial class App : Application
             }));
             desktop.Exit += (_, _) => { _vm.SaveNow(); _notifier.Dispose(); };
 
-            if (!Program.StartInBackground || Program.OpenFile != null) ShowWindow();
+            // Restarted to install an update: open the window again if it was open, where it was. (Velopack may start
+            // the new version with or without --background, depending on how the restart came about.)
+            _placement = WindowPlacement.Take(AppPaths.RestartWindowFile, DateTime.UtcNow);
+            bool reopen = _placement?.Open == true;
+            if (!Program.StartInBackground || Program.OpenFile != null || reopen) ShowWindow(bringToFront: reopen);
             if (Program.OpenFile is { } opened) Dispatcher.UIThread.Post(() => OpenBackup(opened), DispatcherPriority.Background);
 
             // Installed copies own the .acwrbackup file type: icon, double-click to restore, ride-count thumbnails.
@@ -59,6 +66,7 @@ public partial class App : Application
 
             // The window is "in the background" when it's hidden in the tray (or the app started there).
             _vm.Update.IsInBackground = () => _window is null || !_window.IsVisible;
+            _vm.Update.RememberWindow = RememberWindowForRestart;
             // Look for an update shortly after starting, then twice a day (the app may live in the tray for days).
             DispatcherTimer.RunOnce(() => _ = _vm.Update.CheckAsync(userAsked: false), TimeSpan.FromSeconds(10));
             // Roll "today" over at midnight (the app can sit in the tray for days).
@@ -96,7 +104,9 @@ public partial class App : Application
         if (_window is { } w && _vm is { } vm) _ = Views.RestoreSheet.RunAsync(w, vm, path);
     }
 
-    private void ShowWindow()
+    private void ShowWindow() => ShowWindow(bringToFront: false);
+
+    private void ShowWindow(bool bringToFront)
     {
         if (_vm == null) return;
         if (_window == null)
@@ -104,10 +114,30 @@ public partial class App : Application
             _window = new MainWindow { DataContext = _vm };
             _window.Closing += OnWindowClosing;
             _window.Closed += (_, _) => _window = null;
+            if (_placement is { } p) _window.ApplyPlacement(p);
+            _placement = null;
         }
         _window.Show();
         if (_window.WindowState == WindowState.Minimized) _window.WindowState = WindowState.Normal;
         _window.Activate();
+        if (bringToFront)
+        {
+            // Started by the updater, not by a click: Windows may leave the new window behind others (or only flash
+            // it in the taskbar). Briefly keeping it on top brings it forward.
+            var w = _window;
+            w.Topmost = true;
+            DispatcherTimer.RunOnce(() => { w.Topmost = false; w.Activate(); }, TimeSpan.FromMilliseconds(300));
+        }
+    }
+
+    /// <summary>Just before restarting to install an update: note whether the window is open and where.</summary>
+    private void RememberWindowForRestart()
+    {
+        if (_window == null) return; // never opened (started in the tray): it opens as usual later
+        var p = _window.CapturePlacement();
+        p.Save(AppPaths.RestartWindowFile);
+        // This app is in the foreground now; let the new version take the foreground when it starts.
+        if (p.Open && OperatingSystem.IsWindows()) NativeMethods.AllowSetForegroundWindow(NativeMethods.AsfwAny);
     }
 
     private void OnWindowClosing(object? sender, WindowClosingEventArgs e)
@@ -202,4 +232,14 @@ public partial class App : Application
             vm.StatusText = loadError + " Changes won't be saved until this is fixed, so nothing gets overwritten.";
         return vm;
     }
+}
+
+internal static partial class NativeMethods
+{
+    public const int AsfwAny = -1;
+
+    /// <summary>Lets another process (here, the new version started by the updater) bring its window to the front.</summary>
+    [System.Runtime.InteropServices.LibraryImport("user32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    public static partial bool AllowSetForegroundWindow(int processId);
 }
