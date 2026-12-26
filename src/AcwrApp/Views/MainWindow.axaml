@@ -465,6 +465,8 @@
                 <Button Content="Show on power curve" Command="{Binding ShowPowerCommand}" Classes="link"
                         IsVisible="{Binding HasPowerCurve}" Margin="0,0,4,0"
                         ToolTip.Tip="Open the Power tab with this ride drawn over your best power curve" />
+                <Button Content="Add to calendar app…" Classes="link" IsVisible="{Binding CanExportCalendar}" Click="OnExportPlanCalendar"
+                        ToolTip.Tip="Save this plan as a calendar file (.ics) to import into Google Calendar, Apple Calendar or Outlook" />
                 <Button Content="Export…" Classes="link" IsVisible="{Binding CanExport}"
                         ToolTip.Tip="Save this workout as a file: the original from Garmin, its GPS track, or a summary">
                   <Button.Flyout>
@@ -950,6 +952,19 @@
                       <Button Grid.Column="1" Content="Clear planned rides" Command="{Binding ClearCommand}" Margin="8,0,0,0"
                               ToolTip.Tip="Remove every planned ride and rest day from today on that hasn't been done yet" />
                     </Grid>
+                    <Button Content="Export to a calendar app…" Classes="link" HorizontalAlignment="Left" Padding="0,2"
+                            ToolTip.Tip="Save planned workouts as a calendar file (.ics) to import into Google Calendar, Apple Calendar or Outlook">
+                      <Button.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                          <MenuItem Header="Upcoming planned workouts…" Tag="upcoming" Click="OnExportCalendar"
+                                    ToolTip.Tip="Today's and later plans not yet done" />
+                          <MenuItem Header="Upcoming, with rest days…" Tag="upcoming-rest" Click="OnExportCalendar"
+                                    ToolTip.Tip="Rest days become all-day events marked free" />
+                          <MenuItem Header="All planned workouts, past ones too…" Tag="all" Click="OnExportCalendar"
+                                    ToolTip.Tip="Every plan that hasn't been removed or skipped" />
+                        </MenuFlyout>
+                      </Button.Flyout>
+                    </Button>
                     <StackPanel Spacing="6" IsVisible="{Binding ConfirmingClear}">
                       <TextBlock Text="{Binding ConfirmClearText}" TextWrapping="Wrap" />
                       <StackPanel Orientation="Horizontal" Spacing="8">

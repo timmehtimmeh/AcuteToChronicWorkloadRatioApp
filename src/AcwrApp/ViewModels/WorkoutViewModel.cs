@@ -169,6 +169,9 @@ public sealed class WorkoutViewModel : ReactiveObject
 
     // Export… on the card: what can be exported. Not for planned rides or rest days.
     public bool CanExport => !Model.IsPlanned && !Model.IsRestDay;
+
+    /// <summary>A planned workout (or rest day) can go to a calendar app as an event.</summary>
+    public bool CanExportCalendar => Model.IsPlanned && !Model.IsDeleted;
     public bool CanExportFit => Model.GarminActivityId is not null;
     public bool CanExportGpx => Model.HasTrack;
     public ReactiveCommand<Unit, Unit> ShowPowerCommand { get; }

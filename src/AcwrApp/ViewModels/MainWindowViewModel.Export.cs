@@ -46,4 +46,26 @@ public partial class MainWindowViewModel
         Tracks.Load(w.Id) is { Count: > 1 } track ? RideExport.ToGpx(w, track) : null;
 
     public static string CsvFor(Workout w) => RideExport.ToCsv(new[] { w });
+
+    // ---- Planned workouts for a calendar app ----
+
+    /// <summary>The planned workouts these options pick, as an .ics file, with a suggested file name.</summary>
+    public CalendarFile CalendarFor(CalendarExportOptions options)
+    {
+        var plans = CalendarExport.Select(_store, _today(), options);
+        return new CalendarFile(CalendarExport.ToIcs(plans, DateTime.UtcNow), plans.Count, CalendarExport.FileNameFor(plans));
+    }
+
+    /// <summary>One planned workout as an .ics file.</summary>
+    public static CalendarFile CalendarFor(Workout plan) =>
+        new(CalendarExport.ToIcs(new[] { plan }, DateTime.UtcNow), 1, CalendarExport.FileNameFor(new[] { plan }));
+
+    /// <summary>What to say once the file is saved: how many, and how to get them into a calendar app.</summary>
+    public static string CalendarSavedText(int count, string fileName) =>
+        $"Saved {(count == 1 ? "1 planned workout" : $"{count} planned workouts")} to {fileName}. " +
+        "To add them, import the file in Google Calendar (Settings → Import & export), or open the file with Apple Calendar or Outlook. " +
+        "Exporting again later updates the same events in Apple Calendar and Outlook.";
 }
+
+/// <summary>An .ics file ready to save.</summary>
+public sealed record CalendarFile(string Text, int Count, string FileName);

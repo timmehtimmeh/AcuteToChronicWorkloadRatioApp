@@ -286,6 +286,56 @@ public partial class MainWindow : Window
         return await choice.Task;
     }
 
+    // ---- Planned workouts to a calendar app (.ics) ----
+
+    private async void OnExportCalendar(object? sender, RoutedEventArgs e)
+    {
+        if (Vm is not { } vm) return;
+        var options = ((sender as Control)?.Tag as string) switch
+        {
+            "upcoming-rest" => new Core.Export.CalendarExportOptions(UpcomingOnly: true, IncludeRestDays: true),
+            "all" => new Core.Export.CalendarExportOptions(UpcomingOnly: false, IncludeRestDays: false),
+            _ => new Core.Export.CalendarExportOptions(),
+        };
+        var cal = vm.CalendarFor(options);
+        if (cal.Count == 0)
+        {
+            vm.StatusText = options.UpcomingOnly ? "No upcoming planned workouts to export." : "No planned workouts to export.";
+            return;
+        }
+        await SaveCalendarAsync(cal);
+    }
+
+    private async void OnExportPlanCalendar(object? sender, RoutedEventArgs e)
+    {
+        if (CardOf(sender)?.Model is { } plan) await SaveCalendarAsync(MainWindowViewModel.CalendarFor(plan));
+    }
+
+    private async Task SaveCalendarAsync(CalendarFile cal)
+    {
+        if (Vm is not { } vm) return;
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = cal.Count == 1 ? "Save the plan as a calendar file" : $"Save {cal.Count} planned workouts as a calendar file",
+            SuggestedFileName = cal.FileName,
+            DefaultExtension = "ics",
+            FileTypeChoices = new[] { new FilePickerFileType("Calendar file") { Patterns = new[] { "*.ics" }, MimeTypes = new[] { "text/calendar" } } },
+            ShowOverwritePrompt = true,
+        });
+        if (file is null) return;
+        try
+        {
+            await using var s = await file.OpenWriteAsync();
+            s.SetLength(0);
+            await s.WriteAsync(new System.Text.UTF8Encoding(false).GetBytes(cal.Text));
+            vm.StatusText = MainWindowViewModel.CalendarSavedText(cal.Count, file.Name);
+        }
+        catch (Exception ex)
+        {
+            vm.StatusText = $"Couldn't save {file.Name}: {ex.Message}";
+        }
+    }
+
     // ---- Export… on a workout card ----
 
     private static WorkoutViewModel? CardOf(object? sender) => (sender as Control)?.DataContext as WorkoutViewModel;
