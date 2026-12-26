@@ -233,7 +233,7 @@ Releases are built by GitHub Actions (`.github/workflows/release.yml`) with [Vel
 - push a version tag: `git tag v1.1.0 && git push origin v1.1.0`, or
 - on GitHub, go to *Actions → Release → Run workflow* and enter the version (e.g. `1.1.0`).
 
-The workflow runs the tests, then builds the Windows and Linux packages on Linux and the macOS package on a Mac, and publishes them all as release `v1.1.0` with notes generated from the commits. If the macOS build fails, the release still goes out for Windows and Linux. The version number in `AcwrApp.csproj` is only used for local builds; releases take theirs from the tag.
+The workflow runs the tests, then builds the Windows and Linux packages on Linux and the macOS package on a Mac, and publishes them all as release `v1.1.0` with notes generated from the commits. If the macOS build fails (or GitHub has no Mac runner free), the release still goes out for Windows and Linux. To add the macOS package later, run *Actions → Release → Run workflow* again with the same version and **Platforms** set to *macos*: it builds the Mac package from that release's tag and adds it to the release, leaving the Windows and Linux files as they are. The version number in `AcwrApp.csproj` is only used for local builds; releases take theirs from the tag.
 
 ## Power curve and FTP estimate
 

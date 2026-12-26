@@ -1,6 +1,10 @@
 # Builds installers for Windows, macOS and Linux and publishes them as a GitHub release, which the app's
 # auto-update (Velopack) reads. Runs ONLY when you push a version tag (e.g. v1.1.0) or start it by hand from the
 # Actions tab, never on ordinary pushes.
+#
+# Platforms "macos" adds the macOS package to a release that's already out (when GitHub had no Mac runner free for
+# the release itself): built from that release's tag, uploaded next to the Windows and Linux files, which stay as
+# they are.
 name: Release
 
 on:
@@ -11,6 +15,11 @@ on:
       version:
         description: 'Version to release, e.g. 1.1.0 (a tag v1.1.0 is created on the current main)'
         required: true
+      platforms:
+        description: 'all = a new release; macos = add the macOS package to the release of that version that is already out'
+        type: choice
+        options: [all, macos]
+        default: all
 
 permissions:
   contents: write
@@ -30,15 +39,21 @@ jobs:
     steps:
       - id: v
         shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then V="${{ inputs.version }}"; else V="${GITHUB_REF_NAME#v}"; fi
           V="${V#v}"
           if ! [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "Version '$V' isn't like 1.2.3"; exit 1; fi
+          if [ "${{ inputs.platforms }}" = "macos" ] && ! gh release view "v$V" --repo "${{ github.repository }}" > /dev/null; then
+            echo "There's no release v$V to add the macOS package to."; exit 1
+          fi
           echo "version=$V" >> "$GITHUB_OUTPUT"
 
   # The Explorer thumbnail handler (draws the ride count on .acwrbackup icons) is a Native AOT DLL, which can only be
   # compiled on Windows. If this job fails, the Windows package is still built, just without ride counts on icons.
   thumbnails:
+    if: ${{ inputs.platforms != 'macos' }}
     runs-on: windows-latest
     continue-on-error: true
     steps:
@@ -56,7 +71,7 @@ jobs:
   # Windows and Linux packages are both built on Linux (vpk can build Windows installers cross-platform).
   windows-linux:
     needs: [version, thumbnails]
-    if: ${{ !cancelled() && needs.version.result == 'success' }}
+    if: ${{ !cancelled() && needs.version.result == 'success' && inputs.platforms != 'macos' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -106,6 +121,9 @@ jobs:
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Adding to a release that's out: build the code that release was made from.
+          ref: ${{ inputs.platforms == 'macos' && format('v{0}', needs.version.outputs.version) || '' }}
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
@@ -130,7 +148,9 @@ jobs:
 
   publish:
     needs: [version, windows-linux, macos]
-    if: ${{ !cancelled() && needs.windows-linux.result == 'success' }}
+    if: >-
+      ${{ !cancelled() && (needs.windows-linux.result == 'success'
+          || (inputs.platforms == 'macos' && needs.macos.result == 'success')) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -148,6 +168,11 @@ jobs:
         run: |
           V=${{ needs.version.outputs.version }}
           ls -la Releases
+          if gh release view "v$V" --repo "${{ github.repository }}" > /dev/null 2>&1; then
+            # Already out (adding the macOS package, say): add these files, replacing any of the same name.
+            gh release upload "v$V" Releases/* --clobber --repo "${{ github.repository }}"
+            exit 0
+          fi
           gh release create "v$V" Releases/* \
             --repo "${{ github.repository }}" \
             --target "${{ github.sha }}" \
