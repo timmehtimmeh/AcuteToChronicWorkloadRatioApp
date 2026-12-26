@@ -970,7 +970,8 @@ public sealed partial class MainWindowViewModel : ReactiveObject
             StatusText = paths.Count == 1 ? "Reading file…" : $"Reading {paths.Count} files…";
             var (workouts, problems) = await Task.Run(() => ReadFiles(paths));
 
-            var merge = _store.Merge(workouts);
+            // Files picked by hand bring back a workout that was removed (a sync still leaves removed ones out).
+            var merge = _store.Merge(workouts, bringBackRemoved: true);
             if (Tracks.SavePending(_store.All) > 0) RaiseTracksChanged();
             TssEstimator.Apply(_store.All, _settings.Ftp, HrTss);
             SaveNow();
@@ -989,6 +990,7 @@ public sealed partial class MainWindowViewModel : ReactiveObject
             }
 
             var msg = $"Imported {workouts.Count} workout{(workouts.Count == 1 ? "" : "s")}: {merge.Added} new, {merge.Updated} matched existing ones";
+            if (merge.Restored > 0) msg += $", {merge.Restored} you'd removed brought back";
             if (merge.SkippedDeleted > 0) msg += $", {merge.SkippedDeleted} you'd removed left out";
             if (problems.Count > 0) msg += ". Problems: " + string.Join("; ", problems.Take(3)) + (problems.Count > 3 ? "…" : "");
             StatusText = msg + ".";

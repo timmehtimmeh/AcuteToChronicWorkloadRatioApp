@@ -4,9 +4,10 @@ using System.Text.Json.Serialization;
 namespace AcwrApp.Core;
 
 /// <summary>What happened when imported workouts were merged into the store.</summary>
-public sealed record MergeResult(int Added, int Updated, int SkippedDeleted)
+/// <param name="Restored">Workouts you'd removed that came back because you imported them again yourself.</param>
+public sealed record MergeResult(int Added, int Updated, int SkippedDeleted, int Restored = 0)
 {
-    public int Total => Added + Updated + SkippedDeleted;
+    public int Total => Added + Updated + SkippedDeleted + Restored;
 }
 
 /// <summary>
@@ -107,11 +108,13 @@ public sealed class WorkoutStore
 
     /// <summary>
     /// Adds new workouts and refreshes the measured fields of ones already here. With <paramref name="fillGapsOnly"/>
-    /// (files that turned up in an auto-import folder), ones already here only get what they're missing.
+    /// (files that turned up in an auto-import folder), ones already here only get what they're missing. Workouts you
+    /// removed stay removed (so a sync doesn't bring them back), unless <paramref name="bringBackRemoved"/>: files you
+    /// picked yourself, which you mean to have here.
     /// </summary>
-    public MergeResult Merge(IEnumerable<Workout> incoming, bool fillGapsOnly = false)
+    public MergeResult Merge(IEnumerable<Workout> incoming, bool fillGapsOnly = false, bool bringBackRemoved = false)
     {
-        int added = 0, updated = 0, skipped = 0;
+        int added = 0, updated = 0, skipped = 0, restored = 0;
         foreach (var w in incoming)
         {
             if (w.IsPlanned) continue;
@@ -120,6 +123,13 @@ public sealed class WorkoutStore
             {
                 _workouts.Add(w);
                 added++;
+            }
+            else if (match.IsDeleted && bringBackRemoved)
+            {
+                match.IsDeleted = false;
+                if (match.HasTrack) w.PendingTrack = null; // the track from before is still saved
+                match.UpdateMeasuredFieldsFrom(w);
+                restored++;
             }
             else if (match.IsDeleted)
             {
@@ -134,7 +144,7 @@ public sealed class WorkoutStore
                 updated++;
             }
         }
-        return new MergeResult(added, updated, skipped);
+        return new MergeResult(added, updated, skipped, restored);
     }
 
     /// <summary>
